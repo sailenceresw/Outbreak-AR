@@ -251,7 +251,7 @@ public class WeaponSystem : GameSystem
         GameFX.MuzzleFlash(muzzle, cameraTransform.forward, big);
         GameFX.FlashLight(muzzle, new Color(1f, 0.75f, 0.4f), big ? 5f : 3f, big ? 4f : 3f, 0.06f);
         GameFX.ShellCasing(muzzle - cameraTransform.forward * 0.15f + cameraTransform.right * 0.03f,
-            cameraTransform.right, cameraTransform.up, weapon.id == WeaponId.Shotgun);
+            cameraTransform.right, cameraTransform.up, weapon.id == WeaponId.Shotgun || weapon.id == WeaponId.AutoShotgun);
 
         bool hitZombie = FireWeapon(weapon, cameraTransform, ray);
         if (weapon.shake > 0f && Hud != null) Hud.Shake(weapon.shake);
@@ -287,35 +287,42 @@ public class WeaponSystem : GameSystem
             Ray pellet = new Ray(ray.origin, direction);
             Vector3 endPoint = pellet.GetPoint(weapon.range);
 
-            if (CastShot(pellet, weapon.range, out RaycastHit hit))
+            if (weapon.pierceCount > 0)
+            {
+                int targetsHit = 0;
+                HashSet<ZombieController> hitWithPellet = new HashSet<ZombieController>();
+                foreach (RaycastHit hit in CastShotHits(pellet, weapon.range))
+                {
+                    if (gunTransform != null && hit.collider.transform.IsChildOf(gunTransform)) continue;
+                    if (hit.collider.CompareTag("Bullet")) continue;
+                    endPoint = hit.point;
+
+                    ZombieController zombie = hit.collider.GetComponentInParent<ZombieController>();
+                    if (zombie != null)
+                    {
+                        if (zombie.IsDead) break;
+                        if (!hitWithPellet.Add(zombie)) continue;
+                        AccumulateZombieDamage(weapon, zombie, hit, direction, damagePerPellet,
+                            damageByZombie, hitPoints, headshots);
+                        targetsHit++;
+                        if (targetsHit > weapon.pierceCount) break;
+                        continue;
+                    }
+
+                    if (targetsHit == 0) HandleWorldHit(hit.collider);
+                    break;
+                }
+            }
+            else if (CastShot(pellet, weapon.range, out RaycastHit hit))
             {
                 endPoint = hit.point;
                 ZombieController zombie = hit.collider.GetComponentInParent<ZombieController>();
                 if (zombie != null && !zombie.IsDead)
                 {
-                    bool headshot = zombie.IsHeadshot(hit.point);
-                    float falloff = Mathf.Lerp(1f, 0.4f, Mathf.InverseLerp(weapon.falloffStart, weapon.range, hit.distance));
-                    float damage = damagePerPellet * falloff * (headshot ? weapon.headshotMultiplier : 1f);
-
-                    damageByZombie.TryGetValue(zombie, out float total);
-                    damageByZombie[zombie] = total + damage;
-                    hitPoints[zombie] = hit.point;
-                    if (headshot) headshots.Add(zombie);
+                    AccumulateZombieDamage(weapon, zombie, hit, direction, damagePerPellet,
+                        damageByZombie, hitPoints, headshots);
                 }
-                else if (zombie == null)
-                {
-                    AcidGlob glob = hit.collider.GetComponent<AcidGlob>();
-                    if (glob != null)
-                    {
-                        glob.Pop();
-                        Flow.AddScore(50);
-                        ShowMessage("ACID SHOT DOWN!", 1f, new Color(0.55f, 1f, 0.2f));
-                    }
-                    else
-                    {
-                        PickupManager.TryCollect(hit.collider);
-                    }
-                }
+                else if (zombie == null) HandleWorldHit(hit.collider);
             }
 
             // a few tracers sell a spread without spawning one per pellet
@@ -328,6 +335,35 @@ public class WeaponSystem : GameSystem
             ApplyHit(entry.Key, entry.Value, hitPoints[entry.Key], ray.direction, headshots.Contains(entry.Key));
         }
         return damageByZombie.Count > 0;
+    }
+
+    void AccumulateZombieDamage(WeaponDefinition weapon, ZombieController zombie, RaycastHit hit, Vector3 direction,
+        float damagePerPellet, Dictionary<ZombieController, float> damageByZombie,
+        Dictionary<ZombieController, Vector3> hitPoints, HashSet<ZombieController> headshots)
+    {
+        bool headshot = zombie.IsHeadshot(hit.point);
+        float falloff = Mathf.Lerp(1f, 0.4f, Mathf.InverseLerp(weapon.falloffStart, weapon.range, hit.distance));
+        float damage = damagePerPellet * falloff * (headshot ? weapon.headshotMultiplier : 1f);
+
+        damageByZombie.TryGetValue(zombie, out float total);
+        damageByZombie[zombie] = total + damage;
+        hitPoints[zombie] = hit.point;
+        if (headshot) headshots.Add(zombie);
+    }
+
+    void HandleWorldHit(Collider collider)
+    {
+        AcidGlob glob = collider.GetComponent<AcidGlob>();
+        if (glob != null)
+        {
+            glob.Pop();
+            Flow.AddScore(50);
+            ShowMessage("ACID SHOT DOWN!", 1f, new Color(0.55f, 1f, 0.2f));
+        }
+        else
+        {
+            PickupManager.TryCollect(collider);
+        }
     }
 
     void ApplyHit(ZombieController zombie, float damage, Vector3 point, Vector3 direction, bool headshot)
@@ -546,6 +582,13 @@ public class WeaponSystem : GameSystem
             closestDistance = hit.distance;
         }
         return closestDistance < float.MaxValue;
+    }
+
+    RaycastHit[] CastShotHits(Ray ray, float distance)
+    {
+        RaycastHit[] hits = Physics.SphereCastAll(ray, Game.shotRadius, distance, ~0, QueryTriggerInteraction.Collide);
+        System.Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
+        return hits;
     }
 
     void SpawnTracer(Transform cameraTransform, Vector3 endPoint)

@@ -86,7 +86,7 @@ Chapter 1 runs in `Level1.unity` and Chapter 2 in `Level2.unity`. Levels within 
 - Zombies curve in from the sides, stagger and react when shot, and roar before their first attack lands.
 
 **Combat**
-- Five guns, each with its own model: PT-9 Pistol, Magnum Revolver, Pump Shotgun, Vector SMG (hold to fire) and Assault Rifle (hold to fire). Carry a sidearm and a heavy gun and tap SWAP.
+- Seven guns: PT-9 Pistol, Magnum Revolver, Pump Shotgun, Vector SMG, Assault Rifle, M14 Marksman Rifle and Auto Shotgun. Hold FIRE on automatic weapons; the DMR pierces one zombie per shot. Carry a sidearm and a heavy gun and tap SWAP.
 - Grenades, headshots, combos, hit-stop on kills and slow motion on a level's final kill.
 - Power-ups: Rapid Fire, Hollow Points, Cryo Pulse and Shockwave. Supply drops: ammo crates and med kits.
 
@@ -99,7 +99,7 @@ Chapter 1 runs in `Level1.unity` and Chapter 2 in `Level2.unity`. Levels within 
 - 23 achievements with Supply Point rewards and an unlock banner.
 
 **Presentation**
-- Home screen with rendered key art, pause menu (also on the Android back button), settings for sound, vibration and graphics quality (Low saves battery; High adds bloom and grain at 60 FPS).
+- Home screen with rendered key art, pause menu (also on the Android back button), settings for sound, vibration and graphics quality (Low uses the Performant profile; High uses High Fidelity with HDR, 4x MSAA, sharper two-cascade shadows, bloom and grain at up to 60 FPS).
 - A tutorial coach for the first fight, replayable from Settings.
 - Icons throughout the UI; shop pictures and Zombie-dex portraits are rendered from the game's own 3D models.
 - Post-processing: bloom, horror colour grade, film grain and a vignette that pulses when you're hurt.

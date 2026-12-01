@@ -178,7 +178,10 @@ public class ProfileMenu : MonoBehaviour
     static Sprite LoadAvatar(string path)
     {
         Sprite sprite = Resources.Load<Sprite>(path);
-        return sprite != null ? sprite : Resources.Load<Sprite>("WeaponIcons/Pistol");
+        if (sprite != null) return sprite;
+        if (path == "WeaponIcons/DMR") return Resources.Load<Sprite>("WeaponIcons/Rifle");
+        if (path == "WeaponIcons/AutoShotgun") return Resources.Load<Sprite>("WeaponIcons/Shotgun");
+        return Resources.Load<Sprite>("WeaponIcons/Pistol");
     }
 
     // ---------- Stats ----------

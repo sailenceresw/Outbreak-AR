@@ -19,6 +19,7 @@ public class PostFX : MonoBehaviour
     public static PostFX Create(Camera camera)
     {
         if (camera == null) return null;
+        camera.allowHDR = GameSettings.HighQuality;
         camera.GetUniversalAdditionalCameraData().renderPostProcessing = true;
 
         GameObject holder = new GameObject("PostFX");

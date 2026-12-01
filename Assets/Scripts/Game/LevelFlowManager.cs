@@ -567,7 +567,11 @@ public class LevelFlowManager : GameSystem
         if (zombie.Type == ZombieType.Runner) MissionSystem.Report(MissionType.KillRunners);
         if (zombie.Type == ZombieType.Brute || zombie.IsBoss) MissionSystem.Report(MissionType.KillBrutes);
         if (Weapons.CurrentDamageSource == DamageSource.Grenade) MissionSystem.Report(MissionType.GrenadeKills);
-        if (Weapons.CurrentDamageSource == DamageSource.Gun && Weapons.ActiveWeapon.id == WeaponId.Shotgun) MissionSystem.Report(MissionType.ShotgunKills);
+        if (Weapons.CurrentDamageSource == DamageSource.Gun
+            && (Weapons.ActiveWeapon.id == WeaponId.Shotgun || Weapons.ActiveWeapon.id == WeaponId.AutoShotgun))
+        {
+            MissionSystem.Report(MissionType.ShotgunKills);
+        }
         MissionSystem.ReportBest(MissionType.ReachCombo, Combo);
         Progression.AwardXP(zombie.ScoreValue / 10);
 
