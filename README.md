@@ -86,7 +86,7 @@ Chapter 1 runs in `Level1.unity` and Chapter 2 in `Level2.unity`. Levels within 
 - Zombies curve in from the sides, stagger and react when shot, and roar before their first attack lands.
 
 **Combat**
-- Five guns, each with its own model: PT-9 Pistol, Magnum Revolver, Pump Shotgun, Vector SMG (hold to fire) and Assault Rifle (hold to fire). Carry a sidearm and a heavy gun and tap SWAP.
+- Seven guns: PT-9 Pistol, Magnum Revolver, Pump Shotgun, Vector SMG, Assault Rifle, M14 Marksman Rifle and Auto Shotgun. Hold FIRE on automatic weapons; the DMR pierces one zombie per shot. Carry a sidearm and a heavy gun and tap SWAP.
 - Grenades, headshots, combos, hit-stop on kills and slow motion on a level's final kill.
 - Power-ups: Rapid Fire, Hollow Points, Cryo Pulse and Shockwave. Supply drops: ammo crates and med kits.
 
