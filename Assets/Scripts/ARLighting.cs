@@ -1,13 +1,11 @@
 using UnityEngine;
 using UnityEngine.Rendering;
-using UnityEngine.Rendering.Universal;
 using UnityEngine.XR.ARFoundation;
 
 // Lights the virtual scene like the real room: ARCore's light estimate drives the main light and
 // ambient light, and a transparent "shadow catcher" floor lets zombies cast shadows onto the real floor.
 public class ARLighting : MonoBehaviour
 {
-    const float ShadowDistance = 12f;
     const float FloorSize = 40f;
 
     ARCameraManager cameraManager;
@@ -36,12 +34,6 @@ public class ARLighting : MonoBehaviour
             mainLight.shadowStrength = 1f;
             targetRotation = mainLight.transform.rotation;
             targetIntensity = mainLight.intensity;
-        }
-
-        // zombies spawn 4-5 m away, beyond the asset's default 3 m shadow range
-        if (GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset urp)
-        {
-            urp.shadowDistance = ShadowDistance;
         }
 
         // ARCore's environmental HDR mode: main light direction, colour and brightness plus ambient

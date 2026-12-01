@@ -99,7 +99,7 @@ Chapter 1 runs in `Level1.unity` and Chapter 2 in `Level2.unity`. Levels within 
 - 23 achievements with Supply Point rewards and an unlock banner.
 
 **Presentation**
-- Home screen with rendered key art, pause menu (also on the Android back button), settings for sound, vibration and graphics quality (Low uses the Performant profile with 2x MSAA; High uses High Fidelity with HDR, 4x MSAA, bloom and grain at up to 60 FPS).
+- Home screen with rendered key art, pause menu (also on the Android back button), settings for sound, vibration and graphics quality (Low uses the Performant profile; High uses High Fidelity with HDR, 4x MSAA, sharper two-cascade shadows, bloom and grain at up to 60 FPS).
 - A tutorial coach for the first fight, replayable from Settings.
 - Icons throughout the UI; shop pictures and Zombie-dex portraits are rendered from the game's own 3D models.
 - Post-processing: bloom, horror colour grade, film grain and a vignette that pulses when you're hurt.

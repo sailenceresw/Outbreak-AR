@@ -83,6 +83,9 @@ public static class GameSettings
         {
             urp.supportsHDR = high;
             urp.msaaSampleCount = high ? 4 : 2;
+            urp.mainLightShadowmapResolution = high ? 2048 : 1024;
+            urp.shadowCascadeCount = high ? 2 : 1;
+            urp.shadowDistance = high ? 20f : 12f;
         }
     }
 
