@@ -154,6 +154,7 @@ public class GameControllerScript : MonoBehaviour
         // the scanned floor, walls and tables become part of the outbreak
         RoomWorld.Attach(MainCamera);
         UI.FinishSetup(skipGreeting);
+        IdleGuard.Attach(this);
 
         Progression.RefreshXP();
         UI.RefreshHud();

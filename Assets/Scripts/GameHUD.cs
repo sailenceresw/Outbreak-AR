@@ -420,7 +420,7 @@ public class GameHUD : MonoBehaviour
     {
         // damage flash on top of a slow pulse when health is low
         damageAlpha = Mathf.MoveTowards(damageAlpha, 0f, Time.deltaTime * 1.2f);
-        float pulse = lowHealthAmount * (0.35f + 0.2f * Mathf.Sin(Time.time * 6f));
+        float pulse = lowHealthAmount * (0.16f + 0.08f * Mathf.Sin(Time.time * 6f));
         vignette.color = new Color(0.6f, 0f, 0f, Mathf.Clamp01(Mathf.Max(damageAlpha, pulse)));
 
         crosshairPunch = Mathf.MoveTowards(crosshairPunch, 0f, Time.deltaTime * 4f);

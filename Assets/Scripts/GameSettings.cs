@@ -117,7 +117,7 @@ public static class GameSettings
         // arrives out of step with the screen and shows up as stutter
         ARSession session = Object.FindFirstObjectByType<ARSession>();
         if (session != null) session.matchFrameRateRequested = false;
-        Application.targetFrameRate = menuIdle ? IdleMenuFrameRate : 60;
+        ApplyTargetFrameRate();
     }
 
     // the camera and AR tracking run behind the menu, so a phone left on it would heat up and then
@@ -129,6 +129,22 @@ public static class GameSettings
     {
         if (menuIdle == idle) return;
         menuIdle = idle;
-        Application.targetFrameRate = idle ? IdleMenuFrameRate : 60;
+        ApplyTargetFrameRate();
+    }
+
+    // nobody is holding the phone: just enough frames to notice the tap that wakes the game
+    const int RestingFrameRate = 10;
+    static bool resting;
+
+    public static void SetResting(bool value)
+    {
+        if (resting == value) return;
+        resting = value;
+        ApplyTargetFrameRate();
+    }
+
+    static void ApplyTargetFrameRate()
+    {
+        Application.targetFrameRate = resting ? RestingFrameRate : menuIdle ? IdleMenuFrameRate : 60;
     }
 }

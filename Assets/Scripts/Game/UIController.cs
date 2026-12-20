@@ -420,7 +420,7 @@ public class UIController : GameSystem
         });
     }
 
-    void OpenPauseMenu()
+    public void OpenPauseMenu()
     {
         Canvas canvas = SceneCanvas;
         if (canvas == null || PauseMenu.IsOpen) return;

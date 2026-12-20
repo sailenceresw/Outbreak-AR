@@ -42,7 +42,7 @@ public class PlayerHealth : GameSystem
         if (!Flow.IsPlaying) return;
 
         Current = Mathf.Max(Current - amount, 0f);
-        if (Hud != null) Hud.FlashDamage(0.45f);
+        if (Hud != null) Hud.FlashDamage(0.18f);
 
         // claws land in bursts: blood hits the screen and the view jolts, at most every half second
         if (Time.time >= nextScreenBloodTime)
