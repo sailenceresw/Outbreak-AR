@@ -1,3 +1,4 @@
+using System.Collections;
 using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.XR.ARFoundation;
@@ -20,6 +21,8 @@ public class IdleGuard : MonoBehaviour
     float lastActiveTime;
     float restStartTime;
     bool resting;
+    bool waking;
+    TMP_Text overlayText;
 
     public static void Attach(GameControllerScript game)
     {
@@ -34,11 +37,12 @@ public class IdleGuard : MonoBehaviour
     {
         bool touched = Input.touchCount > 0 || Input.GetMouseButton(0) || PauseMenu.BackPressed();
 
+        if (waking) return;
         if (resting)
         {
             // stay up until the finger lifts, so the waking tap can't also press a button underneath
             if (touched) lastActiveTime = Time.unscaledTime;
-            else if (lastActiveTime > restStartTime) Wake();
+            else if (lastActiveTime > restStartTime) StartCoroutine(Wake());
             return;
         }
 
@@ -63,14 +67,50 @@ public class IdleGuard : MonoBehaviour
         ShowOverlay();
     }
 
-    void Wake()
+    // The phone's camera service can crash and restart on its own while the camera is off (seen on a
+    // Redmi Note 10 Pro). If AR starts in that gap, ARCore finds no camera and its own thread takes the
+    // whole app down, so wait until the camera is listed again.
+    IEnumerator Wake()
     {
+        waking = true;
+        if (!CameraReady() && overlayText != null) overlayText.text = "STARTING CAMERA...";
+        for (float waited = 0f; waited < 30f && !CameraReady(); waited += 0.5f)
+        {
+            yield return new WaitForSecondsRealtime(0.5f);
+        }
+        waking = false;
         resting = false;
         restingPull = Input.acceleration;
         lastActiveTime = Time.unscaledTime;
         GameSettings.SetResting(false);
         if (session != null) session.enabled = true;
         if (overlay != null) Destroy(overlay);
+    }
+
+    static bool CameraReady()
+    {
+#if UNITY_ANDROID && !UNITY_EDITOR
+        try
+        {
+            using (AndroidJavaClass player = new AndroidJavaClass("com.unity3d.player.UnityPlayer"))
+            using (AndroidJavaObject activity = player.GetStatic<AndroidJavaObject>("currentActivity"))
+            using (AndroidJavaObject manager = activity.Call<AndroidJavaObject>("getSystemService", "camera"))
+            {
+                string[] ids = manager.Call<string[]>("getCameraIdList");
+                if (ids == null || ids.Length == 0) return false;
+                using (AndroidJavaObject characteristics = manager.Call<AndroidJavaObject>("getCameraCharacteristics", ids[0]))
+                {
+                    return characteristics != null;
+                }
+            }
+        }
+        catch (System.Exception)
+        {
+            return false;
+        }
+#else
+        return true;
+#endif
     }
 
     // leaving the app and coming back counts as activity
@@ -105,6 +145,7 @@ public class IdleGuard : MonoBehaviour
 
         if (game.playerHealthText == null) return;
         TMP_Text text = Instantiate(game.playerHealthText, overlay.transform, false);
+        overlayText = text;
         foreach (Transform child in text.transform) Destroy(child.gameObject);
         Fill(text.rectTransform);
         text.gameObject.SetActive(true);
