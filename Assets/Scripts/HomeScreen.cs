@@ -19,6 +19,25 @@ public class HomeScreen : MonoBehaviour
     RectTransform root;
     GameObject settingsPanel;
 
+    const float IdleAfterSeconds = 2f;
+    float lastTouchTime;
+
+    void OnEnable()
+    {
+        lastTouchTime = Time.unscaledTime;
+    }
+
+    void Update()
+    {
+        if (Input.touchCount > 0 || Input.GetMouseButton(0)) lastTouchTime = Time.unscaledTime;
+        GameSettings.SetMenuIdle(Time.unscaledTime - lastTouchTime > IdleAfterSeconds);
+    }
+
+    void OnDisable()
+    {
+        GameSettings.SetMenuIdle(false);
+    }
+
     public static HomeScreen Show(Canvas canvas, TMP_Text template, Action onPlay, Action onMap,
         Action onLevels, Action onMissions, Action onShop, Action onDex, Action onEndless, Action onHunt)
     {
@@ -126,7 +145,8 @@ public class HomeScreen : MonoBehaviour
         missionsLabel = AddButton("MISSIONS", UIStyle.Gold, 22f, 0.285f, 0.35f, onMissions, 0.51f, 0.88f, "Missions").GetComponentInChildren<TMP_Text>();
         AddButton("SHOP", UIStyle.Gold, 22f, 0.21f, 0.275f, onShop, 0.12f, 0.49f, "Shop");
         dexLabel = AddButton("ZOMBIE-DEX", new Color(0.3f, 0.9f, 1f), 22f, 0.21f, 0.275f, onDex, 0.51f, 0.88f, "Dex").GetComponentInChildren<TMP_Text>();
-        AddButton("SETTINGS", UIStyle.Steel, 20f, 0.14f, 0.195f, ShowSettings, icon: "Settings");
+        AddButton("STORY", UIStyle.Blood, 20f, 0.14f, 0.195f, OpenStory, 0.12f, 0.49f, "Missions");
+        AddButton("SETTINGS", UIStyle.Steel, 20f, 0.14f, 0.195f, ShowSettings, 0.51f, 0.88f, "Settings");
 
         TMP_Text hint = NewText(root, "Find a clear floor space. Zombies will rise from it.", 18f, FontStyles.Normal, new Vector2(0.05f, 0.07f), new Vector2(0.95f, 0.12f));
         hint.color = new Color(1f, 1f, 1f, 0.55f);
@@ -177,6 +197,12 @@ public class HomeScreen : MonoBehaviour
         if (canvas != null) ProfileMenu.Show(canvas.rootCanvas, template, Refresh);
     }
 
+    void OpenStory()
+    {
+        Canvas canvas = GetComponentInParent<Canvas>();
+        if (canvas != null) StoryCard.ShowJournal(canvas.rootCanvas, template);
+    }
+
     RectTransform NewRectIn(RectTransform parent, string name, Vector2 min, Vector2 max)
     {
         GameObject go = new GameObject(name, typeof(RectTransform));
@@ -220,19 +246,26 @@ public class HomeScreen : MonoBehaviour
 
         Button sound = null, vibration = null, graphics = null, reset = null;
         bool confirmReset = false;
-        sound = CardButton(cardRect, SoundLabel(), UIStyle.XP, 0.75f, () =>
+        sound = CardButton(cardRect, SoundLabel(), UIStyle.XP, 0.76f, () =>
         {
             GameSettings.Sound = !GameSettings.Sound;
             sound.GetComponentInChildren<TMP_Text>().text = SoundLabel();
         });
         UIStyle.AddIcon(sound, "Sound");
-        graphics = CardButton(cardRect, GraphicsLabel(), UIStyle.XP, 0.62f, () =>
+        graphics = CardButton(cardRect, GraphicsLabel(), UIStyle.XP, 0.645f, () =>
         {
             GameSettings.Quality = GameSettings.HighQuality ? GraphicsQuality.Low : GraphicsQuality.High;
             graphics.GetComponentInChildren<TMP_Text>().text = GraphicsLabel();
         });
         UIStyle.AddIcon(graphics, "Graphics");
-        vibration = CardButton(cardRect, VibrationLabel(), UIStyle.XP, 0.49f, () =>
+        Button room = null;
+        room = CardButton(cardRect, RoomLabel(), UIStyle.XP, 0.53f, () =>
+        {
+            GameSettings.RuinedRoom = !GameSettings.RuinedRoom;
+            room.GetComponentInChildren<TMP_Text>().text = RoomLabel();
+        });
+        UIStyle.AddIcon(room, "Home");
+        vibration = CardButton(cardRect, VibrationLabel(), UIStyle.XP, 0.415f, () =>
         {
             GameSettings.Vibration = !GameSettings.Vibration;
             vibration.GetComponentInChildren<TMP_Text>().text = VibrationLabel();
@@ -242,14 +275,14 @@ public class HomeScreen : MonoBehaviour
         });
         UIStyle.AddIcon(vibration, "Vibration");
         Button tutorial = null;
-        tutorial = CardButton(cardRect, TutorialCoach.Done ? "REPLAY TUTORIAL" : "TUTORIAL: ON", UIStyle.Gold, 0.34f, () =>
+        tutorial = CardButton(cardRect, TutorialCoach.Done ? "REPLAY TUTORIAL" : "TUTORIAL: ON", UIStyle.Gold, 0.3f, () =>
         {
             // the tips run again on the next fight on level 1
             TutorialCoach.Done = false;
             tutorial.GetComponentInChildren<TMP_Text>().text = "TUTORIAL: ON  <size=70%>(play level 1)</size>";
         });
         UIStyle.AddIcon(tutorial, "Missions");
-        reset = CardButton(cardRect, "RESET PROGRESS", UIStyle.Blood, 0.19f, () =>
+        reset = CardButton(cardRect, "RESET PROGRESS", UIStyle.Blood, 0.17f, () =>
         {
             // two taps so it can't happen by accident
             if (!confirmReset)
@@ -268,9 +301,10 @@ public class HomeScreen : MonoBehaviour
     }
 
     static string SoundLabel() => "SOUND:  " + (GameSettings.Sound ? "ON" : "OFF");
+    static string RoomLabel() => "MY ROOM:  " + (GameSettings.RuinedRoom ? "RUINED" : "REAL");
     static string GraphicsLabel() => GameSettings.HighQuality
-        ? "GRAPHICS:  HIGH  <size=70%>(60 FPS)</size>"
-        : "GRAPHICS:  LOW  <size=70%>(battery saver)</size>";
+        ? "GRAPHICS:  HIGH  <size=70%>(sharper)</size>"
+        : "GRAPHICS:  LOW  <size=70%>(smoother)</size>";
     static string VibrationLabel() => "VIBRATION:  " + (GameSettings.Vibration ? "ON" : "OFF");
 
     Button CardButton(RectTransform card, string label, Color accent, float bottom, Action onClick)

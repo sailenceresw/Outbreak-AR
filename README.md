@@ -80,7 +80,13 @@ Chapter 1 runs in `Level1.unity` and chapters 2-5 in `Level2.unity`. Levels foll
 - ARCore light estimation drives the scene lighting, and a shadow-catcher floor receives the zombies' shadows.
 - 3D positional sound: groans and footsteps come from the direction of each zombie.
 
+- The scanned room turns into ruins: cracked, bloody concrete on the floor, broken brick on the walls and rusted metal on tables, with real furniture still in front. ARCore only finds large flat surfaces, so anything else stays as the camera sees it. Settings > MY ROOM switches it off.
+
+**Story**
+- Each level opens with a page of story and ends with a radio message; both wait for a tap. STORY on the home screen replays every page unlocked so far.
+
 **Enemies**
+- Zombies wander until they notice you: by sight, up close, when shot, or from noise (a pistol carries less than a shotgun or a grenade). Only a few come at a time.
 - Walkers, fast Runners, low Crawlers, acid-spitting Spitters, armoured Brutes and two bosses that summon reinforcements and enrage at half health.
 - Zombies curve in from the sides, stagger and react when shot, and roar before their first attack lands.
 
@@ -98,7 +104,7 @@ Chapter 1 runs in `Level1.unity` and chapters 2-5 in `Level2.unity`. Levels foll
 - 23 achievements with Supply Point rewards and an unlock banner.
 
 **Presentation**
-- Home screen with rendered key art, pause menu (also on the Android back button), settings for sound, vibration and graphics quality (Low saves battery; High adds bloom and grain at 60 FPS).
+- Home screen with rendered key art, pause menu (also on the Android back button), settings for sound, vibration and graphics quality (Low draws the 3D view at 70% resolution to stay smooth; High is full resolution with bloom and grain).
 - A tutorial coach for the first fight, replayable from Settings.
 - Icons throughout the UI; shop pictures and Zombie-dex portraits are rendered from the game's own 3D models.
 - Post-processing: bloom, horror colour grade, film grain and a vignette that pulses when you're hurt.

@@ -36,7 +36,10 @@ public static class Inventory
         return Catalog[0];
     }
 
-    public static int Count(ItemId id) => PlayerPrefs.GetInt(Prefix + id, 0);
+    // the HUD asks for trap counts every frame, so the keys are built once
+    static readonly string[] Keys = System.Array.ConvertAll((ItemId[])System.Enum.GetValues(typeof(ItemId)), id => Prefix + id);
+
+    public static int Count(ItemId id) => PlayerPrefs.GetInt(Keys[(int)id], 0);
 
     public static bool Buy(ItemId id)
     {

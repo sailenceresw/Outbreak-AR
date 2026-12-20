@@ -24,7 +24,8 @@ public class LevelSelectMenu : MonoBehaviour
 
         Image dim = panel.AddComponent<Image>();
         dim.sprite = GameFX.WhiteSprite;
-        dim.color = new Color(0f, 0f, 0f, 0.82f);
+        // the home menu sits right behind the list
+        dim.color = new Color(0.02f, 0.02f, 0.02f, 1f);
 
         LevelSelectMenu menu = panel.AddComponent<LevelSelectMenu>();
         menu.onSelect = onSelect;

@@ -151,11 +151,17 @@ public class GameControllerScript : MonoBehaviour
         ARWorld.Attach(MainCamera);
         ARLighting.Attach(MainCamera, ZombieController.CameraHeightAboveFloor);
         PostFX.Create(MainCamera);
+        // the scanned floor, walls and tables become part of the outbreak
+        RoomWorld.Attach(MainCamera);
         UI.FinishSetup(skipGreeting);
 
         Progression.RefreshXP();
         UI.RefreshHud();
         Progression.ShowStreakBonus(streakBonus);
+
+        // behind the opening fade: what would otherwise load in the middle of the first fight
+        ZombieController.Preload();
+        StartCoroutine(GameAudio.Prewarm());
 
         StartCoroutine(Scenes.Fade(1f, 0f));
     }

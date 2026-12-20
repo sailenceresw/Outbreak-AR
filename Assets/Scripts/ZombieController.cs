@@ -96,6 +96,26 @@ public class ZombieController : MonoBehaviour
     float nextSpitTime;
     const float SpitterRange = 3.6f;
 
+    // zombies shamble around until they notice the player; only then do they come
+    const float WanderSpeed = 0.28f;
+    const float SightDistance = 3.2f;
+    const float SightHalfAngle = 50f;
+    // this close it notices the player whichever way it faces
+    const float SmellDistance = 1.7f;
+    // how long the player has to stay in view
+    const float SightSeconds = 1.2f;
+    // several can reach the player at once; each one's claws hurt less than its type's number
+    const float ClawDamageScale = 0.65f;
+    bool aware;
+    float seenFor;
+    // it gives up wandering and comes looking at this time, so a level can always be finished
+    float patienceUntil;
+    Vector3 wanderTarget;
+    float wanderPauseUntil;
+
+    // coming for the player, rather than wandering
+    public bool IsHunting => !isDead && !IsDormant && aware;
+
     AudioSource stepSource;
     float nextStepTime;
     float stepInterval = 0.55f;
@@ -215,7 +235,7 @@ public class ZombieController : MonoBehaviour
             case ZombieType.Runner:
                 DisplayName = "Runner";
                 moveState = "Z_Run_InPlace";
-                speedFactor = 2.1f;
+                speedFactor = 1.65f;
                 animSpeed = 1.25f;
                 MaxHealth = 60f;
                 damagePerSecond = 8f;
@@ -245,7 +265,7 @@ public class ZombieController : MonoBehaviour
             case ZombieType.Crawler:
                 DisplayName = "Crawler";
                 moveState = "Crawl";
-                speedFactor = 1.4f;
+                speedFactor = 1.15f;
                 MaxHealth = 70f;
                 damagePerSecond = 9f;
                 attackRange = 0.8f;
@@ -299,6 +319,7 @@ public class ZombieController : MonoBehaviour
         }
 
         zombieSpeed *= speedFactor * speedMultiplier;
+        if (!IsBoss) damagePerSecond *= ClawDamageScale;
         zombieHealth = MaxHealth;
         transform.localScale = Vector3.one * scale;
         baseAnimSpeed = animSpeed;
@@ -308,6 +329,13 @@ public class ZombieController : MonoBehaviour
 
     // realistic Mixamo characters in Resources/ZombieModels, when they've been added
     static GameObject[] realisticModels;
+
+    // loads the models and animations while the menu is up, not when the first zombie rises
+    public static void Preload()
+    {
+        _ = HasMixamoAnimations;
+        RealisticModelFor(ZombieType.Walker);
+    }
 
     public static GameObject RealisticModelFor(ZombieType type)
     {
@@ -416,9 +444,94 @@ public class ZombieController : MonoBehaviour
     {
         if (!IsDormant || isDead) return;
         IsDormant = false;
+        aware = true;
         if (animator != null) animator.speed = baseAnimSpeed;
         rageUntil = Time.time + 2.5f;
         StartCoroutine(WakeScream());
+    }
+
+    // ---------- Wandering ----------
+
+    // it already knows where the player is: bosses, hordes and whatever a boss calls in
+    public void Alert()
+    {
+        aware = true;
+    }
+
+    public void SetPatience(float seconds)
+    {
+        patienceUntil = Time.time + seconds;
+    }
+
+    // a shot or a blast; zombies in earshot turn and come
+    public void HearNoise(Vector3 source, float radius)
+    {
+        if (isDead || isRising || IsDormant || aware) return;
+        Vector3 offset = source - transform.position;
+        offset.y = 0f;
+        if (offset.sqrMagnitude <= radius * radius) Notice();
+    }
+
+    void Notice()
+    {
+        if (aware) return;
+        aware = true;
+        // the scream is the player's warning
+        StartCoroutine(WakeScream());
+    }
+
+    bool NoticesPlayer()
+    {
+        Vector3 toPlayer = mainCamera.transform.position - transform.position;
+        toPlayer.y = 0f;
+        float distance = toPlayer.magnitude;
+        if (distance <= SmellDistance) return true;
+
+        bool inView = distance <= SightDistance && Vector3.Angle(transform.forward, toPlayer) <= SightHalfAngle;
+        seenFor = inView ? seenFor + Time.deltaTime : Mathf.Max(seenFor - Time.deltaTime, 0f);
+        if (seenFor < SightSeconds && Time.time < patienceUntil) return false;
+        // only a few come at a time; the rest keep wandering until one falls
+        GameControllerScript game = GameControllerScript.Instance;
+        return game == null || game.Spawner.CanSendAnotherHunter;
+    }
+
+    void Wander(float timeScale)
+    {
+        Vector3 position = FloorPosition(transform.position);
+        Vector3 toTarget = wanderTarget - position;
+        toTarget.y = 0f;
+
+        if (Time.time < wanderPauseUntil || Time.time < staggerUntil)
+        {
+            PlayAnim(IdleState);
+        }
+        else if (toTarget.magnitude < 0.15f)
+        {
+            wanderPauseUntil = Time.time + Random.Range(1.5f, 4f);
+            wanderTarget = NextWanderTarget(position);
+        }
+        else
+        {
+            PlayAnim(Type == ZombieType.Crawler ? moveState : "Z_Walk_InPlace");
+            if (animator != null) animator.speed = 0.7f * timeScale;
+            position += toTarget.normalized * WanderSpeed * timeScale * Time.deltaTime;
+            transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(toTarget), 90f * timeScale * Time.deltaTime);
+        }
+        transform.position = position;
+    }
+
+    // a spot nearby on mapped floor that doesn't walk it into the player
+    Vector3 NextWanderTarget(Vector3 from)
+    {
+        Vector3 player = mainCamera.transform.position;
+        for (int i = 0; i < 8; i++)
+        {
+            Vector2 step = Random.insideUnitCircle.normalized * Random.Range(0.8f, 2.2f);
+            Vector3 spot = new Vector3(from.x + step.x, from.y, from.z + step.y);
+            float gap = Vector2.Distance(new Vector2(spot.x, spot.z), new Vector2(player.x, player.z));
+            if (gap >= 2.2f && ARWorld.IsOverFloor(spot)) return spot;
+        }
+        return from;
     }
 
     IEnumerator WakeScream()
@@ -439,6 +552,8 @@ public class ZombieController : MonoBehaviour
     IEnumerator RiseFromGround()
     {
         isRising = true;
+        if (IsBoss) aware = true;
+        if (!aware) transform.rotation = Quaternion.Euler(0f, Random.Range(0f, 360f), 0f);
         Vector3 end = FloorPosition(transform.position);
         Vector3 start = end + Vector3.down * (1.9f * transform.localScale.y);
         GameFX.Dust(end, IsBoss ? 3f : transform.localScale.y);
@@ -458,13 +573,14 @@ public class ZombieController : MonoBehaviour
             if (isDead) yield break;
             float eased = 1f - Mathf.Pow(1f - t / riseDuration, 3f);
             transform.position = Vector3.Lerp(start, end, eased);
-            FaceCamera();
+            if (aware) FaceCamera();
             yield return null;
         }
         transform.position = end;
+        wanderTarget = end;
 
         // bosses always, and some others, scream at the player before coming
-        bool scream = IsBoss || (Type != ZombieType.Runner && Type != ZombieType.Crawler && Random.value < 0.3f);
+        bool scream = IsBoss || aware && (Type != ZombieType.Runner && Type != ZombieType.Crawler && Random.value < 0.3f);
         if (scream && animator != null && animator.HasState(0, Animator.StringToHash(ScreamState)))
         {
             PlayAnim(ScreamState);
@@ -562,7 +678,13 @@ public class ZombieController : MonoBehaviour
         if (animator != null) animator.speed = baseAnimSpeed * slow * (IsEnraged ? 1.4f : 1f);
 
         if (IsBoss) UpdateBoss(game);
-        MoveZombieTowardsCamera(slow);
+        if (!aware && NoticesPlayer())
+        {
+            Notice();
+            return;
+        }
+        if (aware) MoveZombieTowardsCamera(slow);
+        else Wander(slow);
 
         // random groans keep the player on edge
         if (Time.time >= nextGroanTime)
@@ -728,6 +850,7 @@ public class ZombieController : MonoBehaviour
 
         // a hidden zombie that gets shot is very much awake
         if (IsDormant) Wake();
+        aware = true;
 
         if (IsBoss && !IsEnraged && zombieHealth <= MaxHealth * 0.5f)
         {

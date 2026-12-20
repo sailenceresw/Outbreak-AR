@@ -11,6 +11,8 @@ public class SpawnManager : GameSystem
 
     // how long a spawn spot is marked before the zombie rises
     const float SpawnWarningSeconds = 1.5f;
+    // quiet time between arrivals, on top of each level's own interval
+    const float CalmFactor = 1.5f;
 
     readonly List<ZombieController> aliveZombies = new List<ZombieController>();
     int zombiesSpawned;
@@ -61,7 +63,7 @@ public class SpawnManager : GameSystem
     void StartTimers()
     {
         nextSpawnTime = Time.time + 0.5f;
-        nextHordeTime = Time.time + Random.Range(18f, 26f);
+        nextHordeTime = Time.time + Random.Range(40f, 55f);
         bossSpawnTime = Time.time + 1f;
         if (Flow.Level.objective == LevelObjective.Hunt) PlaceHunt();
     }
@@ -113,6 +115,38 @@ public class SpawnManager : GameSystem
         return best;
     }
 
+    // ---------- Noise and pressure ----------
+
+    // gunfire and blasts draw in zombies that haven't noticed the player yet
+    public void MakeNoise(Vector3 source, float radius)
+    {
+        foreach (ZombieController zombie in aliveZombies)
+        {
+            if (zombie != null) zombie.HearNoise(source, radius);
+        }
+    }
+
+    // zombies come a few at a time; only noise, or walking right up to one, ignores this
+    public bool CanSendAnotherHunter
+    {
+        get
+        {
+            int hunters = 0;
+            foreach (ZombieController zombie in aliveZombies)
+            {
+                if (zombie != null && zombie.IsHunting) hunters++;
+            }
+            return hunters < 2 + Flow.CurrentLevelIndex / 5;
+        }
+    }
+
+    // on timed levels the dead are drawn to the player's signal, so they come sooner
+    float RollPatience()
+    {
+        float seconds = Random.Range(14f, 24f);
+        return Flow.Level.objective == LevelObjective.Survive ? seconds * 0.5f : seconds;
+    }
+
     public void PruneDead()
     {
         aliveZombies.RemoveAll(z => z == null);
@@ -145,7 +179,7 @@ public class SpawnManager : GameSystem
         bool inFront = Flow.CurrentLevelIndex < Game.frontSpawnLevels;
         StartCoroutine(SpawnWithWarning(RollZombieType(), ChooseSpawnPoint(inFront)));
         zombiesSpawned++;
-        nextSpawnTime = Time.time + Random.Range(level.spawnInterval.x, level.spawnInterval.y);
+        nextSpawnTime = Time.time + Random.Range(level.spawnInterval.x, level.spawnInterval.y) * CalmFactor;
     }
 
     // where the camera faces on the floor plane, in radians (matching RingPosition's angle)
@@ -198,7 +232,9 @@ public class SpawnManager : GameSystem
         yield return new WaitForSeconds(SpawnWarningSeconds);
         pendingSpawns = Mathf.Max(pendingSpawns - 1, 0);
         // already counted toward the level when it was queued
-        if (Flow.IsPlaying) SpawnZombie(type, position, false);
+        if (!Flow.IsPlaying) yield break;
+        ZombieController zombie = SpawnZombie(type, position, false);
+        if (zombie != null) zombie.SetPatience(RollPatience());
     }
 
     public AudioClip GroanClip()
@@ -295,8 +331,9 @@ public class SpawnManager : GameSystem
         for (int i = 0; i < count; i++)
         {
             Vector2 offset = Random.insideUnitCircle.normalized * Random.Range(1.2f, 2f);
-            SpawnZombie(Random.value < 0.5f ? ZombieType.Runner : ZombieType.Walker,
+            ZombieController minion = SpawnZombie(Random.value < 0.5f ? ZombieType.Runner : ZombieType.Walker,
                 center + new Vector3(offset.x, 0f, offset.y), false);
+            if (minion != null) minion.Alert();
         }
     }
 
@@ -315,7 +352,7 @@ public class SpawnManager : GameSystem
         if (!level.hordeEvents || HordeActive || Time.time < nextHordeTime) return;
         if (CountsDown(level) && zombiesSpawned >= level.zombieCount) return;
 
-        nextHordeTime = Time.time + Random.Range(25f, 35f);
+        nextHordeTime = Time.time + Random.Range(55f, 75f);
         hordeRoutine = StartCoroutine(HordeRush());
     }
 
@@ -352,7 +389,8 @@ public class SpawnManager : GameSystem
         for (int i = 0; i < count && Flow.IsPlaying; i++)
         {
             ZombieType type = Random.value < 0.5f ? ZombieType.Runner : ZombieType.Walker;
-            SpawnZombie(type, RingPosition(angle + Random.Range(-0.4f, 0.4f)), true);
+            ZombieController charger = SpawnZombie(type, RingPosition(angle + Random.Range(-0.4f, 0.4f)), true);
+            if (charger != null) charger.Alert();
             yield return new WaitForSeconds(0.3f);
         }
 

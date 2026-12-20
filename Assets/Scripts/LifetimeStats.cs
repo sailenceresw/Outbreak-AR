@@ -43,7 +43,7 @@ public static class LifetimeStats
         if (amount <= 0) return;
         long total = Get(stat) + amount;
         PlayerPrefs.SetString(Prefix + stat, total.ToString());
-        if (save) PlayerPrefs.Save();
+        if (save) SaveQueue.Request();
         Changed?.Invoke(stat, total);
     }
 

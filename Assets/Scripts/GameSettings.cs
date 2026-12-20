@@ -1,4 +1,6 @@
 using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 using UnityEngine.XR.ARFoundation;
 
 public enum GraphicsQuality { Low, High }
@@ -9,6 +11,7 @@ public static class GameSettings
     const string SoundKey = "Settings_Sound";
     const string VibrationKey = "Settings_Vibration";
     const string QualityKey = "Settings_Quality";
+    const string RoomKey = "Settings_RuinedRoom";
 
     // raised when the graphics quality changes, so effects already on screen can follow it
     public static event System.Action QualityChanged;
@@ -34,8 +37,19 @@ public static class GameSettings
         }
     }
 
-    // Low: no bloom or film grain, and the frame rate follows the AR camera (30 on most phones).
-    // High: every effect, rendered at 60. Phones start on Low.
+    // the scanned room is drawn as ruins; off shows the real room as the camera sees it
+    public static bool RuinedRoom
+    {
+        get => PlayerPrefs.GetInt(RoomKey, 1) == 1;
+        set
+        {
+            PlayerPrefs.SetInt(RoomKey, value ? 1 : 0);
+            PlayerPrefs.Save();
+        }
+    }
+
+    // Low: the 3D view is drawn at 70% resolution (text and buttons stay sharp), without bloom or grain.
+    // High: full resolution and every effect. Both aim for 60 FPS. Phones start on Low.
     public static GraphicsQuality Quality
     {
         get => (GraphicsQuality)PlayerPrefs.GetInt(QualityKey, (int)(Application.isMobilePlatform ? GraphicsQuality.Low : GraphicsQuality.High));
@@ -48,21 +62,48 @@ public static class GameSettings
         }
     }
 
+    // mid-range phones can't fill a full-resolution screen with zombies inside a 60 FPS frame
+    const float LowRenderScale = 0.7f;
+
     public static bool HighQuality => Quality == GraphicsQuality.High;
 
     public static void Apply()
     {
         AudioListener.volume = Sound ? 1f : 0f;
+        ApplyRenderScale();
         ApplyFrameRate();
+    }
+
+    static void ApplyRenderScale()
+    {
+        // in the editor this would be written into the pipeline asset on disk
+        if (Application.isEditor) return;
+        if (GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset urp)
+        {
+            urp.renderScale = HighQuality ? 1f : LowRenderScale;
+        }
     }
 
     static void ApplyFrameRate()
     {
         QualitySettings.vSyncCount = 0;
 
-        // while the AR session matches the camera's frame rate it overrides targetFrameRate itself
+        // matching the camera's frame rate makes every frame wait for the next camera image, which
+        // arrives out of step with the screen and shows up as stutter
         ARSession session = Object.FindFirstObjectByType<ARSession>();
-        if (session != null) session.matchFrameRateRequested = !HighQuality;
-        Application.targetFrameRate = HighQuality ? 60 : 30;
+        if (session != null) session.matchFrameRateRequested = false;
+        Application.targetFrameRate = menuIdle ? IdleMenuFrameRate : 60;
+    }
+
+    // the camera and AR tracking run behind the menu, so a phone left on it would heat up and then
+    // slow down in the next fight
+    const int IdleMenuFrameRate = 30;
+    static bool menuIdle;
+
+    public static void SetMenuIdle(bool idle)
+    {
+        if (menuIdle == idle) return;
+        menuIdle = idle;
+        Application.targetFrameRate = idle ? IdleMenuFrameRate : 60;
     }
 }

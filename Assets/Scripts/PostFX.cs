@@ -77,6 +77,13 @@ public class PostFX : MonoBehaviour
         aberration.intensity.Override(0f);
     }
 
+    // the scanned room drawn as ruins: darker and sicklier, so what's still camera picture fits in
+    public void SetRuined(bool ruined)
+    {
+        colorAdjustments.postExposure.Override(ruined ? -0.3f : 0f);
+        colorAdjustments.colorFilter.Override(ruined ? new Color(0.9f, 0.98f, 0.86f) : new Color(0.95f, 1f, 0.96f));
+    }
+
     // 0 = safe, 1 = about to die
     public void SetDanger(float amount)
     {

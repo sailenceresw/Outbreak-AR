@@ -38,6 +38,14 @@ public class UIController : GameSystem
     readonly List<ZombieController> awakeZombies = new List<ZombieController>();
     int shownScore = -1;
     int shownCombo = -1;
+    // what the ammo panel and buttons last showed; their text is only rebuilt when it changes
+    WeaponDefinition shownAmmoWeapon;
+    int shownRounds = -1;
+    int shownAmmoGrenades = -1;
+    bool shownRapidFire;
+    Color shownRoundsColor;
+    int shownGrenades = -1;
+    int shownTraps = -1;
 
     protected override void OnBind()
     {
@@ -218,23 +226,32 @@ public class UIController : GameSystem
             : rounds <= 0 ? new Color(1f, 0.25f, 0.2f)
             : rounds <= lowThreshold ? new Color(1f, 0.6f, 0.1f)
             : Color.white;
-        string roundsLabel = rapidFire ? "RAPID" : rounds.ToString();
 
         float health = Player.Current;
         float maxHealth = Player.Max;
         if (Hud != null)
         {
             Hud.SetHealth(health, maxHealth);
-            // the gun's name on its own line, the ammo type as a small tag after the count, so long names never wrap onto the number
-            string countLabel = rapidFire ? roundsLabel : roundsLabel + "<size=45%><color=#BBBBBB> " + weapon.ammoName + "</color></size>";
-            Hud.SetAmmo(weapon.name.ToUpper(), countLabel, roundsColor, Weapons.GrenadeCount);
+            int carried = Weapons.GrenadeCount;
+            if (weapon != shownAmmoWeapon || rounds != shownRounds || rapidFire != shownRapidFire
+                || carried != shownAmmoGrenades || roundsColor != shownRoundsColor)
+            {
+                shownAmmoWeapon = weapon;
+                shownRounds = rounds;
+                shownRapidFire = rapidFire;
+                shownAmmoGrenades = carried;
+                shownRoundsColor = roundsColor;
+                // the gun's name on its own line, the ammo type as a small tag after the count, so long names never wrap onto the number
+                string countLabel = rapidFire ? "RAPID" : rounds + "<size=45%><color=#BBBBBB> " + weapon.ammoName + "</color></size>";
+                Hud.SetAmmo(weapon.name.ToUpper(), countLabel, roundsColor, carried);
+            }
         }
         else
         {
             // no HUD: fall back to the scene's plain labels
             if (Game.ammoCountText != null)
             {
-                Game.ammoCountText.text = weapon.ammoName + ": " + roundsLabel;
+                Game.ammoCountText.text = weapon.ammoName + ": " + (rapidFire ? "RAPID" : rounds.ToString());
                 Game.ammoCountText.color = roundsColor;
             }
             if (Game.playerHealthText != null)
@@ -253,14 +270,22 @@ public class UIController : GameSystem
         if (grenadeButtonLabel != null)
         {
             int grenades = Weapons.GrenadeCount;
-            grenadeButtonLabel.text = "GRENADE  " + grenades;
-            grenadeButtonLabel.alpha = grenades > 0 ? 1f : 0.45f;
+            if (grenades != shownGrenades)
+            {
+                shownGrenades = grenades;
+                grenadeButtonLabel.text = "GRENADE  " + grenades;
+                grenadeButtonLabel.alpha = grenades > 0 ? 1f : 0.45f;
+            }
         }
         if (trapButtonLabel != null && trapButton != null && trapButton.activeSelf)
         {
             int traps = Inventory.Count(ItemId.Trap);
-            trapButtonLabel.text = "TRAP  " + traps;
-            trapButtonLabel.alpha = traps > 0 ? 1f : 0.45f;
+            if (traps != shownTraps)
+            {
+                shownTraps = traps;
+                trapButtonLabel.text = "TRAP  " + traps;
+                trapButtonLabel.alpha = traps > 0 ? 1f : 0.45f;
+            }
         }
 
         if (Game.infoText != null && Time.time >= infoMessageUntil)
@@ -453,6 +478,19 @@ public class UIController : GameSystem
         return canvas != null ? (RectTransform)canvas.rootCanvas.transform : null;
     }
 
+    // the scene's scan text is black, which disappears over a dark room, and only mentions the floor
+    void StyleScanText()
+    {
+        if (Game.scanPrompt == null) return;
+        foreach (TMP_Text text in Game.scanPrompt.GetComponentsInChildren<TMP_Text>(true))
+        {
+            if (text.GetComponentInParent<Button>(true) != null) continue;
+            text.color = Color.white;
+            text.fontStyle |= FontStyles.Bold;
+            text.text = "Move the phone slowly over the floor,\nthen the walls. Press START when ready.";
+        }
+    }
+
     // replace the template's flat ellipse buttons and black bands with the game's style
     void StyleSceneButtons()
     {
@@ -461,6 +499,7 @@ public class UIController : GameSystem
         StyleButtonObject(grenadeButton, UIStyle.Toxic);
         StyleButtonObject(trapButton, new Color(0.3f, 0.9f, 1f));
         StyleButtonObject(missionsButton, UIStyle.Gold);
+        StyleScanText();
 
         foreach (GameObject prompt in new[] { Game.greetingPrompt, Game.scanPrompt, Game.youLostPrompt, Game.youWonPrompt })
         {

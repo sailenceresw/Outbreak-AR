@@ -49,6 +49,11 @@ public class WeaponSystem : GameSystem
     readonly Dictionary<WeaponId, Vector3> heldMuzzles = new Dictionary<WeaponId, Vector3>();
     WeaponId? shownWeapon;
 
+    // how far each kind of noise carries to zombies that haven't noticed the player (metres)
+    const float SidearmNoise = 2.5f;
+    const float HeavyNoise = 4.5f;
+    const float GrenadeNoise = 6f;
+
     protected override void OnBind()
     {
         if (Game.gun != null)
@@ -257,6 +262,7 @@ public class WeaponSystem : GameSystem
         if (weapon.shake > 0f && Hud != null) Hud.Shake(weapon.shake);
 
         Flow.RecordShot(hitZombie);
+        Spawner.MakeNoise(cameraTransform.position, heavyShot ? HeavyNoise : SidearmNoise);
 
         // don't leave the player holding an empty heavy weapon
         if (heavyShot && !rapidFire && ShellCount <= 0) SwapToSidearm("Out of " + weapon.ammoName.ToLower() + "! " + sidearm.name + " ready");
@@ -464,6 +470,7 @@ public class WeaponSystem : GameSystem
     {
         GameFX.Explosion(center);
         GameAudio.Play(GameAudio.Explosion, 1f, Random.Range(0.9f, 1.05f));
+        Spawner.MakeNoise(center, GrenadeNoise);
 
         if (MainCamera != null && Hud != null)
         {
@@ -531,14 +538,18 @@ public class WeaponSystem : GameSystem
         Hud.SetAimOnTarget(onTarget);
     }
 
+    // reused by every cast: the crosshair casts each frame
+    readonly RaycastHit[] castHits = new RaycastHit[64];
+
     // nearest hit along the shot, ignoring the gun model and tracers
     bool CastShot(Ray ray, float distance, out RaycastHit closest)
     {
         closest = default;
         float closestDistance = float.MaxValue;
-        RaycastHit[] hits = Physics.SphereCastAll(ray, Game.shotRadius, distance, ~0, QueryTriggerInteraction.Collide);
-        foreach (RaycastHit hit in hits)
+        int count = Physics.SphereCastNonAlloc(ray, Game.shotRadius, castHits, distance, ~0, QueryTriggerInteraction.Collide);
+        for (int i = 0; i < count; i++)
         {
+            RaycastHit hit = castHits[i];
             if (hit.distance >= closestDistance) continue;
             if (gunTransform != null && hit.collider.transform.IsChildOf(gunTransform)) continue;
             if (hit.collider.CompareTag("Bullet")) continue;

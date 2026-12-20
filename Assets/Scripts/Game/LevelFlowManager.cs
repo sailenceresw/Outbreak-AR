@@ -154,6 +154,18 @@ public class LevelFlowManager : GameSystem
         EnterScanning();
     }
 
+    // a page of story over the paused level, until the player taps on
+    IEnumerator ShowStoryPage(string header, string title, string text, string button)
+    {
+        TMPro.TMP_Text template = Game.playerHealthText;
+        Canvas canvas = template != null ? template.canvas : null;
+        if (canvas == null) yield break;
+
+        bool read = false;
+        StoryCard.Show(canvas.rootCanvas, template, header, title, text, button, () => read = true);
+        while (!read) yield return null;
+    }
+
     void StartRun(int index)
     {
         SetActiveSafe(Game.gun, true);
@@ -194,13 +206,17 @@ public class LevelFlowManager : GameSystem
         }
         LevelPrepared?.Invoke(isRetry);
 
+        // the story waits for the player; a retry has already read it
+        bool storyPage = Encounter == null && !isRetry;
+        if (storyPage) yield return ShowStoryPage(Level.chapter, (index + 1) + ". " + Level.title, Level.story, "START LEVEL");
+
         if (Hud != null)
         {
             Hud.SetCrosshairVisible(true);
             Hud.HideBoss();
             Hud.SetObjective(string.Empty);
             Hud.ShowBanner(Encounter != null ? Level.title.ToUpper() : "LEVEL " + (index + 1) + ": " + Level.title.ToUpper(),
-                "<color=#9A9A9A>" + Level.chapter + "</color>\n" + Level.story +
+                "<color=#9A9A9A>" + Level.chapter + "</color>" + (storyPage ? string.Empty : "\n" + Level.story) +
                 "\n\n<color=#FFC832>" + ObjectiveDescription() + "</color>" +
                 (newWeapon ? "\n<color=#FF8C32>NEW WEAPON: " + Weapons.Heavy.name.ToUpper() + "  -  tap SWAP</color>" : "") +
                 itemNote, 3.5f);
@@ -347,6 +363,7 @@ public class LevelFlowManager : GameSystem
 
         float bannerSeconds = ShowLevelClearedBanner(healthBonus);
         yield return new WaitForSeconds(bannerSeconds + 0.8f);
+        if (!string.IsNullOrEmpty(Level.outro)) yield return ShowStoryPage(Level.chapter, "Radio message", Level.outro, "CONTINUE");
 
         int next = CurrentLevelIndex + 1;
         // the last chapter scene plays on through every remaining level of the campaign
@@ -371,23 +388,20 @@ public class LevelFlowManager : GameSystem
         }
     }
 
-    // "LEVEL CLEARED" (or "CHAPTER COMPLETE") with the bonus and the level's radio message;
-    // returns how long it stays up, longer when there is a message to read
+    // "LEVEL CLEARED" (or "CHAPTER COMPLETE") with the bonus; returns how long it stays up
     float ShowLevelClearedBanner(int healthBonus)
     {
-        bool hasOutro = !string.IsNullOrEmpty(Level.outro);
-        float seconds = hasOutro ? 6f : 3f;
+        const float seconds = 2.5f;
         if (Hud == null) return seconds;
 
         // the story's chapters don't line up with scenes, so a chapter can end mid-scene
         int following = CurrentLevelIndex + 1;
         bool chapterEnds = following < LevelCatalog.Count && LevelCatalog.Get(following).chapter != Level.chapter;
-        string radio = hasOutro ? "\n\n<color=#9FD8A0><i>" + Level.outro + "</i></color>" : string.Empty;
 
         Hud.HideBoss();
         Hud.SetObjective(string.Empty);
         Hud.ShowBanner(chapterEnds ? "CHAPTER COMPLETE" : "LEVEL CLEARED",
-            "Health bonus  +" + healthBonus + "\nScore  " + Score.ToString("N0") + radio, seconds);
+            "Health bonus  +" + healthBonus + "\nScore  " + Score.ToString("N0"), seconds);
         return seconds;
     }
 

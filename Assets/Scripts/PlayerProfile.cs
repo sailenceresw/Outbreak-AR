@@ -52,7 +52,7 @@ public static class PlayerProfile
         int before = Level;
         PlayerPrefs.SetInt(SupplyKey, SupplyPoints + amount);
         PlayerPrefs.SetInt(XPKey, TotalXP + amount);
-        PlayerPrefs.Save();
+        SaveQueue.Request();
         return Level - before;
     }
 

@@ -90,6 +90,21 @@ public static class GameAudio
         Noise() * Mathf.Exp(-t * 5f) * (0.5f + 0.5f * Mathf.Abs(Mathf.Sin(TwoPi * 90f * t)))
         + Mathf.Sin(TwoPi * 180f * t) * Mathf.Exp(-t * 18f) * 0.4f);
 
+    // builds the fight's sounds one per frame, so the first siren or explosion doesn't stall the fight
+    public static System.Collections.IEnumerator Prewarm()
+    {
+        Func<AudioClip>[] clips =
+        {
+            () => Footstep, () => HitMarker, () => KillMarker, () => DryFire, () => Impact, () => Explosion, () => Throw,
+            () => Heartbeat, () => Pickup, () => PowerUp, () => Siren, () => Fanfare, () => Spit, () => AcidSplash,
+        };
+        foreach (Func<AudioClip> clip in clips)
+        {
+            clip();
+            yield return null;
+        }
+    }
+
     // a positional sound at a point in the world, for things the player should locate by ear
     public static void PlayAt(AudioClip clip, Vector3 position, float volume = 1f, float pitch = 1f)
     {

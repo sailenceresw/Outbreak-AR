@@ -384,8 +384,9 @@ public class GameHUD : MonoBehaviour
         resultsBody.lineSpacing = 12f;
 
         RectTransform share = NewRect("Share", root);
-        share.anchorMin = new Vector2(0.18f, 0.455f);
-        share.anchorMax = new Vector2(0.82f, 0.515f);
+        // clear of the prompt's Restart button above it and HOME below
+        share.anchorMin = new Vector2(0.18f, 0.315f);
+        share.anchorMax = new Vector2(0.82f, 0.375f);
         share.offsetMin = share.offsetMax = Vector2.zero;
         shareGroup = share.gameObject.AddComponent<CanvasGroup>();
         Button shareButton = UIStyle.NewButton(share, template, "CHALLENGE A FRIEND", new Color(1f, 0.78f, 0.2f), 24f, OnShare);
