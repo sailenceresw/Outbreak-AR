@@ -431,6 +431,7 @@ public class LevelFlowManager : GameSystem
                 "Final score  " + Score.ToString("N0") +
                 (newHighScore ? "\n<color=#FFC832>NEW HIGH SCORE!</color>" : "\nBest  " + GameProgress.HighScore.ToString("N0")) +
                 "\n<color=#BBBBBB>" + RunKills + " kills   " + AccuracyPercent() + "% accuracy</color>", 0f);
+            Hud.SetShare(ShareChallenge.Message(ShareChallenge.Mode.Campaign, CurrentLevelIndex + 1, Score, RunKills, true));
         }
         GameAudio.Play(GameAudio.Fanfare, 1f, 0.8f);
 
@@ -482,6 +483,11 @@ public class LevelFlowManager : GameSystem
                 "\n<color=#BBBBBB>Score</color>  " + Score.ToString("N0") +
                 (newHighScore ? "     <color=#FFC832>NEW BEST!</color>" : "     <color=#BBBBBB>Best</color>  " + GameProgress.HighScore.ToString("N0")) +
                 "\n\n<size=80%><color=#999999>Tap Restart to retry this level</color></size>");
+
+            bool endless = Level.objective == LevelObjective.Endless;
+            Hud.SetShare(ShareChallenge.Message(
+                endless ? ShareChallenge.Mode.Endless : ShareChallenge.Mode.Campaign,
+                endless ? Wave : CurrentLevelIndex + 1, Score, RunKills, false));
         }
     }
 
