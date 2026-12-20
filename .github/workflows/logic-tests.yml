@@ -1,0 +1,21 @@
+# Runs on every push and pull request: compiles the game's pure-logic scripts (level catalog,
+# save progress, challenge codes) against small Unity stubs under Mono and runs Tests~.
+# No Unity licence and no LFS download needed, so it's fast and free.
+name: Logic tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  logic-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - name: Install Mono
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq mono-mcs mono-runtime
+      - name: Run tests
+        run: bash "Tests~/run.sh"

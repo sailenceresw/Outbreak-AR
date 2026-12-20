@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# Compile the game's pure-logic scripts against small Unity stubs and run the tests.
+# Needs mono (apt install mono-mcs mono-runtime). Unity ignores this folder (its name ends in ~).
+set -euo pipefail
+root="$(cd "$(dirname "$0")/.." && pwd)"
+tests="$root/Tests~"
+out="$(mktemp -d)"
+
+sources=("$tests/UnityStubs.cs" "$tests/TestRunner.cs" "$tests/LevelCatalogTests.cs" "$tests/GameProgressTests.cs"
+         "$root/Assets/Scripts/LevelCatalog.cs")
+# challenge codes arrive with the share feature; test them once the script exists
+if [ -f "$root/Assets/Scripts/ShareChallenge.cs" ]; then
+  sources+=("$tests/ShareChallengeTests.cs" "$root/Assets/Scripts/ShareChallenge.cs")
+fi
+
+mcs -nologo -warnaserror- -out:"$out/tests.exe" "${sources[@]}"
+mono "$out/tests.exe"
