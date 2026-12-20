@@ -124,7 +124,7 @@ public static class LevelCatalog
             story = "MIRA: \"Tobi is holding the door so we can reach the gym roof.\nHe said to tell you to keep shooting. So keep shooting.\"",
             outro = "MIRA: \"He made me take his blood sample before he locked himself in.\nHe drew a smiley face on the tube.\"",
             objective = LevelObjective.Eliminate, zombieCount = 20, speedMultiplier = 1.25f,
-            maxAlive = 7, spawnInterval = new Vector2(1.1f, 2.2f), runnerChance = 0.4f, bruteChance = 0.12f, spitterChance = 0.15f, crawlerChance = 0.3f, hordeEvents = true, bonusAmmo = 15,
+            maxAlive = 7, spawnInterval = new Vector2(1.1f, 2.2f), runnerChance = 0.33f, bruteChance = 0.12f, spitterChance = 0.15f, crawlerChance = 0.3f, hordeEvents = true, bonusAmmo = 15,
         },
         new LevelDefinition
         {
@@ -132,7 +132,7 @@ public static class LevelCatalog
             story = "ASHA: \"Sunrise in ninety seconds. The helicopters are already in the air.\nHold everything off until first light.\"",
             outro = "MIRA: \"We're in the air! I can see your street from up here.\nI can see all of them walking toward your house.\"",
             objective = LevelObjective.Survive, surviveSeconds = 90f, speedMultiplier = 1.3f,
-            maxAlive = 8, spawnInterval = new Vector2(1f, 2f), runnerChance = 0.45f, bruteChance = 0.15f, spitterChance = 0.18f, crawlerChance = 0.15f, hordeEvents = true, bonusAmmo = 20,
+            maxAlive = 8, spawnInterval = new Vector2(1f, 2f), runnerChance = 0.42f, bruteChance = 0.15f, spitterChance = 0.18f, crawlerChance = 0.15f, hordeEvents = true, bonusAmmo = 20,
         },
 
         // ---------- Chapter 4: The Cure ----------
@@ -142,7 +142,7 @@ public static class LevelCatalog
             story = "ASHA: \"Every infected in the district is following your signal.\nThe kids are safe. Now you're the one who needs saving.\"",
             outro = "ASHA: \"Tobi's sample held the fever back for six hours, then failed.\nI need the original strain. I need Daniel.\"",
             objective = LevelObjective.Eliminate, zombieCount = 22, speedMultiplier = 1.3f,
-            maxAlive = 7, spawnInterval = new Vector2(1f, 2f), runnerChance = 0.45f, bruteChance = 0.15f, spitterChance = 0.18f, crawlerChance = 0.15f, hordeEvents = true, bonusAmmo = 15,
+            maxAlive = 7, spawnInterval = new Vector2(1f, 2f), runnerChance = 0.42f, bruteChance = 0.15f, spitterChance = 0.18f, crawlerChance = 0.15f, hordeEvents = true, bonusAmmo = 15,
         },
         new LevelDefinition
         {
@@ -150,7 +150,7 @@ public static class LevelCatalog
             story = "ASHA: \"I found Daniel's trial diary. Listen while you fight.\"\nDANIEL: \"Day 9. My legs moved today. Asha cried. So did I.\"",
             outro = "DANIEL: \"Day 14. The fever won't break. If I change, keep me away from the school.\"\nASHA: \"He knew. And I kept the trial going.\"",
             objective = LevelObjective.Survive, surviveSeconds = 90f, speedMultiplier = 1.3f,
-            maxAlive = 8, spawnInterval = new Vector2(1f, 1.9f), runnerChance = 0.45f, bruteChance = 0.18f, spitterChance = 0.18f, crawlerChance = 0.18f, hordeEvents = true, bonusAmmo = 20,
+            maxAlive = 8, spawnInterval = new Vector2(1f, 1.9f), runnerChance = 0.36f, bruteChance = 0.18f, spitterChance = 0.18f, crawlerChance = 0.18f, hordeEvents = true, bonusAmmo = 20,
         },
         new LevelDefinition
         {
@@ -158,7 +158,7 @@ public static class LevelCatalog
             story = "ASHA: \"They're changing faster now. Brutes in every wave.\nThe fever is learning.\"",
             outro = "ASHA: \"I've told the army everything about Halden. They'll arrest me after this.\nFine. Just let me finish the cure first.\"",
             objective = LevelObjective.Eliminate, zombieCount = 24, speedMultiplier = 1.35f,
-            maxAlive = 8, spawnInterval = new Vector2(1f, 1.9f), runnerChance = 0.45f, bruteChance = 0.3f, spitterChance = 0.15f, crawlerChance = 0.15f, hordeEvents = true, bonusAmmo = 20,
+            maxAlive = 8, spawnInterval = new Vector2(1f, 1.9f), runnerChance = 0.3f, bruteChance = 0.3f, spitterChance = 0.15f, crawlerChance = 0.15f, hordeEvents = true, bonusAmmo = 20,
         },
         new LevelDefinition
         {
@@ -176,7 +176,7 @@ public static class LevelCatalog
             story = "ASHA: \"He's pulling the whole city behind him like a tide.\nThin them out before he gets to you.\"",
             outro = "MIRA: \"Asha patched me into the radio.\nI'm not leaving you on your own this time.\"",
             objective = LevelObjective.Eliminate, zombieCount = 26, speedMultiplier = 1.35f,
-            maxAlive = 8, spawnInterval = new Vector2(0.9f, 1.8f), runnerChance = 0.5f, bruteChance = 0.2f, spitterChance = 0.18f, crawlerChance = 0.18f, hordeEvents = true, bonusAmmo = 20,
+            maxAlive = 8, spawnInterval = new Vector2(0.9f, 1.8f), runnerChance = 0.34f, bruteChance = 0.2f, spitterChance = 0.18f, crawlerChance = 0.18f, hordeEvents = true, bonusAmmo = 20,
         },
         new LevelDefinition
         {
@@ -184,7 +184,7 @@ public static class LevelCatalog
             story = "MIRA: \"Remember teaching me to ride a bike? You kept saying don't look down.\nDon't look down.\"",
             outro = "ASHA: \"Daniel is two streets away. Mira, don't listen to the next part.\nHe isn't a person any more. Don't hesitate.\"",
             objective = LevelObjective.Survive, surviveSeconds = 100f, speedMultiplier = 1.4f,
-            maxAlive = 8, spawnInterval = new Vector2(0.9f, 1.7f), runnerChance = 0.5f, bruteChance = 0.2f, spitterChance = 0.2f, crawlerChance = 0.18f, hordeEvents = true, bonusAmmo = 25,
+            maxAlive = 8, spawnInterval = new Vector2(0.9f, 1.7f), runnerChance = 0.32f, bruteChance = 0.2f, spitterChance = 0.2f, crawlerChance = 0.18f, hordeEvents = true, bonusAmmo = 25,
         },
         new LevelDefinition
         {
@@ -192,7 +192,7 @@ public static class LevelCatalog
             story = "ASHA: \"The army dropped everything we have on your roof.\nOne more wave between you and him.\"",
             outro = "MIRA: \"He's at your door. He's still wearing his lab coat.\nI'm sorry, Mr Okafor.\"",
             objective = LevelObjective.Eliminate, zombieCount = 30, speedMultiplier = 1.4f,
-            maxAlive = 8, spawnInterval = new Vector2(0.9f, 1.7f), runnerChance = 0.5f, bruteChance = 0.22f, spitterChance = 0.2f, crawlerChance = 0.18f, hordeEvents = true, bonusAmmo = 40,
+            maxAlive = 8, spawnInterval = new Vector2(0.9f, 1.7f), runnerChance = 0.3f, bruteChance = 0.22f, spitterChance = 0.2f, crawlerChance = 0.18f, hordeEvents = true, bonusAmmo = 40,
         },
         new LevelDefinition
         {
