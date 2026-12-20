@@ -8,10 +8,26 @@ using UnityEngine;
 public static class BuildAndroid
 {
     const string OutputPath = "Builds/Android/OutbreakAR.apk";
+    const string BundlePath = "Builds/Android/OutbreakAR.aab";
 
     [MenuItem("Build/Android APK")]
     public static void Build()
     {
+        Run(OutputPath, false);
+    }
+
+    // the Play Store takes an Android App Bundle, not an APK
+    // Unity.exe -batchmode -quit -projectPath . -buildTarget Android -executeMethod BuildAndroid.BuildBundle
+    [MenuItem("Build/Android App Bundle (Play Store)")]
+    public static void BuildBundle()
+    {
+        Run(BundlePath, true);
+    }
+
+    static void Run(string outputPath, bool appBundle)
+    {
+        EditorUserBuildSettings.buildAppBundle = appBundle;
+
         // keep the zombie materials on the full Lit shader; safe to run every build
         ZombieMaterialUpgrade.Upgrade();
         // the Mixamo animation set, retargeted onto every zombie model
@@ -27,7 +43,7 @@ public static class BuildAndroid
         BuildPlayerOptions options = new BuildPlayerOptions
         {
             scenes = scenes,
-            locationPathName = OutputPath,
+            locationPathName = outputPath,
             target = BuildTarget.Android,
             options = BuildOptions.None,
         };
