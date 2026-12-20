@@ -343,33 +343,10 @@ public class LevelFlowManager : GameSystem
 
         Spawner.CollapseAll();
 
-        int healthBonus = Mathf.RoundToInt(Player.Current) * 10;
-        AddScore(healthBonus);
-        GameAudio.Play(GameAudio.Fanfare, 0.8f);
+        int healthBonus = AwardLevelRewards();
 
-        GameProgress.SubmitLevelScore(CurrentLevelIndex, Score - levelStartScore);
-        GameProgress.Unlock(CurrentLevelIndex + 1);
-
-        MissionSystem.Report(MissionType.ClearLevels);
-        LifetimeStats.Add(Stat.LevelsCleared);
-        if (Player.Current >= Player.Max * 0.5f) MissionSystem.Report(MissionType.StrongFinish);
-        Progression.AwardXP(50 + 10 * CurrentLevelIndex);
-
-        bool hasOutro = !string.IsNullOrEmpty(Level.outro);
-        // the story's chapters don't line up with scenes, so a chapter can end mid-scene
-        int following = CurrentLevelIndex + 1;
-        bool chapterEnds = following < LevelCatalog.Count && LevelCatalog.Get(following).chapter != Level.chapter;
-        float outroSeconds = hasOutro ? 6f : 3f;
-        if (Hud != null)
-        {
-            Hud.HideBoss();
-            Hud.SetObjective(string.Empty);
-            Hud.ShowBanner(chapterEnds ? "CHAPTER COMPLETE" : "LEVEL CLEARED", "Health bonus  +" + healthBonus + "\nScore  " + Score.ToString("N0") +
-                (hasOutro ? "\n\n<color=#9FD8A0><i>" + Level.outro + "</i></color>" : string.Empty), outroSeconds);
-        }
-
-        // the radio message needs time to read
-        yield return new WaitForSeconds(outroSeconds + 0.8f);
+        float bannerSeconds = ShowLevelClearedBanner(healthBonus);
+        yield return new WaitForSeconds(bannerSeconds + 0.8f);
 
         int next = CurrentLevelIndex + 1;
         // the last chapter scene plays on through every remaining level of the campaign
@@ -392,6 +369,43 @@ public class LevelFlowManager : GameSystem
         {
             yield return Victory();
         }
+    }
+
+    // "LEVEL CLEARED" (or "CHAPTER COMPLETE") with the bonus and the level's radio message;
+    // returns how long it stays up, longer when there is a message to read
+    float ShowLevelClearedBanner(int healthBonus)
+    {
+        bool hasOutro = !string.IsNullOrEmpty(Level.outro);
+        float seconds = hasOutro ? 6f : 3f;
+        if (Hud == null) return seconds;
+
+        // the story's chapters don't line up with scenes, so a chapter can end mid-scene
+        int following = CurrentLevelIndex + 1;
+        bool chapterEnds = following < LevelCatalog.Count && LevelCatalog.Get(following).chapter != Level.chapter;
+        string radio = hasOutro ? "\n\n<color=#9FD8A0><i>" + Level.outro + "</i></color>" : string.Empty;
+
+        Hud.HideBoss();
+        Hud.SetObjective(string.Empty);
+        Hud.ShowBanner(chapterEnds ? "CHAPTER COMPLETE" : "LEVEL CLEARED",
+            "Health bonus  +" + healthBonus + "\nScore  " + Score.ToString("N0") + radio, seconds);
+        return seconds;
+    }
+
+    // score, unlocks, missions, stats and XP for a cleared campaign level; returns the health bonus
+    int AwardLevelRewards()
+    {
+        int healthBonus = Mathf.RoundToInt(Player.Current) * 10;
+        AddScore(healthBonus);
+        GameAudio.Play(GameAudio.Fanfare, 0.8f);
+
+        GameProgress.SubmitLevelScore(CurrentLevelIndex, Score - levelStartScore);
+        GameProgress.Unlock(CurrentLevelIndex + 1);
+
+        MissionSystem.Report(MissionType.ClearLevels);
+        LifetimeStats.Add(Stat.LevelsCleared);
+        if (Player.Current >= Player.Max * 0.5f) MissionSystem.Report(MissionType.StrongFinish);
+        Progression.AwardXP(50 + 10 * CurrentLevelIndex);
+        return healthBonus;
     }
 
     IEnumerator SiteClearedSequence()
