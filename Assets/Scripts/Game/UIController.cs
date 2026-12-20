@@ -225,7 +225,9 @@ public class UIController : GameSystem
         if (Hud != null)
         {
             Hud.SetHealth(health, maxHealth);
-            Hud.SetAmmo(weapon.name.ToUpper() + "  " + weapon.ammoName, roundsLabel, roundsColor, Weapons.GrenadeCount);
+            // the gun's name on its own line, the ammo type as a small tag after the count, so long names never wrap onto the number
+            string countLabel = rapidFire ? roundsLabel : roundsLabel + "<size=45%><color=#BBBBBB> " + weapon.ammoName + "</color></size>";
+            Hud.SetAmmo(weapon.name.ToUpper(), countLabel, roundsColor, Weapons.GrenadeCount);
         }
         else
         {

@@ -68,6 +68,9 @@ public class GameHUD : MonoBehaviour
     TMP_Text resultsTitle;
     TMP_Text resultsBody;
     Coroutine resultsRoutine;
+    // "Challenge a friend" under the results; its own group because the card doesn't take touches
+    CanvasGroup shareGroup;
+    string shareMessage;
     RawImage vignette;
     RectTransform crosshair;
     Image crosshairImage;
@@ -312,6 +315,7 @@ public class GameHUD : MonoBehaviour
         weaponText.enableAutoSizing = true;
         weaponText.fontSizeMin = 11f;
         weaponText.fontSizeMax = 18f;
+        weaponText.overflowMode = TextOverflowModes.Ellipsis;
 
         roundsText = NewText(template, "Rounds", 40f, TextAlignmentOptions.TopRight, panel);
         roundsText.rectTransform.anchorMin = new Vector2(0f, 1f);
@@ -320,6 +324,7 @@ public class GameHUD : MonoBehaviour
         roundsText.rectTransform.anchoredPosition = new Vector2(0f, -20f);
         roundsText.rectTransform.sizeDelta = new Vector2(0f, 46f);
         roundsText.fontStyle = FontStyles.Bold;
+        roundsText.textWrappingMode = TextWrappingModes.NoWrap;
         // bullets at the right edge, the count just left of them
         roundsText.margin = new Vector4(0f, 0f, 44f, 0f);
         Image bullets = HudIcon("Ammo", new Vector2(0f, -24f), 38f, new Vector2(1f, 1f), new Color(1f, 0.85f, 0.5f, 0.9f));
@@ -377,6 +382,37 @@ public class GameHUD : MonoBehaviour
         resultsBody.rectTransform.anchorMax = new Vector2(0.9f, 0.71f);
         resultsBody.rectTransform.offsetMin = resultsBody.rectTransform.offsetMax = Vector2.zero;
         resultsBody.lineSpacing = 12f;
+
+        RectTransform share = NewRect("Share", root);
+        share.anchorMin = new Vector2(0.18f, 0.455f);
+        share.anchorMax = new Vector2(0.82f, 0.515f);
+        share.offsetMin = share.offsetMax = Vector2.zero;
+        shareGroup = share.gameObject.AddComponent<CanvasGroup>();
+        Button shareButton = UIStyle.NewButton(share, template, "CHALLENGE A FRIEND", new Color(1f, 0.78f, 0.2f), 24f, OnShare);
+        Stretch(shareButton.GetComponent<RectTransform>());
+        SetShareVisible(false);
+    }
+
+    void OnShare()
+    {
+        if (string.IsNullOrEmpty(shareMessage)) return;
+        bool sheetOpened = ShareChallenge.Send(shareMessage);
+        if (!sheetOpened) Callout("COPIED - PASTE IT TO A FRIEND", new Color(1f, 0.78f, 0.2f), 2f);
+        LifetimeStats.Add(Stat.ChallengesSent);
+    }
+
+    // shows the challenge button with this message; null or empty hides it
+    public void SetShare(string message)
+    {
+        shareMessage = message;
+        SetShareVisible(!string.IsNullOrEmpty(message));
+    }
+
+    void SetShareVisible(bool visible)
+    {
+        shareGroup.alpha = visible ? 1f : 0f;
+        shareGroup.blocksRaycasts = visible;
+        shareGroup.interactable = visible;
     }
 
     void Update()
@@ -579,6 +615,7 @@ public class GameHUD : MonoBehaviour
 
     public void HideResults()
     {
+        SetShare(null);
         if (resultsRoutine != null) StopCoroutine(resultsRoutine);
         resultsGroup.alpha = 0f;
     }
