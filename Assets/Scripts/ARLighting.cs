@@ -1,6 +1,5 @@
 using UnityEngine;
 using UnityEngine.Rendering;
-using UnityEngine.Rendering.Universal;
 using Unity.XR.CoreUtils;
 using UnityEngine.XR.ARFoundation;
 
@@ -9,7 +8,6 @@ using UnityEngine.XR.ARFoundation;
 // environment probes capture the room so metal and wet skin reflect what is really around the player.
 public class ARLighting : MonoBehaviour
 {
-    const float ShadowDistance = 12f;
     const float FloorSize = 40f;
 
     ARCameraManager cameraManager;
@@ -39,12 +37,6 @@ public class ARLighting : MonoBehaviour
             mainLight.shadowStrength = 1f;
             targetRotation = mainLight.transform.rotation;
             targetIntensity = mainLight.intensity;
-        }
-
-        // zombies spawn 4-5 m away, beyond the asset's default 3 m shadow range
-        if (GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset urp)
-        {
-            urp.shadowDistance = ShadowDistance;
         }
 
         // ARCore's environmental HDR mode: main light direction, colour and brightness plus ambient

@@ -32,6 +32,10 @@ public static class WeaponModels
                 return new HeldPose { resource = "Weapons/SMG", length = 0.45f, grip = 0.45f, offset = new Vector3(0.02f, -0.02f, 0.05f) };
             case WeaponId.Rifle:
                 return new HeldPose { resource = "Weapons/Rifle", length = 0.7f, grip = 0.6f, offset = new Vector3(0f, -0.045f, 0.24f) };
+            case WeaponId.DMR:
+                return new HeldPose { resource = "Weapons/Rifle", length = 0.74f, grip = 0.6f, offset = new Vector3(0f, -0.045f, 0.24f) };
+            case WeaponId.AutoShotgun:
+                return new HeldPose { resource = "Weapons/Shotgun", length = 0.75f, grip = 0.62f, offset = new Vector3(-0.01f, -0.035f, 0.24f) };
             default:
                 return default;
         }
@@ -73,8 +77,46 @@ public static class WeaponModels
         model.transform.localPosition = -gripPoint;
         holder.transform.localPosition = pose.offset;
 
+        Material detailMaterial = null;
+        foreach (Renderer renderer in model.GetComponentsInChildren<Renderer>(true))
+        {
+            if (renderer.sharedMaterial == null) continue;
+            detailMaterial = renderer.sharedMaterial;
+            break;
+        }
+
+        if (id == WeaponId.DMR)
+        {
+            AddDetail(holder.transform, PrimitiveType.Cylinder, new Vector3(0f, 0.07f, 0.28f),
+                new Vector3(0.025f, 0.14f, 0.025f), Quaternion.Euler(90f, 0f, 0f), detailMaterial, gun.gameObject.layer);
+        }
+        else if (id == WeaponId.AutoShotgun)
+        {
+            AddDetail(holder.transform, PrimitiveType.Cylinder, new Vector3(0f, -0.1f, 0.36f),
+                new Vector3(0.085f, 0.06f, 0.085f), Quaternion.identity, detailMaterial, gun.gameObject.layer);
+        }
+
         muzzleLocal = pose.offset + new Vector3(0f, 0f, bounds.max.z - gripPoint.z);
         return holder;
+    }
+
+    static void AddDetail(Transform parent, PrimitiveType shape, Vector3 position, Vector3 scale,
+        Quaternion rotation, Material material, int layer)
+    {
+        if (material == null) return;
+
+        GameObject detail = GameObject.CreatePrimitive(shape);
+        detail.name = "Weapon Detail";
+        detail.transform.SetParent(parent, false);
+        detail.transform.localPosition = position;
+        detail.transform.localRotation = rotation;
+        detail.transform.localScale = scale;
+        detail.layer = layer;
+        Collider collider = detail.GetComponent<Collider>();
+        if (collider != null) Object.Destroy(collider);
+        MeshRenderer renderer = detail.GetComponent<MeshRenderer>();
+        renderer.sharedMaterial = material;
+        renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
     }
 
     static Bounds LocalBounds(GameObject model, Transform space)

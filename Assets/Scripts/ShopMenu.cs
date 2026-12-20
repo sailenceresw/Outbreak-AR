@@ -106,7 +106,8 @@ public class ShopMenu : MonoBehaviour
             string stats = (weapon.slot == WeaponSlot.Sidearm ? "SIDEARM" : "HEAVY") +
                 "   DMG " + Mathf.RoundToInt(weapon.damage * weapon.pellets) +
                 "   RPM " + Mathf.RoundToInt(60f / weapon.fireInterval) +
-                (weapon.automatic ? "   AUTO" : string.Empty);
+                (weapon.automatic ? "   AUTO" : string.Empty) +
+                (weapon.pierceCount > 0 ? "   PIERCE" : string.Empty);
 
             string action;
             Color accent;
@@ -148,15 +149,26 @@ public class ShopMenu : MonoBehaviour
         foreach (WeaponDefinition weapon in Arsenal.All) if (Arsenal.Owns(weapon.id)) owned.Add(weapon);
         if (!Arsenal.Owns(upgradeTarget)) upgradeTarget = WeaponId.Pistol;
 
+        int columns = Mathf.Min(4, owned.Count);
+        int rows = Mathf.CeilToInt(owned.Count / (float)columns);
+        float selectorHeight = owned.Count > 4 ? 0.07f : 0.12f;
         for (int i = 0; i < owned.Count; i++)
         {
             WeaponDefinition weapon = owned[i];
-            float width = 1f / owned.Count;
+            int row = i / columns;
+            int rowStart = row * columns;
+            int columnsInRow = Mathf.Min(columns, owned.Count - rowStart);
+            int column = i - rowStart;
+            float width = 1f / columnsInRow;
+            float top = 1f - row * selectorHeight;
+            float bottom = top - selectorHeight + 0.005f;
             Button button = UIStyle.NewButton(list, template, ShortName(weapon), weapon.id == upgradeTarget ? UIStyle.Gold : UIStyle.Steel, 16f,
                 () => { upgradeTarget = weapon.id; Refresh(); });
-            Stretch((RectTransform)button.transform, new Vector2(i * width + 0.005f, 0.88f), new Vector2((i + 1) * width - 0.005f, 1f));
+            Stretch((RectTransform)button.transform, new Vector2(column * width + 0.005f, bottom),
+                new Vector2((column + 1) * width - 0.005f, top));
         }
 
+        float upgradesTop = 1f - rows * selectorHeight - 0.02f;
         UpgradeStat[] stats = { UpgradeStat.Damage, UpgradeStat.FireRate, UpgradeStat.Ammo };
         for (int i = 0; i < stats.Length; i++)
         {
@@ -172,12 +184,14 @@ public class ShopMenu : MonoBehaviour
                 Arsenal.Get(upgradeTarget).name + "\n<color=#999999>" + effect + "</color>",
                 cost > 0 ? cost.ToString("N0") + " SP" : "MAX", cost > 0 ? UIStyle.Gold : UIStyle.Toxic,
                 cost > 0 ? () => Purchase(Arsenal.BuyUpgrade(upgradeTarget, stat)) : (Action)null,
-                0.84f);
+                upgradesTop);
         }
     }
 
     static string ShortName(WeaponDefinition weapon)
     {
+        if (weapon.id == WeaponId.DMR) return "DMR";
+        if (weapon.id == WeaponId.AutoShotgun) return "AUTO";
         string[] parts = weapon.name.Split(' ');
         return parts[parts.Length - 1].ToUpper();
     }
@@ -212,7 +226,11 @@ public class ShopMenu : MonoBehaviour
     // the gun's picture, rendered from its model in the editor (Tools > Outbreak > Render Weapon Icons)
     static Sprite WeaponIcon(WeaponId id)
     {
-        return Resources.Load<Sprite>("WeaponIcons/" + id);
+        Sprite icon = Resources.Load<Sprite>("WeaponIcons/" + id);
+        if (icon != null) return icon;
+        if (id == WeaponId.DMR) return Resources.Load<Sprite>("WeaponIcons/" + WeaponId.Rifle);
+        if (id == WeaponId.AutoShotgun) return Resources.Load<Sprite>("WeaponIcons/" + WeaponId.Shotgun);
+        return null;
     }
 
     void AddRow(int index, int count, string title, string body, string action, Color accent, Action onClick,

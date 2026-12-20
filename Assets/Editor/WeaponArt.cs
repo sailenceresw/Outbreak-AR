@@ -94,17 +94,32 @@ public static class WeaponArt
         Directory.CreateDirectory(IconFolder);
         foreach (WeaponId id in System.Enum.GetValues(typeof(WeaponId)))
         {
-            GameObject model = id == WeaponId.Pistol
-                ? AssetDatabase.LoadAssetAtPath<GameObject>(PistolPrefab)
-                : AssetDatabase.LoadAssetAtPath<GameObject>(ModelFolder + "/" + id + ".fbx");
+            GameObject variant = null;
+            GameObject model;
+            if (id == WeaponId.Pistol)
+            {
+                model = AssetDatabase.LoadAssetAtPath<GameObject>(PistolPrefab);
+            }
+            else if (id == WeaponId.DMR || id == WeaponId.AutoShotgun)
+            {
+                variant = new GameObject(id + " Icon Model");
+                WeaponModels.Create(id, variant.transform, out _);
+                model = variant;
+            }
+            else
+            {
+                model = AssetDatabase.LoadAssetAtPath<GameObject>(ModelFolder + "/" + id + ".fbx");
+            }
             if (model == null)
             {
                 Debug.LogWarning("WeaponArt: no model for " + id);
+                if (variant != null) Object.DestroyImmediate(variant);
                 continue;
             }
             Quaternion turn = id == WeaponId.Pistol ? PistolIconTurn : Quaternion.identity;
             string path = IconFolder + "/" + id + ".png";
             RenderSide(model, path, 512, 256, turn);
+            if (variant != null) Object.DestroyImmediate(variant);
             AssetDatabase.ImportAsset(path);
             TextureImporter importer = (TextureImporter)AssetImporter.GetAtPath(path);
             importer.textureType = TextureImporterType.Sprite;

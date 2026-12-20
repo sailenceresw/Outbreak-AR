@@ -70,17 +70,42 @@ public static class GameSettings
     public static void Apply()
     {
         AudioListener.volume = Sound ? 1f : 0f;
-        ApplyRenderScale();
+        ApplyGraphicsQuality();
         ApplyFrameRate();
     }
 
-    static void ApplyRenderScale()
+    static void ApplyGraphicsQuality()
     {
-        // in the editor this would be written into the pipeline asset on disk
+        string targetName = HighQuality ? "High Fidelity" : "Performant";
+        string[] qualityNames = QualitySettings.names;
+        int targetIndex = System.Array.IndexOf(qualityNames, targetName);
+        if (targetIndex < 0)
+        {
+            Debug.LogError("Graphics quality profile not found: " + targetName);
+            return;
+        }
+
+        if (QualitySettings.GetQualityLevel() != targetIndex)
+        {
+            QualitySettings.SetQualityLevel(targetIndex, true);
+        }
+
+        // in the editor the rest would be written into the pipeline asset on disk
         if (Application.isEditor) return;
+
+        bool high = HighQuality;
+        Camera camera = Camera.main;
+        if (camera != null) camera.allowHDR = high;
+
         if (GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset urp)
         {
-            urp.renderScale = HighQuality ? 1f : LowRenderScale;
+            urp.supportsHDR = high;
+            urp.renderScale = high ? 1f : LowRenderScale;
+            // 4x is too much for a mid-range phone at full resolution
+            urp.msaaSampleCount = 2;
+            urp.mainLightShadowmapResolution = high ? 2048 : 1024;
+            urp.shadowCascadeCount = high ? 2 : 1;
+            urp.shadowDistance = high ? 20f : 12f;
         }
     }
 

@@ -1,6 +1,6 @@
 using UnityEngine;
 
-public enum WeaponId { Pistol, Revolver, Shotgun, SMG, Rifle }
+public enum WeaponId { Pistol, Revolver, Shotgun, SMG, Rifle, DMR, AutoShotgun }
 public enum WeaponSlot { Sidearm, Heavy }
 public enum UpgradeStat { Damage, FireRate, Ammo }
 
@@ -14,6 +14,8 @@ public class WeaponDefinition
     // seconds between shots
     public float fireInterval;
     public int pellets = 1;
+    // number of additional zombies a shot can pass through
+    public int pierceCount;
     public float spreadAngle;
     public float range = 30f;
     // full damage up to this distance, then falling to 40% at range
@@ -76,6 +78,24 @@ public static class Arsenal
             automatic = true, recoilAngle = 5f, shake = 1.5f, startAmmo = 45, ammoPerCrate = 25,
             cost = 2600, requiredLevel = 10, soundPitch = 1.1f, soundVolume = 0.75f,
             description = "Hold FIRE. Accurate, hard-hitting full auto for bosses and brutes.",
+        },
+        new WeaponDefinition
+        {
+            id = WeaponId.DMR, name = "M14 Marksman Rifle", ammoName = "RIFLE ROUNDS", slot = WeaponSlot.Heavy,
+            damage = 125f, fireInterval = 0.65f, headshotMultiplier = 3f, spreadAngle = 0.15f,
+            range = 40f, falloffStart = 30f, pierceCount = 1, recoilAngle = 14f, shake = 3f,
+            startAmmo = 18, ammoPerCrate = 10, cost = 3200, requiredLevel = 12,
+            soundPitch = 0.9f, soundVolume = 0.85f,
+            description = "Precise high-caliber shots pierce one zombie and deal 3x headshot damage.",
+        },
+        new WeaponDefinition
+        {
+            id = WeaponId.AutoShotgun, name = "Auto Shotgun", ammoName = "SHELLS", slot = WeaponSlot.Heavy,
+            damage = 15f, fireInterval = 0.38f, pellets = 6, spreadAngle = 7.5f,
+            range = 10f, falloffStart = 2.5f, automatic = true, recoilAngle = 14f, shake = 4f,
+            startAmmo = 28, ammoPerCrate = 14, cost = 3600, requiredLevel = 16,
+            soundPitch = 0.9f, soundVolume = 1f,
+            description = "Hold FIRE to unload six-pellet blasts. Owns the room up close.",
         },
     };
 
