@@ -50,13 +50,15 @@ Spend Supply Points on new guns, upgrades and items.
 
 ## Campaign
 
+A fever from a Halden Biotech nerve-repair trial brings the dead back. You hold out in your own home while Dr Asha Rai, a Halden scientist, talks to you over the radio and works on a cure. After each level she reports what happened and what is coming next. The cure needs a sample from Patient Zero, the trial's first volunteer, and the campaign ends when the antidote works.
+
 | Chapter | Level | Objective |
 |---|---|---|
-| 1: Outbreak | 1. First Contact | Eliminate 6 walkers |
+| 1: Hollow Fever | 1. First Contact | Eliminate 6 walkers |
 | | 2. They're Fast Now | Eliminate 10; runners and crawlers appear |
 | | 3. Hold the Line | Survive 60 seconds; first spitters |
 | | 4. The Brute | Boss: the Brute King |
-| 2: Nightfall | 5. Nightfall | Eliminate 14, horde rushes |
+| 2: The Cure | 5. Nightfall | Eliminate 14, horde rushes |
 | | 6. Surrounded | Survive 75 seconds |
 | | 7. No Way Out | Eliminate 18 |
 | | 8. The Abomination | Final boss |

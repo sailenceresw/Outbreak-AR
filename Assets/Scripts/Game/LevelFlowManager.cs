@@ -355,14 +355,18 @@ public class LevelFlowManager : GameSystem
         if (Player.Current >= Player.Max * 0.5f) MissionSystem.Report(MissionType.StrongFinish);
         Progression.AwardXP(50 + 10 * CurrentLevelIndex);
 
+        bool hasOutro = !string.IsNullOrEmpty(Level.outro);
+        float outroSeconds = hasOutro ? 6f : 3f;
         if (Hud != null)
         {
             Hud.HideBoss();
             Hud.SetObjective(string.Empty);
-            Hud.ShowBanner("LEVEL CLEARED", "Health bonus  +" + healthBonus + "\nScore  " + Score.ToString("N0"), 3f);
+            Hud.ShowBanner("LEVEL CLEARED", "Health bonus  +" + healthBonus + "\nScore  " + Score.ToString("N0") +
+                (hasOutro ? "\n\n<color=#9FD8A0><i>" + Level.outro + "</i></color>" : string.Empty), outroSeconds);
         }
 
-        yield return new WaitForSeconds(3.8f);
+        // the radio message needs time to read
+        yield return new WaitForSeconds(outroSeconds + 0.8f);
 
         int next = CurrentLevelIndex + 1;
         if (next <= Game.lastLevel && next < LevelCatalog.Count)
@@ -375,7 +379,7 @@ public class LevelFlowManager : GameSystem
             // next chapter lives in the next scene
             Scenes.CarryRunToNextChapter();
             GameProgress.SubmitHighScore(Score);
-            if (Hud != null) Hud.ShowBanner("CHAPTER COMPLETE", "The night is only getting darker...", 0f);
+            if (Hud != null) Hud.ShowBanner("CHAPTER COMPLETE", "Next: reach Lab B7 before Patient Zero gets to you...", 0f);
             yield return new WaitForSeconds(2.5f);
             yield return Scenes.LoadNextChapter();
         }
@@ -427,7 +431,8 @@ public class LevelFlowManager : GameSystem
         if (Hud != null)
         {
             Hud.SetCrosshairVisible(false);
-            Hud.ShowBanner("YOU SURVIVED THE OUTBREAK",
+            Hud.ShowBanner("THE ANTIDOTE IS REAL",
+                "<color=#9FD8A0><i>ASHA: \"First doses go out at dawn. You did this.\nOne more thing: Halden ran seven trials, not one.\"</i></color>\n\n" +
                 "Final score  " + Score.ToString("N0") +
                 (newHighScore ? "\n<color=#FFC832>NEW HIGH SCORE!</color>" : "\nBest  " + GameProgress.HighScore.ToString("N0")) +
                 "\n<color=#BBBBBB>" + RunKills + " kills   " + AccuracyPercent() + "% accuracy</color>", 0f);
