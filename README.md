@@ -151,6 +151,17 @@ On machines with 8 GB of RAM, set `BEE_BUILD_THREADS=3` first, or the native com
 | `Editor/MixamoImporter`, `Editor/MixamoCharacterSetup`, `Editor/ZombieAnimatorBuilder` | Mixamo import rules, character textures and the zombie animator |
 | `Editor/WeaponArt`, `Editor/ZombieArt` | Gun materials, shop pictures, Dex portraits and home key art, rendered from the 3D models |
 
+## Tests
+
+The level catalog, save progress and challenge codes are plain C#, so `Tests~/run.sh` compiles them against small Unity stubs under Mono and checks the rules every build has to keep. These include: every level can be finished, spawn chances fit inside 100%, chapters come in order, the campaign ends on the final boss, unlocks only move forward, and challenge codes round-trip and reject typos.
+
+```
+sudo apt install mono-mcs mono-runtime   # or: brew install mono
+bash "Tests~/run.sh"
+```
+
+GitHub Actions runs these on every pull request (`.github/workflows/logic-tests.yml`). A full Unity Android build (`unity-build.yml`) runs by hand or on a `v*` tag once the `UNITY_LICENSE`, `UNITY_EMAIL` and `UNITY_PASSWORD` secrets are set. Unity ignores the `Tests~` folder.
+
 ## Credits
 
 - Zombie characters and animations: Adobe Mixamo.
