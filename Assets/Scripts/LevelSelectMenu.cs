@@ -6,7 +6,8 @@ using TMPro;
 // Full-screen level picker built at runtime. Chapter 1 on the left, chapter 2 on the right.
 public class LevelSelectMenu : MonoBehaviour
 {
-    const int LevelsPerColumn = 4;
+    // two columns; rows grow with the campaign so every level fits on one screen
+    static int LevelsPerColumn => Mathf.Max(4, (LevelCatalog.Count + 1) / 2);
 
     Action<int> onSelect;
     // backed out without picking a level
@@ -98,7 +99,7 @@ public class LevelSelectMenu : MonoBehaviour
               (levelBest > 0 ? "  -  Best "+ levelBest.ToString("N0") : "") + "</color></size>"
             : "<b>" + (index + 1) + ". LOCKED</b>\n<size=70%><color=#888888>Clear level " + index + " to unlock</color></size>";
 
-        TMP_Text text = NewText(template, rect, label, 24f, FontStyles.Normal);
+        TMP_Text text = NewText(template, rect, label, LevelsPerColumn > 6 ? 19f : 24f, FontStyles.Normal);
         Stretch(text.rectTransform, Vector2.zero, Vector2.one);
         text.rectTransform.offsetMin = new Vector2(10f, 4f);
         text.rectTransform.offsetMax = new Vector2(-10f, -4f);
