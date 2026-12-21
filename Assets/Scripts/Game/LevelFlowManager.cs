@@ -86,6 +86,7 @@ public class LevelFlowManager : GameSystem
     {
         // the shop may have changed what's equipped since the last run
         Weapons.LoadEquipped();
+        RunPerks.Reset();
         Score = 0;
         Weapons.ResetLoadout(levelIndex);
         RunKills = ShotsFired = ShotsHit = 0;
@@ -166,6 +167,28 @@ public class LevelFlowManager : GameSystem
         while (!read) yield return null;
     }
 
+    // three upgrades to choose from; the fight waits for the player's pick
+    IEnumerator ChoosePerk()
+    {
+        TMP_Text template = Game.playerHealthText;
+        Canvas canvas = template != null ? template.canvas : null;
+        System.Collections.Generic.List<PerkId> offer = RunPerks.Offer(Player.Current < Player.Max * 0.75f, n => Random.Range(0, n));
+        if (canvas == null || offer.Count == 0) yield break;
+
+        GameState before = state;
+        bool picked = false;
+        PerkPicker.Show(canvas.rootCanvas, template, offer, id =>
+        {
+            RunPerks.Take(id);
+            if (id == PerkId.PatchUp) Player.Heal(RunPerks.NextValue(id));
+            ShowMessage(RunPerks.Get(id).name.ToUpper(), 1.5f, UIStyle.Gold);
+            picked = true;
+        });
+        // dying to acid already in the air takes the cards away again
+        while (!picked && state == before) yield return null;
+        PerkPicker.CloseOpen();
+    }
+
     void StartRun(int index)
     {
         SetActiveSafe(Game.gun, true);
@@ -202,6 +225,7 @@ public class LevelFlowManager : GameSystem
         {
             Wave = 1;
             waveBreak = false;
+            RunPerks.Reset();
             GameModes.ApplyWave(Level, Wave);
         }
         LevelPrepared?.Invoke(isRetry);
@@ -328,6 +352,12 @@ public class LevelFlowManager : GameSystem
         if (Hud != null) Hud.ShowBanner("WAVE " + cleared + " CLEARED", "+20 health\n<color=#FFC832>Wave " + (cleared + 1) + " in " +
             Mathf.RoundToInt(GameModes.WaveBreakSeconds) + " seconds</color>", 3f);
 
+        // the break is counted from the pick
+        yield return new WaitForSeconds(1.5f);
+        if (!IsPlaying) yield break;
+        yield return ChoosePerk();
+        if (!IsPlaying) yield break;
+
         Wave = cleared + 1;
         GameModes.ApplyWave(Level, Wave);
         ZombiesKilled = 0;
@@ -366,6 +396,7 @@ public class LevelFlowManager : GameSystem
         if (!string.IsNullOrEmpty(Level.outro)) yield return ShowStoryPage(Level.chapter, "Radio message", Level.outro, "CONTINUE");
 
         int next = CurrentLevelIndex + 1;
+        if (next < LevelCatalog.Count) yield return ChoosePerk();
         // the last chapter scene plays on through every remaining level of the campaign
         bool lastScene = !Scenes.HasNextChapterScene;
         if (next < LevelCatalog.Count && (next <= Game.lastLevel || lastScene))
@@ -534,6 +565,7 @@ public class LevelFlowManager : GameSystem
     {
         // also used from the pause menu mid-fight, so stop the level intro and horde routines
         StopAllCoroutines();
+        PerkPicker.CloseOpen();
         Spawner.ClearForRetry();
         Pickups.ClearAll();
 

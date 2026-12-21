@@ -70,6 +70,7 @@ public class ZombieController : MonoBehaviour
     Transform head;
     bool headless;
     float staggerUntil;
+    float stunnedUntil;
     // degrees the body leans back after a hit, easing back to upright
     float flinch;
     Quaternion modelRestRotation = Quaternion.identity;
@@ -726,6 +727,14 @@ public class ZombieController : MonoBehaviour
         Vector3 flatOffset = target - position;
         float distance = flatOffset.magnitude;
 
+        if (Time.time < stunnedUntil)
+        {
+            attackReadyTime = -1f;
+            PlayAnim(IdleState);
+            transform.position = position;
+            return;
+        }
+
         // spitters stop at range and lob acid instead of closing in
         if (Type == ZombieType.Spitter && distance <= SpitterRange && distance > attackRange)
         {
@@ -872,6 +881,12 @@ public class ZombieController : MonoBehaviour
             PlayAnim(HitReactState);
         }
         return false;
+    }
+
+    // held still and harmless for a moment (Shock Rounds)
+    public void Stun(float seconds)
+    {
+        if (!isDead) stunnedUntil = Mathf.Max(stunnedUntil, Time.time + seconds);
     }
 
     void Enrage()

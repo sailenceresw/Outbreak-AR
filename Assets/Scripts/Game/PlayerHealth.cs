@@ -41,6 +41,7 @@ public class PlayerHealth : GameSystem
     {
         if (!Flow.IsPlaying) return;
 
+        amount *= 1f - RunPerks.Value(PerkId.ThickSkin) / 100f;
         Current = Mathf.Max(Current - amount, 0f);
         if (Hud != null) Hud.FlashDamage(0.18f);
 

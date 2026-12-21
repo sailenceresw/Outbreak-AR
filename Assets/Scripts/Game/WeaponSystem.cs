@@ -26,6 +26,32 @@ public class WeaponSystem : GameSystem
     public WeaponDefinition ActiveWeapon => CurrentSlot == WeaponSlot.Heavy ? heavy : sidearm;
     public bool HoldingHeavy => CurrentSlot == WeaponSlot.Heavy;
 
+    readonly Magazine sidearmMagazine = new Magazine();
+    readonly Magazine heavyMagazine = new Magazine();
+    Magazine ActiveMagazine => HoldingHeavy ? heavyMagazine : sidearmMagazine;
+    // every round carried for the active gun, loaded ones included
+    public int ActiveRounds => HoldingHeavy ? ShellCount : AmmoCount;
+    public int LoadedRounds => ActiveMagazine.Loaded;
+    public bool Reloading => ActiveMagazine.Reloading;
+    public bool CanReload => !Reloading && LoadedRounds < Mathf.Min(ActiveWeapon.magazineSize, ActiveRounds);
+
+    // sighted in: the gun comes up to the eye, tighter and harder on the head but slower to fire
+    public bool Aiming { get; private set; }
+    const float AimSpread = 0.4f;
+    const float AimHeadshotBonus = 1.3f;
+    const float AimFireInterval = 1.15f;
+    // the sights sit just under the crosshair (metres in front of the camera)
+    const float SightGap = 0.012f;
+    float aimBlend;
+    Vector3 aimOffset;
+    bool aimOffsetKnown;
+    Vector3 gunRestPosition;
+
+    // hits since the last one that stunned (Shock Rounds)
+    int shockHits;
+    bool blasting;
+    const float BlastRadius = 1.6f;
+
     AudioSource gunAudioSource;
     Transform gunTransform;
     Quaternion gunRestRotation;
@@ -61,6 +87,7 @@ public class WeaponSystem : GameSystem
             gunAudioSource = Game.gun.GetComponent<AudioSource>();
             gunTransform = Game.gun.transform;
             gunRestRotation = gunTransform.localRotation;
+            gunRestPosition = gunTransform.localPosition;
             sceneGunRenderers = Game.gun.GetComponentsInChildren<Renderer>(true);
             sceneGunRendererWasOn = new bool[sceneGunRenderers.Length];
             for (int i = 0; i < sceneGunRenderers.Length; i++) sceneGunRendererWasOn[i] = sceneGunRenderers[i].enabled;
@@ -68,7 +95,9 @@ public class WeaponSystem : GameSystem
         Flow.StateChanged += state =>
         {
             if (state == GameControllerScript.GameState.Lost) triggerHeld = false;
+            if (state != GameControllerScript.GameState.Playing) SetAiming(false);
         };
+        Spawner.ZombieKilled += OnZombieKilled;
     }
 
     // ---------- Loadout ----------
@@ -127,6 +156,10 @@ public class WeaponSystem : GameSystem
     {
         levelStartAmmo = AmmoCount;
         levelStartShells = ShellCount;
+        // every level starts with both guns loaded
+        sidearmMagazine.Fill(sidearm.magazineSize, AmmoCount);
+        heavyMagazine.Fill(heavy.magazineSize, ShellCount);
+        shockHits = 0;
     }
 
     public void RestoreForRetry()
@@ -187,8 +220,40 @@ public class WeaponSystem : GameSystem
         }
         if (Time.time < nextReserveRoundTime) return;
 
+        // with nothing left to load, the round goes straight into the gun
+        if (sidearmMagazine.Loaded == AmmoCount && !sidearmMagazine.Reloading) sidearmMagazine.Chamber();
         AmmoCount++;
         nextReserveRoundTime = Time.time + Game.reserveAmmoInterval;
+    }
+
+    // ---------- Reloading ----------
+
+    // the RELOAD button
+    public void Reload()
+    {
+        if (Flow.IsPlaying && CanReload) StartReload();
+    }
+
+    void StartReload()
+    {
+        WeaponDefinition weapon = ActiveWeapon;
+        float seconds = weapon.reloadSeconds / (1f + RunPerks.Value(PerkId.FastHands) / 100f);
+        if (!ActiveMagazine.StartReload(Time.time, seconds, weapon.magazineSize, ActiveRounds)) return;
+        SetAiming(false);
+        GameAudio.Play(GameAudio.DryFire, 0.8f, 0.7f);
+    }
+
+    // finishes reloads, and starts one by itself when the gun runs empty
+    public void TickReload()
+    {
+        if (ActiveMagazine.Tick(Time.time, ActiveWeapon.magazineSize, ActiveRounds))
+        {
+            GameAudio.Play(GameAudio.DryFire, 0.9f, 1.3f);
+        }
+        else if (LoadedRounds <= 0 && ActiveRounds > 0 && !Pickups.RapidFireActive)
+        {
+            StartReload();
+        }
     }
 
     // ---------- Firing ----------
@@ -208,6 +273,7 @@ public class WeaponSystem : GameSystem
         bool heavyShot = HoldingHeavy;
         bool rapidFire = Pickups.RapidFireActive;
         float interval = weapon.fireInterval * Arsenal.FireIntervalMultiplier(weapon.id);
+        if (Aiming) interval *= AimFireInterval;
         nextFireTime = Time.time + (rapidFire ? interval * 0.5f : interval);
 
         Transform cameraTransform = MainCamera.transform;
@@ -231,9 +297,17 @@ public class WeaponSystem : GameSystem
             return;
         }
 
-        // rapid fire rounds are free
+        // rapid fire rounds are free and never wait for a reload
         if (!rapidFire)
         {
+            if (ActiveMagazine.Loaded <= 0)
+            {
+                StartReload();
+                return;
+            }
+            // shooting what's still loaded beats finishing a reload
+            ActiveMagazine.Cancel();
+            ActiveMagazine.Spend();
             if (heavyShot) ShellCount--;
             else AmmoCount--;
         }
@@ -270,6 +344,7 @@ public class WeaponSystem : GameSystem
 
     void SwapToSidearm(string message)
     {
+        heavyMagazine.Cancel();
         CurrentSlot = WeaponSlot.Sidearm;
         nextFireTime = Mathf.Max(nextFireTime, Time.time + 0.25f);
         GameAudio.Play(GameAudio.DryFire, 0.9f, 1.2f);
@@ -284,7 +359,8 @@ public class WeaponSystem : GameSystem
         Dictionary<ZombieController, float> damageByZombie = new Dictionary<ZombieController, float>();
         Dictionary<ZombieController, Vector3> hitPoints = new Dictionary<ZombieController, Vector3>();
         HashSet<ZombieController> headshots = new HashSet<ZombieController>();
-        float spread = Mathf.Tan(weapon.spreadAngle * Mathf.Deg2Rad);
+        float spread = Mathf.Tan(weapon.spreadAngle * (Aiming ? AimSpread : 1f) * Mathf.Deg2Rad);
+        int pierceCount = weapon.pierceCount + Mathf.RoundToInt(RunPerks.Value(PerkId.PiercingRounds));
         float damagePerPellet = weapon.damage * Arsenal.DamageMultiplier(weapon.id) * Pickups.DamageBoost;
 
         for (int i = 0; i < weapon.pellets; i++)
@@ -293,7 +369,7 @@ public class WeaponSystem : GameSystem
             Ray pellet = new Ray(ray.origin, direction);
             Vector3 endPoint = pellet.GetPoint(weapon.range);
 
-            if (weapon.pierceCount > 0)
+            if (pierceCount > 0)
             {
                 int targetsHit = 0;
                 HashSet<ZombieController> hitWithPellet = new HashSet<ZombieController>();
@@ -311,7 +387,7 @@ public class WeaponSystem : GameSystem
                         AccumulateZombieDamage(weapon, zombie, hit, direction, damagePerPellet,
                             damageByZombie, hitPoints, headshots);
                         targetsHit++;
-                        if (targetsHit > weapon.pierceCount) break;
+                        if (targetsHit > pierceCount) break;
                         continue;
                     }
 
@@ -337,7 +413,8 @@ public class WeaponSystem : GameSystem
 
         foreach (KeyValuePair<ZombieController, float> entry in damageByZombie)
         {
-            if (entry.Key == null) continue;
+            // one of the others may have blown it up already (Blast Kills)
+            if (entry.Key == null || entry.Key.IsDead) continue;
             ApplyHit(entry.Key, entry.Value, hitPoints[entry.Key], ray.direction, headshots.Contains(entry.Key));
         }
         return damageByZombie.Count > 0;
@@ -349,7 +426,8 @@ public class WeaponSystem : GameSystem
     {
         bool headshot = zombie.IsHeadshot(hit.point);
         float falloff = Mathf.Lerp(1f, 0.4f, Mathf.InverseLerp(weapon.falloffStart, weapon.range, hit.distance));
-        float damage = damagePerPellet * falloff * (headshot ? weapon.headshotMultiplier : 1f);
+        float headshotDamage = weapon.headshotMultiplier * (Aiming ? AimHeadshotBonus : 1f) * (1f + RunPerks.Value(PerkId.Headhunter) / 100f);
+        float damage = damagePerPellet * falloff * (headshot ? headshotDamage : 1f);
 
         damageByZombie.TryGetValue(zombie, out float total);
         damageByZombie[zombie] = total + damage;
@@ -378,6 +456,7 @@ public class WeaponSystem : GameSystem
         zombie.AddWound(point, direction);
         bool killed = zombie.TakeDamage(damage, direction);
         CurrentDamageSource = DamageSource.Other;
+        if (!killed) ShockHit(zombie, point);
         if (headshot && Flow.IsPlaying)
         {
             MissionSystem.Report(MissionType.Headshots);
@@ -416,12 +495,47 @@ public class WeaponSystem : GameSystem
         }
     }
 
+    // ---------- Perks ----------
+
+    // Shock Rounds: every few hits one stuns
+    void ShockHit(ZombieController zombie, Vector3 point)
+    {
+        int every = Mathf.RoundToInt(RunPerks.Value(PerkId.ShockRounds));
+        if (every <= 0 || ++shockHits < every) return;
+        shockHits = 0;
+        zombie.Stun(zombie.IsBoss ? 0.5f : 1.8f);
+        GameFX.Sparkle(point, new Color(0.45f, 0.8f, 1f));
+        ShowMessage("SHOCKED!", 0.8f, new Color(0.45f, 0.8f, 1f));
+    }
+
+    void OnZombieKilled(ZombieController zombie)
+    {
+        if (!Flow.IsPlaying) return;
+        AmmoCount += Mathf.RoundToInt(RunPerks.Value(PerkId.Scavenger));
+
+        // Blast Kills: one kill can take others with it, but those don't blast in turn
+        float blast = RunPerks.Value(PerkId.BlastKills);
+        if (blast <= 0f || blasting) return;
+        blasting = true;
+        Vector3 center = zombie.transform.position;
+        GameFX.Shockwave(center, new Color(1f, 0.5f, 0.15f));
+        foreach (ZombieController other in Spawner.Alive.ToArray())
+        {
+            if (other == null || other.IsDead) continue;
+            Vector3 offset = other.transform.position - center;
+            offset.y = 0f;
+            if (offset.magnitude <= BlastRadius) other.TakeDamage(blast, offset.normalized);
+        }
+        blasting = false;
+    }
+
     public void SwitchWeapon()
     {
         if (!HeavyUnlocked) return;
         GameControllerScript.GameState state = Flow.State;
         if (state != GameControllerScript.GameState.Playing && state != GameControllerScript.GameState.LevelIntro) return;
 
+        ActiveMagazine.Cancel();
         CurrentSlot = HoldingHeavy ? WeaponSlot.Sidearm : WeaponSlot.Heavy;
         nextFireTime = Time.time + 0.25f;
 
@@ -435,7 +549,7 @@ public class WeaponSystem : GameSystem
     // a wide ring for guns that spray
     public void RefreshCrosshair()
     {
-        if (Hud != null) Hud.SetCrosshairWide(ActiveWeapon.pellets > 1 || ActiveWeapon.spreadAngle >= 2f);
+        if (Hud != null) Hud.SetCrosshairWide(!Aiming && (ActiveWeapon.pellets > 1 || ActiveWeapon.spreadAngle >= 2f));
     }
 
     // hold-to-fire for automatic guns: the FIRE button reports press and release
@@ -551,6 +665,60 @@ public class WeaponSystem : GameSystem
 
     // ---------- Aim ----------
 
+    // the AIM button: tap to bring the gun up, tap again to lower it
+    public void ToggleAim()
+    {
+        if (!Flow.IsPlaying) return;
+        // raising the gun during a reload waits for the reload
+        if (!Aiming && Reloading) return;
+        SetAiming(!Aiming);
+        GameAudio.Play(GameAudio.DryFire, 0.5f, Aiming ? 1.5f : 1.2f);
+    }
+
+    void SetAiming(bool aiming)
+    {
+        if (Aiming == aiming) return;
+        Aiming = aiming;
+        RefreshCrosshair();
+    }
+
+    // how far the gun moves (in its parent's space) to put its sights on the crosshair
+    Vector3 AimOffset()
+    {
+        if (aimOffsetKnown || MainCamera == null || gunTransform == null) return aimOffset;
+        Vector3 position = gunTransform.localPosition;
+        Quaternion rotation = gunTransform.localRotation;
+        gunTransform.localPosition = gunRestPosition;
+        gunTransform.localRotation = gunRestRotation;
+
+        Transform view = MainCamera.transform;
+        Vector3 min = Vector3.one * float.MaxValue;
+        Vector3 max = Vector3.one * float.MinValue;
+        bool any = false;
+        foreach (Renderer part in gunTransform.GetComponentsInChildren<Renderer>())
+        {
+            if (!part.enabled || part is ParticleSystemRenderer) continue;
+            Bounds bounds = part.localBounds;
+            for (int i = 0; i < 8; i++)
+            {
+                Vector3 corner = bounds.center + Vector3.Scale(bounds.extents,
+                    new Vector3((i & 1) == 0 ? -1f : 1f, (i & 2) == 0 ? -1f : 1f, (i & 4) == 0 ? -1f : 1f));
+                Vector3 seen = view.InverseTransformPoint(part.transform.TransformPoint(corner));
+                min = Vector3.Min(min, seen);
+                max = Vector3.Max(max, seen);
+            }
+            any = true;
+        }
+        gunTransform.localPosition = position;
+        gunTransform.localRotation = rotation;
+        if (!any) return aimOffset;
+
+        Vector3 move = view.TransformVector(new Vector3(-(min.x + max.x) * 0.5f, -max.y - SightGap, 0f));
+        aimOffset = gunTransform.parent != null ? gunTransform.parent.InverseTransformVector(move) : move;
+        aimOffsetKnown = true;
+        return aimOffset;
+    }
+
     // turn the crosshair red when it's over a zombie
     public void UpdateAim()
     {
@@ -634,6 +802,7 @@ public class WeaponSystem : GameSystem
         WeaponId id = ActiveWeapon.id;
         if (shownWeapon == id) return;
         shownWeapon = id;
+        aimOffsetKnown = false;
 
         if (WeaponModels.HasOwnModel(id) && !heldModels.ContainsKey(id))
         {
@@ -667,7 +836,17 @@ public class WeaponSystem : GameSystem
             swayAngles = Vector2.Lerp(swayAngles, new Vector2(Mathf.Clamp(pitch * 0.6f, -5f, 5f), Mathf.Clamp(-yaw * 0.6f, -5f, 5f)), Time.deltaTime * 8f);
             float breath = Mathf.Sin(Time.time * 1.6f) * 0.6f;
             sway = Quaternion.Euler(swayAngles.x + breath, swayAngles.y, swayAngles.y * 0.6f);
+            // braced against the shoulder
+            if (Aiming) sway = Quaternion.Slerp(Quaternion.identity, sway, 0.3f);
         }
+
+        // the muzzle dips and rolls while the magazine is changed
+        float dip = Reloading ? Mathf.Sin(ActiveMagazine.Progress(Time.time) * Mathf.PI) : 0f;
+        if (dip > 0f) sway *= Quaternion.Euler(dip * 28f, 0f, dip * 22f);
+
+        aimBlend = Mathf.MoveTowards(aimBlend, Aiming ? 1f : 0f, Time.deltaTime * 7f);
+        Vector3 aimed = aimBlend > 0f ? AimOffset() * Mathf.SmoothStep(0f, 1f, aimBlend) : Vector3.zero;
+        gunTransform.localPosition = gunRestPosition + aimed + Vector3.down * (dip * 0.05f);
         gunTransform.localRotation = Quaternion.Slerp(gunTransform.localRotation, gunRestRotation * sway, Time.deltaTime * 15f);
     }
 }

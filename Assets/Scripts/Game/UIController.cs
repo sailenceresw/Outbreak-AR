@@ -17,6 +17,10 @@ public class UIController : GameSystem
     GameObject swapButton;
     GameObject grenadeButton;
     TMP_Text grenadeButtonLabel;
+    GameObject reloadButton;
+    TMP_Text reloadButtonLabel;
+    GameObject aimButton;
+    TMP_Text aimButtonLabel;
     GameObject trapButton;
     TMP_Text trapButtonLabel;
     GameObject missionsButton;
@@ -41,6 +45,7 @@ public class UIController : GameSystem
     // what the ammo panel and buttons last showed; their text is only rebuilt when it changes
     WeaponDefinition shownAmmoWeapon;
     int shownRounds = -1;
+    int shownLoaded = -1;
     int shownAmmoGrenades = -1;
     bool shownRapidFire;
     Color shownRoundsColor;
@@ -70,6 +75,8 @@ public class UIController : GameSystem
         SetActiveSafe(swapButton, false);
         SetActiveSafe(grenadeButton, false);
         SetActiveSafe(trapButton, false);
+        SetActiveSafe(reloadButton, false);
+        SetActiveSafe(aimButton, false);
         if (state == GameState.Lost) SetActiveSafe(Game.gun, false);
     }
 
@@ -81,6 +88,8 @@ public class UIController : GameSystem
         CreateSwapButton();
         CreateGrenadeButton();
         CreateTrapButton();
+        CreateReloadButton();
+        CreateAimButton();
         CreateMissionsButton();
         SetActiveSafe(Game.shootButton, false);
         // the home screen replaces the template's greeting panel
@@ -137,6 +146,8 @@ public class UIController : GameSystem
         SetActiveSafe(swapButton, heavyUnlocked);
         SetActiveSafe(grenadeButton, true);
         SetActiveSafe(trapButton, true);
+        SetActiveSafe(reloadButton, true);
+        SetActiveSafe(aimButton, true);
     }
 
     // ---------- Per frame ----------
@@ -219,7 +230,8 @@ public class UIController : GameSystem
         WeaponDefinition weapon = Weapons.ActiveWeapon;
         bool rapidFire = Pickups.RapidFireActive;
         bool heavyShot = Weapons.HoldingHeavy;
-        int rounds = heavyShot ? Weapons.ShellCount : Weapons.AmmoCount;
+        int rounds = Weapons.ActiveRounds;
+        int loaded = Weapons.LoadedRounds;
         // "low" scales with how much the gun usually carries
         int lowThreshold = heavyShot ? Mathf.Max(2, Weapons.Heavy.startAmmo / 4) : Game.lowAmmoThreshold;
         Color roundsColor = rapidFire ? new Color(1f, 0.85f, 0.1f)
@@ -233,16 +245,17 @@ public class UIController : GameSystem
         {
             Hud.SetHealth(health, maxHealth);
             int carried = Weapons.GrenadeCount;
-            if (weapon != shownAmmoWeapon || rounds != shownRounds || rapidFire != shownRapidFire
+            if (weapon != shownAmmoWeapon || rounds != shownRounds || loaded != shownLoaded || rapidFire != shownRapidFire
                 || carried != shownAmmoGrenades || roundsColor != shownRoundsColor)
             {
                 shownAmmoWeapon = weapon;
                 shownRounds = rounds;
+                shownLoaded = loaded;
                 shownRapidFire = rapidFire;
                 shownAmmoGrenades = carried;
                 shownRoundsColor = roundsColor;
-                // the gun's name on its own line, the ammo type as a small tag after the count, so long names never wrap onto the number
-                string countLabel = rapidFire ? "RAPID" : rounds + "<size=45%><color=#BBBBBB> " + weapon.ammoName + "</color></size>";
+                // loaded rounds large, what's left to reload with small after them
+                string countLabel = rapidFire ? "RAPID" : loaded + "<size=55%><color=#BBBBBB> / " + Mathf.Max(rounds - loaded, 0) + "</color></size>";
                 Hud.SetAmmo(weapon.name.ToUpper(), countLabel, roundsColor, carried);
             }
         }
@@ -265,6 +278,19 @@ public class UIController : GameSystem
         {
             int ready = MissionSystem.UnclaimedCount;
             missionsButtonLabel.text = ready > 0 ? "MISSIONS  (" + ready + ")" : "MISSIONS";
+        }
+
+        if (reloadButtonLabel != null && reloadButton.activeSelf)
+        {
+            string text = Weapons.Reloading ? "RELOADING" : "RELOAD";
+            if (reloadButtonLabel.text != text) reloadButtonLabel.text = text;
+            float alpha = Weapons.CanReload || Weapons.Reloading ? 1f : 0.45f;
+            if (reloadButtonLabel.alpha != alpha) reloadButtonLabel.alpha = alpha;
+        }
+        if (aimButtonLabel != null && aimButton.activeSelf)
+        {
+            Color color = Weapons.Aiming ? UIStyle.Gold : Color.white;
+            if (aimButtonLabel.color != color) aimButtonLabel.color = color;
         }
 
         if (grenadeButtonLabel != null)
@@ -498,6 +524,8 @@ public class UIController : GameSystem
         StyleButtonObject(swapButton, UIStyle.Steel);
         StyleButtonObject(grenadeButton, UIStyle.Toxic);
         StyleButtonObject(trapButton, new Color(0.3f, 0.9f, 1f));
+        StyleButtonObject(reloadButton, UIStyle.Steel);
+        StyleButtonObject(aimButton, UIStyle.Gold);
         StyleButtonObject(missionsButton, UIStyle.Gold);
         StyleScanText();
 
@@ -524,6 +552,7 @@ public class UIController : GameSystem
         AddIconTo(swapButton, "Swap");
         AddIconTo(grenadeButton, "Grenade");
         AddIconTo(trapButton, "Trap");
+        AddIconTo(reloadButton, "Ammo");
         AddIconTo(missionsButton, "Missions");
         AddIconTo(homeButton, "Home");
         if (pauseButton != null)
@@ -583,6 +612,20 @@ public class UIController : GameSystem
     {
         trapButton = CloneShootButton("TrapButton", Capture.ThrowTrap, new Vector2(0f, 0f),
             new Vector2(20f, 145f), new Vector2(160f, 76f), "TRAP", out trapButtonLabel);
+    }
+
+    // under FIRE, between the grenades and SWAP
+    void CreateReloadButton()
+    {
+        reloadButton = CloneShootButton("ReloadButton", Weapons.Reload, new Vector2(0.5f, 0f),
+            new Vector2(24f, 20f), new Vector2(190f, 80f), "RELOAD", out reloadButtonLabel);
+    }
+
+    // above SWAP, for the other thumb
+    void CreateAimButton()
+    {
+        aimButton = CloneShootButton("AimButton", Weapons.ToggleAim, new Vector2(1f, 0f),
+            new Vector2(-20f, 145f), new Vector2(150f, 110f), "AIM", out aimButtonLabel);
     }
 
     // extra buttons are cloned from the shoot button so they match the scene's style

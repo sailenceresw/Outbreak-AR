@@ -92,6 +92,8 @@ Chapter 1 runs in `Level1.unity` and chapters 2-5 in `Level2.unity`. Levels foll
 
 **Combat**
 - Seven guns: PT-9 Pistol, Magnum Revolver, Pump Shotgun, Vector SMG, Assault Rifle, M14 Marksman Rifle and Auto Shotgun. Hold FIRE on automatic weapons; the DMR pierces one zombie per shot. Carry a sidearm and a heavy gun and tap SWAP.
+- Magazines: guns reload by themselves when they run dry, or tap RELOAD first. Tap AIM to bring the gun up for tighter shots and stronger headshots, fired a little slower.
+- Survivor perks: after each level or Endless wave, pick one of three upgrades that last for the run (Shock Rounds, Piercing Rounds, Blast Kills, Headhunter, Fast Hands, Thick Skin, Scavenger, Patch Up).
 - Grenades, headshots, combos, hit-stop on kills and slow motion on a level's final kill.
 - Power-ups: Rapid Fire, Hollow Points, Cryo Pulse and Shockwave. Supply drops: ammo crates and med kits.
 
@@ -137,7 +139,7 @@ On machines with 8 GB of RAM, set `BEE_BUILD_THREADS=3` first, or the native com
 | `GameControllerScript` | Entry point in each scene: holds the inspector settings, adds the parts below and ticks them in order |
 | `Game/LevelFlowManager` | Game state, levels, objectives, Endless waves, win, lose and retry, score |
 | `Game/SpawnManager` | Spawning with warnings, hordes, bosses, hunt placement |
-| `Game/WeaponSystem`, `Game/WeaponModels` | Ammo, firing, hit detection, grenades, aim, held gun models |
+| `Game/WeaponSystem`, `Game/Magazine`, `Game/WeaponModels` | Ammo, reloading, firing, hit detection, grenades, aim, held gun models |
 | `Game/PlayerHealth`, `Game/PickupManager`, `Game/CaptureSystem`, `Game/HuntSystem` | Health, pickups and power-ups, traps, hunt radar |
 | `Game/UIController`, `Game/ProgressionManager`, `Game/SceneFlow`, `Game/TutorialCoach` | HUD and menus, XP and missions, scene loads, tutorial |
 | `ZombieController` | Zombie types, movement, flanking, attacks, gore, boss behaviour |
@@ -145,6 +147,7 @@ On machines with 8 GB of RAM, set `BEE_BUILD_THREADS=3` first, or the native com
 | `MapScreen`, `MapSites`, `GameModes` | World map, sites and caches, Endless and Hunt setup |
 | `ProfileMenu`, `LifetimeStats`, `Achievements`, `AchievementsMenu` | Profile, stats and achievements |
 | `AcidGlob`, `Grenade` | Spitter acid and thrown grenades |
+| `RunPerks`, `PerkPicker` | Upgrades picked between fights, and the screen that offers them |
 | `Arsenal`, `Inventory` | Guns, upgrades and items (saved on the device) |
 | `LevelCatalog` | Level definitions and saved progress (`GameProgress`) |
 | `MissionSystem`, `PlayerProfile` | Daily missions, XP, survivor level, Supply Points and streak |

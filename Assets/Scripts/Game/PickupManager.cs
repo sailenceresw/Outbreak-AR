@@ -29,8 +29,8 @@ public class PickupManager : GameSystem
 
     public void Tick()
     {
-        // never leave the player stuck without ammo
-        bool outOfAmmo = Weapons.AmmoCount <= 0 && activeAmmoPickup == null;
+        // a crate comes at once when the player runs low, not only when the gun is already empty
+        bool outOfAmmo = Weapons.AmmoCount <= Game.lowAmmoThreshold && activeAmmoPickup == null;
         if (!outOfAmmo && Time.time < nextPickupTime) return;
         nextPickupTime = Time.time + Game.pickupSpawnInterval;
 

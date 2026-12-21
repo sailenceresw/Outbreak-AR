@@ -7,7 +7,8 @@ tests="$root/Tests~"
 out="$(mktemp -d)"
 
 sources=("$tests/UnityStubs.cs" "$tests/TestRunner.cs" "$tests/LevelCatalogTests.cs" "$tests/GameProgressTests.cs"
-         "$root/Assets/Scripts/LevelCatalog.cs")
+         "$tests/RunPerksTests.cs" "$root/Assets/Scripts/LevelCatalog.cs" "$root/Assets/Scripts/RunPerks.cs"
+         "$root/Assets/Scripts/Arsenal.cs" "$root/Assets/Scripts/Game/Magazine.cs")
 # challenge codes arrive with the share feature; test them once the script exists
 if [ -f "$root/Assets/Scripts/ShareChallenge.cs" ]; then
   sources+=("$tests/ShareChallengeTests.cs" "$root/Assets/Scripts/ShareChallenge.cs")

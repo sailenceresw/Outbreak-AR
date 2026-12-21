@@ -189,6 +189,7 @@ public class GameControllerScript : MonoBehaviour
             Spawner.Tick();
             Pickups.Tick();
             Weapons.TickReserveAmmo();
+            Weapons.TickReload();
             Hunt.Tick();
             Flow.TickObjective();
         }
