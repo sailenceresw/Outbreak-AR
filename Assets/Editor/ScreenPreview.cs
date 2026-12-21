@@ -1,0 +1,220 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using System.Reflection;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.UI;
+using TMPro;
+using Object = UnityEngine.Object;
+
+// Pictures of every menu and of the fight's buttons without a phone, to check the layout.
+// Unity.exe -batchmode -projectPath . -executeMethod ScreenPreview.RenderAll   (no -quit: it runs the game and exits itself)
+// Pictures go to Logs/ScreenPreview.
+public static class ScreenPreview
+{
+    const string Flag = "ScreenPreview";
+    const string Folder = "Logs/ScreenPreview";
+    // a long phone; the game's canvas has the same units
+    const int Width = 1778, Height = 800;
+
+    static Camera lens;
+    static RenderTexture target;
+
+    [MenuItem("Tools/Outbreak/Preview Screens")]
+    public static void RenderAll()
+    {
+        SessionState.SetBool(Flag, true);
+        EditorSceneManager.OpenScene("Assets/Scenes/Level1.unity");
+        EditorApplication.EnterPlaymode();
+    }
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+    static void Begin()
+    {
+        if (!SessionState.GetBool(Flag, false)) return;
+        SessionState.SetBool(Flag, false);
+        GameControllerScript game = Object.FindAnyObjectByType<GameControllerScript>();
+        game.StartCoroutine(Guard(Run(game)));
+    }
+
+    // a screen that throws must still end the run
+    static IEnumerator Guard(IEnumerator steps)
+    {
+        while (true)
+        {
+            try
+            {
+                if (!steps.MoveNext()) break;
+            }
+            catch (Exception exception)
+            {
+                Debug.LogError("ScreenPreview stopped: " + exception);
+                break;
+            }
+            yield return steps.Current;
+        }
+        Debug.Log("ScreenPreview: done");
+        if (Application.isBatchMode) EditorApplication.Exit(0);
+        else EditorApplication.ExitPlaymode();
+    }
+
+    static IEnumerator Run(GameControllerScript game)
+    {
+        Directory.CreateDirectory(Folder);
+        for (int i = 0; i < 20; i++) yield return null;
+        // nothing may change on its own while the pictures are taken
+        game.enabled = false;
+
+        lens = new GameObject("PreviewCamera").AddComponent<Camera>();
+        lens.transform.position = Vector3.up * 1000f;
+        lens.clearFlags = CameraClearFlags.SolidColor;
+        // a dim room
+        lens.backgroundColor = new Color(0.3f, 0.29f, 0.27f);
+        target = new RenderTexture(Width, Height, 24);
+        lens.targetTexture = target;
+
+        TMP_Text template = game.playerHealthText;
+        Canvas canvas = template.canvas.rootCanvas;
+        UIController ui = game.UI;
+        HomeScreen home = Object.FindAnyObjectByType<HomeScreen>();
+
+        yield return Capture("01-home");
+        Call(home, "ShowSettings");
+        yield return Capture("02-settings");
+        Object.Destroy(Get<GameObject>(home, "settingsPanel"));
+
+        yield return Menu("03-levels", LevelSelectMenu.Show(canvas, template, _ => { }));
+        yield return Menu("04-missions", MissionBoard.Show(canvas, template, _ => { }, null));
+        ShopMenu shop = ShopMenu.Show(canvas, template, null);
+        Type tabs = typeof(ShopMenu).GetNestedType("Tab", BindingFlags.NonPublic);
+        foreach (object tab in Enum.GetValues(tabs))
+        {
+            Call(shop, "SelectTab", tab);
+            yield return Capture("05-shop-" + tab.ToString().ToLower());
+        }
+        Object.Destroy(shop.gameObject);
+        yield return Menu("06-dex", DexMenu.Show(canvas, template, null));
+        yield return Menu("07-profile", ProfileMenu.Show(canvas, template, null));
+        yield return Menu("08-achievements", AchievementsMenu.Show(canvas, template, null));
+        yield return Menu("09-map", MapScreen.Show(canvas, template, _ => { }, null));
+
+        PerkPicker.Show(canvas, template, RunPerks.Offer(true, n => 0), _ => { });
+        yield return Capture("10-upgrades");
+        PerkPicker.CloseOpen();
+
+        home.gameObject.SetActive(false);
+        game.scanPrompt.SetActive(true);
+        Get<GameObject>(ui, "homeButton").SetActive(true);
+        yield return Capture("11-scan");
+        game.scanPrompt.SetActive(false);
+        Get<GameObject>(ui, "homeButton").SetActive(false);
+
+        ui.ShowCombatButtons(true);
+        game.shootButton.SetActive(true);
+        Get<GameObject>(ui, "leftFireButton").SetActive(true);
+        Get<TMP_Text>(ui, "swapButtonLabel").text = "PUMP SHOTGUN\n<size=130%>18</size>";
+        Get<TMP_Text>(ui, "grenadeCount").text = "2";
+        Get<TMP_Text>(ui, "trapCount").text = "3";
+        Get<Image>(ui, "reloadRing").fillAmount = 0.65f;
+        Get<GameObject>(ui, "pauseButton").SetActive(true);
+        GameHUD hud = ui.Hud;
+        hud.SetVisible(true);
+        hud.SetCrosshairVisible(true);
+        hud.SetHealth(72f, 100f);
+        hud.SetXP(5, 0.6f);
+        hud.SetAmmo("MAGNUM REVOLVER", "6<size=55%><color=#BBBBBB> / 24</color></size>", Color.white);
+        hud.SetScore(3300, 4);
+        hud.SetObjective("Eliminate 12 more");
+        hud.SetCatchHint("TRAP 62%");
+        hud.Callout("HEADSHOT!", Color.yellow, 60f);
+        List<Image> dots = Get<List<Image>>(hud, "mapDots");
+        for (int i = 0; i < 5; i++)
+        {
+            dots[i].gameObject.SetActive(true);
+            dots[i].rectTransform.anchoredPosition = Quaternion.Euler(0f, 0f, i * 67f) * Vector2.up * (30f + 12f * i);
+            dots[i].rectTransform.sizeDelta = Vector2.one * 14f;
+            dots[i].color = Color.red;
+        }
+        yield return Capture("12-fight");
+
+        Call(game.Coach, "ShowBubble", "Zombies rise from the floor. Turn around to find them.");
+        yield return Capture("12b-tip");
+        Call(game.Coach, "Hide");
+        Call(game.Hunt, "BuildRadar");
+        Call(game.Hunt, "SetRadar", true);
+        yield return Capture("12c-hunt");
+        Call(game.Coach, "Hide");
+        Call(game.Hunt, "SetRadar", false);
+
+        hud.SetBoss("SECURITY CHIEF", 0.6f);
+        hud.ShowBanner("LEVEL 4: THE CHIEF", "Bring him down", 0f);
+        for (int i = 0; i < 40; i++) yield return null;
+        yield return Capture("13-banner");
+        hud.HideBanner();
+        hud.HideBoss();
+        hud.Callout(string.Empty, Color.white, 0f);
+
+        PauseMenu pause = PauseMenu.Show(canvas, template, "Level 1: First Contact", null, null, null, null);
+        yield return Capture("14-pause");
+        Call(pause, "Resume");
+
+        ui.ShowCombatButtons(false);
+        foreach (string button in new[] { "leftFireButton", "grenadeButton", "trapButton", "reloadButton", "aimButton", "pauseButton" }) Get<GameObject>(ui, button).SetActive(false);
+        game.shootButton.SetActive(false);
+        foreach (string button in new[] { "homeButton", "missionsButton" }) Get<GameObject>(ui, button).SetActive(true);
+        hud.ShowResults("YOU DIED", new Color(0.9f, 0.15f, 0.1f), "Score 3,300\nKills 24   Accuracy 61%\nBest combo x7\n+120 XP   +45 SP");
+        hud.SetShare("preview");
+        game.youLostPrompt.SetActive(true);
+        typeof(LevelFlowManager).GetMethod("SetPromptTextVisible", BindingFlags.Static | BindingFlags.NonPublic).Invoke(null, new object[] { game.youLostPrompt, false });
+        for (int i = 0; i < 80; i++) yield return null;
+        yield return Capture("15-lost");
+        game.youLostPrompt.SetActive(false);
+        if (game.youWonPrompt != null) game.youWonPrompt.SetActive(true);
+        yield return Capture("16-won");
+        if (game.youWonPrompt != null) game.youWonPrompt.SetActive(false);
+        hud.HideResults();
+        foreach (string button in new[] { "homeButton", "missionsButton" }) Get<GameObject>(ui, button).SetActive(false);
+
+        StoryPlayer.Show(template, StoryScript.Opening(4), "Chapter 2: Halden Academy", "5. The Corridors", "START LEVEL", null);
+        for (float end = Time.realtimeSinceStartup + 3f; Time.realtimeSinceStartup < end;) yield return null;
+        yield return Capture("17-story");
+        StoryPlayer.ShowJournal(template);
+        for (float end = Time.realtimeSinceStartup + 3f; Time.realtimeSinceStartup < end;) yield return null;
+        yield return Capture("18-journal");
+    }
+
+    static IEnumerator Menu(string name, Component menu)
+    {
+        yield return Capture(name);
+        Object.Destroy(menu.gameObject);
+    }
+
+    static IEnumerator Capture(string name)
+    {
+        foreach (Canvas canvas in Object.FindObjectsByType<Canvas>(FindObjectsInactive.Exclude))
+        {
+            if (!canvas.isRootCanvas || canvas.renderMode != RenderMode.ScreenSpaceOverlay) continue;
+            canvas.renderMode = RenderMode.ScreenSpaceCamera;
+            canvas.worldCamera = lens;
+            canvas.planeDistance = 10f;
+        }
+        // the canvases settle on the new size
+        for (int i = 0; i < 6; i++) yield return null;
+        lens.Render();
+        RenderTexture.active = target;
+        Texture2D picture = new Texture2D(Width, Height, TextureFormat.RGB24, false);
+        picture.ReadPixels(new Rect(0, 0, Width, Height), 0, 0);
+        RenderTexture.active = null;
+        File.WriteAllBytes(Folder + "/" + name + ".png", picture.EncodeToPNG());
+        Object.Destroy(picture);
+    }
+
+    const BindingFlags Hidden = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
+
+    static void Call(object on, string method, params object[] with) => on.GetType().GetMethod(method, Hidden).Invoke(on, with);
+
+    static T Get<T>(object from, string field) => (T)from.GetType().GetField(field, Hidden).GetValue(from);
+}

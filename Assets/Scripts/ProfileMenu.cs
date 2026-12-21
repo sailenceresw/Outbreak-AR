@@ -23,7 +23,7 @@ public class ProfileMenu : MonoBehaviour
 
         Image dim = panel.AddComponent<Image>();
         dim.sprite = GameFX.WhiteSprite;
-        dim.color = new Color(0.02f, 0.02f, 0.03f, 0.97f);
+        dim.color = new Color(0.02f, 0.02f, 0.03f, 1f);
 
         ProfileMenu menu = panel.AddComponent<ProfileMenu>();
         menu.template = template;
@@ -68,11 +68,11 @@ public class ProfileMenu : MonoBehaviour
                 Canvas canvas = GetComponentInParent<Canvas>();
                 if (canvas != null) AchievementsMenu.Show(canvas.rootCanvas, template, Rebuild);
             });
-        Stretch((RectTransform)achievements.transform, new Vector2(0.12f, 0.11f), new Vector2(0.88f, 0.175f));
+        Stretch((RectTransform)achievements.transform, new Vector2(0.04f, 0.155f), new Vector2(0.49f, 0.255f));
         UIStyle.AddIcon(achievements, "Achievements");
 
         Button close = UIStyle.NewButton(content, template, "CLOSE", UIStyle.Blood, 24f, Close);
-        Stretch((RectTransform)close.transform, new Vector2(0.3f, 0.035f), new Vector2(0.7f, 0.095f));
+        Stretch((RectTransform)close.transform, new Vector2(0.165f, 0.03f), new Vector2(0.365f, 0.13f));
         UIStyle.AddIcon(close, "Back");
     }
 
@@ -81,7 +81,7 @@ public class ProfileMenu : MonoBehaviour
     void BuildHeader()
     {
         RectTransform card = NewRect(content, "Header");
-        Stretch(card, new Vector2(0.04f, 0.8f), new Vector2(0.96f, 0.96f));
+        Stretch(card, new Vector2(0.04f, 0.7f), new Vector2(0.49f, 0.96f));
         UIStyle.AddPanel(card.gameObject, UIStyle.Panel);
 
         RectTransform frame = NewRect(card, "AvatarFrame");
@@ -146,22 +146,22 @@ public class ProfileMenu : MonoBehaviour
     void BuildAvatarPicker()
     {
         TMP_Text heading = NewText(content, "AVATAR  <size=70%><color=#888888>unlock more by owning guns and finding zombies</color></size>",
-            20f, FontStyles.Bold, new Vector2(0.05f, 0.75f), new Vector2(0.95f, 0.795f));
+            20f, FontStyles.Bold, new Vector2(0.045f, 0.625f), new Vector2(0.49f, 0.69f));
         heading.alignment = TextAlignmentOptions.MidlineLeft;
 
         List<string> avatars = UnlockedAvatars();
         const int perRow = 6;
-        float rowHeight = 0.065f;
+        float rowHeight = 0.165f;
         string current = PlayerProfile.Avatar;
         for (int i = 0; i < avatars.Count && i < perRow * 2; i++)
         {
             string avatar = avatars[i];
             int column = i % perRow, row = i / perRow;
-            float left = 0.04f + column * (0.92f / perRow);
-            float top = 0.745f - row * (rowHeight + 0.008f);
+            float left = 0.04f + column * (0.45f / perRow);
+            float top = 0.62f - row * (rowHeight + 0.012f);
 
             RectTransform slot = NewRect(content, "Avatar " + avatar);
-            Stretch(slot, new Vector2(left + 0.005f, top - rowHeight), new Vector2(left + 0.92f / perRow - 0.005f, top));
+            Stretch(slot, new Vector2(left + 0.003f, top - rowHeight), new Vector2(left + 0.45f / perRow - 0.003f, top));
             Image background = UIStyle.AddPanel(slot.gameObject, avatar == current ? new Color(0.45f, 0.1f, 0.08f, 1f) : UIStyle.PanelLight);
             Button button = slot.gameObject.AddComponent<Button>();
             button.targetGraphic = background;
@@ -188,7 +188,7 @@ public class ProfileMenu : MonoBehaviour
 
     void BuildStats()
     {
-        TMP_Text heading = NewText(content, "LIFETIME STATS", 20f, FontStyles.Bold, new Vector2(0.05f, 0.565f), new Vector2(0.95f, 0.605f));
+        TMP_Text heading = NewText(content, "LIFETIME STATS", 20f, FontStyles.Bold, new Vector2(0.525f, 0.9f), new Vector2(0.96f, 0.96f));
         heading.alignment = TextAlignmentOptions.MidlineLeft;
 
         float km = LifetimeStats.Get(Stat.DistanceWalked) / 1000f;
@@ -212,14 +212,14 @@ public class ProfileMenu : MonoBehaviour
 
         const int columns = 2;
         int rows = Mathf.CeilToInt(stats.Length / (float)columns);
-        float top = 0.56f, bottom = 0.19f;
+        float top = 0.89f, bottom = 0.03f;
         float height = (top - bottom) / rows;
         for (int i = 0; i < stats.Length; i++)
         {
             int column = i % columns, row = i / columns;
             RectTransform tile = NewRect(content, stats[i].label);
             float tileTop = top - row * height;
-            Stretch(tile, new Vector2(0.04f + column * 0.465f, tileTop - height + 0.006f), new Vector2(0.495f + column * 0.465f, tileTop - 0.006f));
+            Stretch(tile, new Vector2(0.52f + column * 0.222f, tileTop - height + 0.008f), new Vector2(0.738f + column * 0.222f, tileTop - 0.008f));
             UIStyle.AddPanel(tile.gameObject, UIStyle.PanelLight);
 
             TMP_Text label = NewText(tile, stats[i].label.ToUpper(), 14f, FontStyles.Bold, new Vector2(0.06f, 0.58f), new Vector2(0.94f, 0.95f));

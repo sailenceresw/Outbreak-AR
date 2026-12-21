@@ -91,7 +91,7 @@ public class StorySets
             stage.Corpse(ZombieType.Boss, new Vector3(-0.2f, 0f, 9.5f), 184f, 1.05f, "Z_Walk1_InPlace 0", true);
             stage.Corpse(ZombieType.Runner, new Vector3(1.3f, 0f, 10.5f), 176f, 1f, "Z_Walk_InPlace", true);
         }
-        stage.Wide(new Vector3(0.2f, 1.45f, -1.6f), new Vector3(0f, 1.35f, 6f), new Vector3(0f, 0.03f, -0.05f));
+        stage.Wide(new Vector3(0.2f, 1.45f, -0.6f), new Vector3(0f, 1.05f, 6f), new Vector3(0f, 0.03f, -0.05f));
         return new[] { new Mark { position = new Vector3(0f, 0f, 4.6f), turn = 180f } };
     }
 
@@ -400,7 +400,7 @@ public class StorySets
             new Lamp { position = new Vector3(-1.7f, 1.3f, 2f), reach = 3f, color = new Color(0.4f, 1.3f, 1.25f) },
             new Lamp { position = new Vector3(-1f, 1.6f, -1.4f), reach = 4.5f, color = new Color(0.75f, 0.7f, 0.65f) });
         if (scene.monster) stage.Wide(new Vector3(0.1f, 1.35f, 1f), new Vector3(0f, 1.35f, 5f), new Vector3(0f, 0f, 0.09f));
-        else stage.Wide(new Vector3(0.15f, 1.35f, -1.5f), new Vector3(0f, 1.05f, 2f), new Vector3(0f, 0f, 0.07f));
+        else stage.Wide(new Vector3(0.15f, 1.35f, -1.5f), new Vector3(0f, scene.cast.Length > 0 ? 1.05f : 0.75f, 2f), new Vector3(0f, 0f, 0.07f));
         return new[]
         {
             new Mark { position = new Vector3(-0.18f, 0f, 1.35f), turn = 180f, pose = StoryPose.Sit },

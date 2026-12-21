@@ -33,6 +33,8 @@ public class WeaponSystem : GameSystem
     public int ActiveRounds => HoldingHeavy ? ShellCount : AmmoCount;
     public int LoadedRounds => ActiveMagazine.Loaded;
     public bool Reloading => ActiveMagazine.Reloading;
+    // how far the reload has got, 0 to 1
+    public float ReloadProgress => Reloading ? ActiveMagazine.Progress(Time.time) : 0f;
     public bool CanReload => !Reloading && LoadedRounds < Mathf.Min(ActiveWeapon.magazineSize, ActiveRounds);
 
     // sighted in: the gun comes up to the eye, tighter and harder on the head but slower to fire

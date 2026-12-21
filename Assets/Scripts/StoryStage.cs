@@ -11,9 +11,8 @@ public class StoryStage : MonoBehaviour
     // an unused layer; the story camera films only this
     const int Layer = 30;
     static readonly Vector3 Place = new Vector3(0f, -300f, 0f);
-    const float FieldOfView = 52f;
     // the part of the screen's height between the film bars
-    public const float PictureBottom = 0.2f, PictureTop = 0.93f;
+    public const float PictureBottom = 0.24f, PictureTop = 0.94f;
 
     public struct Lamp
     {
@@ -68,6 +67,8 @@ public class StoryStage : MonoBehaviour
         view.clearFlags = CameraClearFlags.SolidColor;
         view.nearClipPlane = 0.1f;
         view.farClipPlane = 90f;
+        // of the strip between the bars, which is about three times as wide as it is tall
+        view.fieldOfView = 30f;
         view.allowHDR = false;
         view.depth = 50f;
         UniversalAdditionalCameraData data = view.GetUniversalAdditionalCameraData();
@@ -88,6 +89,7 @@ public class StoryStage : MonoBehaviour
         }
         foreach (Transform part in GetComponentsInChildren<Transform>(true)) part.gameObject.layer = Layer;
         Light();
+        FitLens();
         Frame(null);
     }
 
@@ -146,7 +148,6 @@ public class StoryStage : MonoBehaviour
     // points a close-up at where the face is now
     public void Reframe()
     {
-        FitLens();
         if (closeOn != null) CloseUp(closeOn, closeOnSpeaker);
     }
 
@@ -157,9 +158,34 @@ public class StoryStage : MonoBehaviour
         float side = shots % 2 == 0 ? 17f : -15f;
         // someone infected gets no closer than this; they'll do the rest
         float distance = subject.Infected ? 2.6f : speaking ? 1.15f : 1.5f;
-        Vector3 toward = Quaternion.Euler(0f, side, 0f) * (subject.transform.localRotation * Vector3.forward);
-        // aim under the chin, which puts the face in the upper half and the subtitles under it
-        StartShot(face + toward * distance + Vector3.up * 0.03f, face + Vector3.down * (0.15f * distance), -toward * 0.02f);
+        Vector3 forward = subject.transform.localRotation * Vector3.forward;
+        // the other side when somebody stands in the way
+        if (Clearance(subject, face, Quaternion.Euler(0f, side, 0f) * forward * distance) < 0.4f
+            && Clearance(subject, face, Quaternion.Euler(0f, -side, 0f) * forward * distance) > 0.4f) side = -side;
+        Vector3 toward = Quaternion.Euler(0f, side, 0f) * forward;
+        // aim at the chin, which leaves a little air over the head
+        StartShot(face + toward * distance + Vector3.up * 0.03f, face + Vector3.down * (0.07f * distance), -toward * 0.02f);
+    }
+
+    // how near anyone else comes to the line between a face and a camera this far in front of it
+    float Clearance(StoryActor subject, Vector3 face, Vector3 toCamera)
+    {
+        float nearest = float.MaxValue;
+        foreach (StoryActor person in people)
+        {
+            if (person == subject) continue;
+            Vector3 other = transform.InverseTransformPoint(person.Face) - face;
+            other.y = 0f;
+            float along = Mathf.Clamp01(Vector3.Dot(other, toCamera) / toCamera.sqrMagnitude);
+            nearest = Mathf.Min(nearest, (other - toCamera * along).magnitude);
+        }
+        return nearest;
+    }
+
+    // how loud the voice is right now, 0 to 1; mouths open with it
+    public void Voice(float loudness)
+    {
+        foreach (StoryActor person in people) person.Loudness = loudness;
     }
 
     public void CloseMouths()
@@ -176,23 +202,14 @@ public class StoryStage : MonoBehaviour
         MoveCamera();
     }
 
-    // Draws only what shows between the film bars, framed as if it were the whole screen.
+    // draws only what shows between the film bars, with a sliver under each so rounding can't leave a gap
     void FitLens()
     {
-        RenderTexture target = view.targetTexture;
-        float aspect = target != null ? (float)target.width / target.height : (float)Screen.width / Screen.height;
-        // a sliver under each bar, so rounding to whole pixels can't leave a gap
-        float bottom = PictureBottom - 0.004f, height = PictureTop + 0.004f - bottom;
-        view.rect = new Rect(0f, bottom, 1f, height);
-        Matrix4x4 crop = Matrix4x4.identity;
-        crop.m11 = 1f / height;
-        crop.m13 = (1f - 2f * bottom - height) / height;
-        view.projectionMatrix = crop * Matrix4x4.Perspective(FieldOfView, aspect, view.nearClipPlane, view.farClipPlane);
+        view.rect = new Rect(0f, PictureBottom - 0.004f, 1f, PictureTop - PictureBottom + 0.008f);
     }
 
     void LateUpdate()
     {
-        FitLens();
         shotAge += Time.unscaledDeltaTime;
         MoveCamera();
         Light();

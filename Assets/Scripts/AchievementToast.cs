@@ -55,8 +55,8 @@ public class AchievementToast : MonoBehaviour
         RectTransform rect = go.GetComponent<RectTransform>();
         rect.SetParent(canvas.transform, false);
         rect.SetAsLastSibling();
-        rect.anchorMin = new Vector2(0.06f, 1f);
-        rect.anchorMax = new Vector2(0.94f, 1f);
+        rect.anchorMin = new Vector2(0.3f, 1f);
+        rect.anchorMax = new Vector2(0.7f, 1f);
         rect.pivot = new Vector2(0.5f, 1f);
         rect.sizeDelta = new Vector2(0f, 150f);
         Image panel = UIStyle.AddPanel(go, new Color(0.1f, 0.08f, 0.02f, 0.96f));

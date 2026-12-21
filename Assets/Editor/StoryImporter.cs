@@ -44,6 +44,19 @@ public class StoryImporter : AssetPostprocessor
         importer.clipAnimations = clips;
     }
 
+    // speech: one channel, compressed, and only in memory while its line is on
+    void OnPreprocessAudio()
+    {
+        if (!assetPath.StartsWith("Assets/Resources/StoryVoices/")) return;
+        AudioImporter importer = (AudioImporter)assetImporter;
+        importer.forceToMono = true;
+        AudioImporterSampleSettings settings = importer.defaultSampleSettings;
+        settings.loadType = AudioClipLoadType.CompressedInMemory;
+        settings.compressionFormat = AudioCompressionFormat.Vorbis;
+        settings.quality = 0.6f;
+        importer.defaultSampleSettings = settings;
+    }
+
     void OnPreprocessTexture()
     {
         if (!IsCharacter) return;

@@ -27,7 +27,7 @@ public class ShopMenu : MonoBehaviour
 
         Image dim = panel.AddComponent<Image>();
         dim.sprite = GameFX.WhiteSprite;
-        dim.color = new Color(0.02f, 0.02f, 0.02f, 0.97f);
+        dim.color = new Color(0.02f, 0.02f, 0.02f, 1f);
 
         ShopMenu shop = panel.AddComponent<ShopMenu>();
         shop.template = template;
@@ -44,10 +44,10 @@ public class ShopMenu : MonoBehaviour
 
     void Build(RectTransform root)
     {
-        TMP_Text title = NewText(root, "ARSENAL", 40f, FontStyles.Bold, new Vector2(0f, 0.91f), new Vector2(1f, 0.97f));
+        TMP_Text title = NewText(root, "ARSENAL", 40f, FontStyles.Bold, new Vector2(0.04f, 0.88f), new Vector2(0.4f, 0.98f));
         title.characterSpacing = 10f;
 
-        pointsText = NewText(root, string.Empty, 24f, FontStyles.Bold, new Vector2(0f, 0.865f), new Vector2(1f, 0.91f));
+        pointsText = NewText(root, string.Empty, 24f, FontStyles.Bold, new Vector2(0.42f, 0.88f), new Vector2(0.96f, 0.98f));
         pointsText.color = UIStyle.Gold;
 
         string[] names = { "WEAPONS", "UPGRADES", "ITEMS" };
@@ -55,16 +55,16 @@ public class ShopMenu : MonoBehaviour
         {
             Tab captured = (Tab)i;
             Button button = UIStyle.NewButton(root, template, names[i], UIStyle.Steel, 20f, () => SelectTab(captured));
-            Stretch((RectTransform)button.transform, new Vector2(0.04f + i * 0.31f, 0.8f), new Vector2(0.33f + i * 0.31f, 0.85f));
+            Stretch((RectTransform)button.transform, new Vector2(0.04f + i * 0.31f, 0.765f), new Vector2(0.34f + i * 0.31f, 0.865f));
             tabButtons.Add(button);
         }
 
         list = NewRect(root, "List");
-        Stretch(list, new Vector2(0.04f, 0.16f), new Vector2(0.96f, 0.785f));
+        Stretch(list, new Vector2(0.04f, 0.15f), new Vector2(0.96f, 0.745f));
 
         Button close = UIStyle.NewButton(root, template, "CLOSE", UIStyle.Blood, 24f, Close);
         UIStyle.AddIcon(close, "Back");
-        Stretch((RectTransform)close.transform, new Vector2(0.3f, 0.06f), new Vector2(0.7f, 0.12f));
+        Stretch((RectTransform)close.transform, new Vector2(0.4f, 0.03f), new Vector2(0.6f, 0.125f));
     }
 
     void SelectTab(Tab selected)
@@ -149,9 +149,9 @@ public class ShopMenu : MonoBehaviour
         foreach (WeaponDefinition weapon in Arsenal.All) if (Arsenal.Owns(weapon.id)) owned.Add(weapon);
         if (!Arsenal.Owns(upgradeTarget)) upgradeTarget = WeaponId.Pistol;
 
-        int columns = Mathf.Min(4, owned.Count);
+        int columns = Mathf.Min(8, owned.Count);
         int rows = Mathf.CeilToInt(owned.Count / (float)columns);
-        float selectorHeight = owned.Count > 4 ? 0.07f : 0.12f;
+        float selectorHeight = 0.17f;
         for (int i = 0; i < owned.Count; i++)
         {
             WeaponDefinition weapon = owned[i];
@@ -161,7 +161,7 @@ public class ShopMenu : MonoBehaviour
             int column = i - rowStart;
             float width = 1f / columnsInRow;
             float top = 1f - (row * selectorHeight);
-            float bottom = top - selectorHeight + 0.005f;
+            float bottom = top - selectorHeight + 0.01f;
             Button button = UIStyle.NewButton(list, template, ShortName(weapon), weapon.id == upgradeTarget ? UIStyle.Gold : UIStyle.Steel, 16f,
                 () => { upgradeTarget = weapon.id; Refresh(); });
             Stretch((RectTransform)button.transform, new Vector2((column * width) + 0.005f, bottom),
@@ -236,10 +236,13 @@ public class ShopMenu : MonoBehaviour
     void AddRow(int index, int count, string title, string body, string action, Color accent, Action onClick,
         float top = 1f, Sprite picture = null, bool dimPicture = false)
     {
-        float height = top / Mathf.Max(count, 4);
-        float rowTop = top - index * height;
+        // a long list goes in two columns, read across
+        int columns = count > 3 ? 2 : 1;
+        float height = top / Mathf.Max(Mathf.CeilToInt(count / (float)columns), 3);
+        float rowTop = top - index / columns * height;
+        float left = index % columns * 0.505f, right = columns == 1 ? 1f : left + 0.495f;
         RectTransform card = NewRect(list, "Row " + index);
-        Stretch(card, new Vector2(0f, rowTop - height + 0.008f), new Vector2(1f, rowTop - 0.008f));
+        Stretch(card, new Vector2(left, rowTop - height + 0.012f), new Vector2(right, rowTop - 0.012f));
         UIStyle.AddPanel(card.gameObject, UIStyle.PanelLight);
 
         // with a picture, the text moves right to make room for it

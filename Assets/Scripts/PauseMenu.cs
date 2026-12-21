@@ -38,8 +38,8 @@ public class PauseMenu : MonoBehaviour
         GameObject card = new GameObject("Card", typeof(RectTransform));
         RectTransform cardRect = card.GetComponent<RectTransform>();
         cardRect.SetParent(root, false);
-        cardRect.anchorMin = new Vector2(0.12f, 0.27f);
-        cardRect.anchorMax = new Vector2(0.88f, 0.73f);
+        cardRect.anchorMin = new Vector2(0.28f, 0.1f);
+        cardRect.anchorMax = new Vector2(0.72f, 0.9f);
         cardRect.offsetMin = cardRect.offsetMax = Vector2.zero;
         UIStyle.AddPanel(card, UIStyle.Panel);
 

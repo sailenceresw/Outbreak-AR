@@ -16,6 +16,14 @@ public class StoryPlayer : MonoBehaviour
     Action onNext, onClose;
     int line = -1;
     float shown, waited;
+    // the Nepali recording of this line; the subtitle keeps pace with it
+    AudioSource voice;
+    AudioHighPassFilter thin;
+    AudioLowPassFilter dull;
+    float pace = LettersPerSecond;
+    readonly float[] wave = new float[256];
+    static StoryPlayer playing;
+    public static bool Playing => playing != null;
     float fade = 1f;
     bool leaving;
     Action leaveTo;
@@ -36,7 +44,9 @@ public class StoryPlayer : MonoBehaviour
         player.scene = scene;
         player.onNext = onNext;
         player.onClose = onClose;
+        playing = player;
         player.HideGame();
+        player.AddVoice();
         player.stage = StoryStage.Create(scene);
         player.BuildScreen(template, header, title, button);
         return player;
@@ -79,11 +89,7 @@ public class StoryPlayer : MonoBehaviour
         Canvas canvas = gameObject.AddComponent<Canvas>();
         canvas.renderMode = RenderMode.ScreenSpaceOverlay;
         canvas.sortingOrder = 40;
-        // the same units as the game's own canvas
-        CanvasScaler scaler = gameObject.AddComponent<CanvasScaler>();
-        scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-        scaler.referenceResolution = new Vector2(800f, 600f);
-        scaler.matchWidthOrHeight = 0f;
+        ScreenLayout.Apply(gameObject.AddComponent<CanvasScaler>());
         gameObject.AddComponent<GraphicRaycaster>();
         RectTransform root = (RectTransform)transform;
 
@@ -97,34 +103,34 @@ public class StoryPlayer : MonoBehaviour
         // film bars, with a soft edge under the picture for the subtitles
         NewImage(root, "Top", new Vector2(0f, StoryStage.PictureTop), Vector2.one, Color.black);
         NewImage(root, "Bottom", Vector2.zero, new Vector2(1f, StoryStage.PictureBottom), Color.black);
-        Image soft = NewImage(root, "Soft", new Vector2(0f, StoryStage.PictureBottom), new Vector2(1f, 0.42f), Color.white);
+        Image soft = NewImage(root, "Soft", new Vector2(0f, StoryStage.PictureBottom), new Vector2(1f, 0.4f), Color.white);
         soft.sprite = FadeSprite;
 
-        RectTransform titleArea = NewImage(root, "Titles", new Vector2(0f, 0.8f), new Vector2(1f, StoryStage.PictureTop), Color.clear).rectTransform;
+        RectTransform titleArea = NewImage(root, "Titles", new Vector2(0f, 0.77f), new Vector2(1f, StoryStage.PictureTop), Color.clear).rectTransform;
         titles = titleArea.gameObject.AddComponent<CanvasGroup>();
         TMP_Text headerText = NewText(template, titleArea, header.ToUpper(), 22f, UIStyle.Gold, new Vector2(0.06f, 0.6f), new Vector2(0.94f, 0.92f));
         headerText.characterSpacing = 4f;
         NewText(template, titleArea, title.ToUpper(), 40f, Color.white, new Vector2(0.06f, 0.05f), new Vector2(0.94f, 0.62f));
 
-        nameText = NewText(template, root, string.Empty, 26f, UIStyle.Gold, new Vector2(0.07f, 0.285f), new Vector2(0.93f, 0.32f));
+        nameText = NewText(template, root, string.Empty, 26f, UIStyle.Gold, new Vector2(0.05f, 0.175f), new Vector2(0.71f, 0.235f));
         nameText.fontStyle = FontStyles.Bold;
-        words = NewText(template, root, string.Empty, 32f, Color.white, new Vector2(0.07f, 0.165f), new Vector2(0.93f, 0.285f));
+        words = NewText(template, root, string.Empty, 32f, Color.white, new Vector2(0.05f, 0.03f), new Vector2(0.71f, 0.17f));
         words.alignment = TextAlignmentOptions.Top;
 
         bool both = onClose != null;
         Button next = UIStyle.NewButton(root, template, button, UIStyle.Toxic, 28f, () => Leave(onNext));
-        Stretch((RectTransform)next.transform, new Vector2(both ? 0.52f : 0.2f, 0.06f), new Vector2(both ? 0.92f : 0.8f, 0.13f));
+        Stretch((RectTransform)next.transform, new Vector2(both ? 0.85f : 0.76f, 0.06f), new Vector2(0.96f, 0.19f));
         nextButton = next.gameObject;
         if (both)
         {
             Button close = UIStyle.NewButton(root, template, "CLOSE", UIStyle.Steel, 28f, () => Leave(onClose));
-            Stretch((RectTransform)close.transform, new Vector2(0.08f, 0.06f), new Vector2(0.48f, 0.13f));
+            Stretch((RectTransform)close.transform, new Vector2(0.73f, 0.06f), new Vector2(0.84f, 0.19f));
         }
         else
         {
             nextButton.SetActive(false);
             Button skip = UIStyle.NewButton(root, template, "SKIP", UIStyle.Steel, 22f, () => Leave(onNext));
-            Stretch((RectTransform)skip.transform, new Vector2(0.74f, 0.06f), new Vector2(0.94f, 0.11f));
+            Stretch((RectTransform)skip.transform, new Vector2(0.85f, 0.07f), new Vector2(0.96f, 0.18f));
             skipButton = skip.gameObject;
         }
 
@@ -151,10 +157,12 @@ public class StoryPlayer : MonoBehaviour
         }
         if (onClose != null && PauseMenu.BackPressed()) Leave(onClose);
 
-        shown += step * LettersPerSecond;
+        bool speaking = voice.isPlaying;
+        if (speaking) stage.Voice(Loudness());
+        shown += step * pace;
         words.maxVisibleCharacters = Mathf.FloorToInt(shown);
         int length = words.textInfo.characterCount;
-        if (shown < length) return;
+        if (shown < length || speaking) return;
 
         if (waited == 0f) stage.CloseMouths();
         waited += step;
@@ -162,7 +170,7 @@ public class StoryPlayer : MonoBehaviour
         if (line > 0) titles.alpha = Mathf.MoveTowards(titles.alpha, 0f, step * 2f);
         if (line < scene.lines.Count - 1)
         {
-            if (waited > 1.3f + length * 0.022f) NextLine();
+            if (waited > (voice.clip != null ? 0.6f : 1.3f + length * 0.022f)) NextLine();
         }
         else if (!nextButton.activeSelf)
         {
@@ -174,7 +182,7 @@ public class StoryPlayer : MonoBehaviour
     void Tap()
     {
         if (leaving || line < 0) return;
-        // the first tap finishes the line, the next one moves on
+        // the first tap shows the whole line, the next one moves on
         if (shown < words.textInfo.characterCount) shown = words.textInfo.characterCount;
         else if (line < scene.lines.Count - 1) NextLine();
     }
@@ -195,8 +203,41 @@ public class StoryPlayer : MonoBehaviour
         words.text = said.text;
         words.maxVisibleCharacters = 0;
         words.ForceMeshUpdate();
+        Speak(said, !narrator && !here);
         // the click of a radio opening
         if (!narrator && !here) GameAudio.Play(GameAudio.DryFire, 0.35f, 1.4f);
+    }
+
+    void AddVoice()
+    {
+        voice = gameObject.AddComponent<AudioSource>();
+        voice.playOnAwake = false;
+        voice.spatialBlend = 0f;
+        thin = gameObject.AddComponent<AudioHighPassFilter>();
+        thin.cutoffFrequency = 550f;
+        dull = gameObject.AddComponent<AudioLowPassFilter>();
+        dull.cutoffFrequency = 3000f;
+    }
+
+    void Speak(StoryLine said, bool radio)
+    {
+        voice.Stop();
+        voice.clip = Resources.Load<AudioClip>("StoryVoices/" + said.voice);
+        pace = LettersPerSecond;
+        stage.Voice(1f);
+        if (voice.clip == null) return;
+        thin.enabled = dull.enabled = radio;
+        // all the words are up a little before the voice is done
+        pace = words.textInfo.characterCount / Mathf.Max(voice.clip.length * 0.8f, 0.5f);
+        voice.Play();
+    }
+
+    float Loudness()
+    {
+        voice.GetOutputData(wave, 0);
+        float sum = 0f;
+        foreach (float sample in wave) sum += sample * sample;
+        return Mathf.Clamp01(Mathf.Sqrt(sum / wave.Length) * 5f);
     }
 
     static Color NameColor(string character)
@@ -218,6 +259,7 @@ public class StoryPlayer : MonoBehaviour
         if (leaving) return;
         GameAudio.Play(GameAudio.Pickup, 0.5f, 0.9f);
         leaving = true;
+        voice.Stop();
         leaveTo = then;
     }
 
@@ -225,6 +267,7 @@ public class StoryPlayer : MonoBehaviour
     {
         Destroy(gameObject);
         enabled = false;
+        playing = null;
         ShowGame();
         leaveTo?.Invoke();
     }
@@ -250,6 +293,7 @@ public class StoryPlayer : MonoBehaviour
 
     void OnDestroy()
     {
+        if (playing == this) playing = null;
         if (stage != null || hidden.Count > 0 || arCamera != null) ShowGame();
     }
 

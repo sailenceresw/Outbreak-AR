@@ -2,7 +2,7 @@
 
 An augmented-reality zombie survival shooter for Android and iOS, built with **Unity 6.6** (6000.6.6f1), URP 17 and AR Foundation 6.6.
 
-Scan your room, then hold off waves of zombies that claw up out of your floor. Turn to find them, listen for where they are, dodge acid and shoot to survive. Between fights, level up, complete daily missions and spend Supply Points on new guns.
+Scan your room, then hold off waves of zombies that claw up out of your floor. Turn to find them, listen for where they are, dodge acid and shoot to survive. Between fights, level up, complete daily missions and spend Supply Points on new guns. The game is played with the phone held sideways.
 
 <p align="center">
   <img src="docs/screenshots/zombie-warzombie.jpg" alt="A rotting soldier zombie in a peaked cap reaching for the camera, with the red on-target crosshair, health and XP bars, Magnum Revolver ammo, and the fire, grenade and swap buttons" width="270">
@@ -50,7 +50,7 @@ Spend Supply Points on new guns, upgrades and items.
 
 ## Campaign
 
-A fever from a Halden Biotech nerve-repair trial brings the dead back. You hold out in your own home while your little sister Mira and her classmates are trapped at Halden Academy, the school built over the lab. Dr Asha Rai, the scientist who ran the trial, talks to you by radio. Your signal draws the dead toward you, so every fight buys the kids time. A short scene before and after each level moves the story on. The cure needs blood from Patient Zero: Daniel Okafor, Mira's chemistry teacher and the trial's first volunteer.
+A fever from a Halden Biotech nerve-repair trial brings the dead back. You hold out in your own home while your little sister Mira and her classmates are trapped at Halden Academy, the school built over the lab. Dr Asha Rai, the scientist who ran the trial, talks to you by radio. Your signal draws the dead toward you, so every fight buys the kids time. A short acted scene before and after each level moves the story on, spoken in Nepali with English subtitles. The cure needs blood from Patient Zero: Daniel Okafor, Mira's chemistry teacher and the trial's first volunteer.
 
 | Chapter | Levels | What happens |
 |---|---|---|
@@ -179,6 +179,7 @@ GitHub Actions runs these on every pull request (`.github/workflows/logic-tests.
 - Zombie characters and animations: Adobe Mixamo.
 - Story characters and their animations: [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox), MIT licence, in `Assets/Resources/StoryCharacters`.
 - Revolver, shotgun, SMG and rifle models: [Ultimate Gun Pack](https://quaternius.com) by Quaternius (CC0).
+- Story voices: spoken in Nepali by [Piper](https://github.com/rhasspy/piper) with the `ne_NP-google-medium` voices, trained on Google's [OpenSLR 43](https://www.openslr.org/43/) recordings ([CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)), and `ne_NP-chitwan-medium` (CC0). The words and the scripts that make the recordings are in `Tools~/StoryVoices`.
 - Icons: [game-icons.net](https://game-icons.net) by Lorc, Delapouite, Skoll, sbed, Guard13007 and Zeromancer, licensed [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Per-icon credits are in `Assets/Resources/Icons/CREDITS.txt`.
 - Map tiles: © Esri, HERE, Garmin; map data © OpenStreetMap contributors.
 - The original zombie pack, the PT-9M pistol, the music and the gunshot sound are third-party assets owned by their respective creators.

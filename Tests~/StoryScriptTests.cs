@@ -19,6 +19,17 @@ public static class StoryScriptTests
         Assert.Equal(LevelCatalog.Count, StoryScript.Count, "levels and staged scenes");
     }
 
+    public static void TestEveryLineHasItsOwnRecording()
+    {
+        HashSet<string> voices = new HashSet<string>();
+        foreach (StoryScene scene in EveryScene())
+        {
+            foreach (StoryLine line in scene.lines)
+                Assert.True(!string.IsNullOrEmpty(line.voice) && voices.Add(line.voice), "recording name missing or used twice: " + line.voice);
+        }
+        Assert.True(voices.Contains("01a1") && voices.Contains("20b1") && voices.Contains("213"), "recordings are not named by level, half and line");
+    }
+
     public static void TestEverySceneHasLinesAndKnownPeople()
     {
         foreach (StoryScene scene in EveryScene())

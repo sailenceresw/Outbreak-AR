@@ -133,8 +133,7 @@ public class IdleGuard : MonoBehaviour
         canvas.renderMode = RenderMode.ScreenSpaceOverlay;
         canvas.sortingOrder = 1000;
         CanvasScaler scaler = overlay.GetComponent<CanvasScaler>();
-        scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-        scaler.referenceResolution = new Vector2(1080f, 2400f);
+        ScreenLayout.Apply(scaler);
 
         GameObject dim = new GameObject("Dim", typeof(RectTransform));
         dim.transform.SetParent(overlay.transform, false);
@@ -150,9 +149,9 @@ public class IdleGuard : MonoBehaviour
         Fill(text.rectTransform);
         text.gameObject.SetActive(true);
         text.richText = true;
-        text.text = "RESTING\n<size=44>Camera off to keep your phone cool.\nTap to go on.</size>";
+        text.text = "RESTING\n<size=33>Camera off to keep your phone cool.\nTap to go on.</size>";
         text.enableAutoSizing = false;
-        text.fontSize = 84f;
+        text.fontSize = 62f;
         text.alignment = TextAlignmentOptions.Center;
         text.color = new Color(1f, 1f, 1f, 0.75f);
         text.raycastTarget = false;

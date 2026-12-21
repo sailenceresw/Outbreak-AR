@@ -17,13 +17,17 @@ public static class UIStyle
     const int TextureSize = 64;
     const int Radius = 22;
 
-    static Sprite rounded, roundedOutline;
+    static Sprite rounded, roundedOutline, circle, circleOutline;
 
     // 9-sliced rounded rectangle; stretch it to any size
     public static Sprite Rounded => rounded != null ? rounded : rounded = BuildSprite(false);
 
     // just the rim of the rounded rectangle, drawn over a button for an accent border
     public static Sprite RoundedOutline => roundedOutline != null ? roundedOutline : roundedOutline = BuildSprite(true);
+
+    // for the round buttons and the mini-map of a fight
+    public static Sprite Circle => circle != null ? circle : circle = BuildCircle(false);
+    public static Sprite CircleOutline => circleOutline != null ? circleOutline : circleOutline = BuildCircle(true);
 
     public static Image AddPanel(GameObject target, Color color)
     {
@@ -96,6 +100,80 @@ public static class UIStyle
             text.color = Color.white;
             text.fontStyle = FontStyle.Bold;
         }
+    }
+
+    // a round, see-through fight button: a big icon with a small name under it
+    public static void StyleRound(Button button, Color accent, string iconName, string label)
+    {
+        if (button == null) return;
+        Unstretch((RectTransform)button.transform);
+        Image background = button.targetGraphic as Image;
+        if (background == null) background = button.GetComponent<Image>();
+        if (background != null)
+        {
+            background.sprite = Circle;
+            background.type = Image.Type.Simple;
+            background.color = new Color(accent.r * 0.25f, accent.g * 0.25f, accent.b * 0.25f, 0.55f);
+        }
+        ColorBlock colors = button.colors;
+        colors.normalColor = colors.highlightedColor = colors.selectedColor = Color.white;
+        colors.pressedColor = new Color(0.6f, 0.6f, 0.6f, 1f);
+        button.colors = colors;
+
+        Image rim = AddRoundPart(button, "Rim", CircleOutline, Vector2.zero, Vector2.one);
+        rim.color = new Color(accent.r, accent.g, accent.b, 0.85f);
+        Image icon = AddRoundPart(button, "Icon", Icon(iconName), new Vector2(0.24f, 0.32f), new Vector2(0.76f, 0.84f));
+        icon.preserveAspect = true;
+
+        TMP_Text text = button.GetComponentInChildren<TMP_Text>(true);
+        if (text == null) return;
+        RectTransform rect = text.rectTransform;
+        rect.localScale = Vector3.one;
+        rect.anchorMin = new Vector2(0f, 0.12f);
+        rect.anchorMax = new Vector2(1f, 0.32f);
+        rect.offsetMin = rect.offsetMax = Vector2.zero;
+        rect.SetAsLastSibling();
+        text.text = label;
+        text.margin = Vector4.zero;
+        text.enableAutoSizing = false;
+        text.fontSize = 14f;
+        text.fontStyle = FontStyles.Bold;
+        text.characterSpacing = 0f;
+        text.color = Color.white;
+        text.alignment = TextAlignmentOptions.Center;
+        text.textWrappingMode = TextWrappingModes.NoWrap;
+        text.overflowMode = TextOverflowModes.Overflow;
+    }
+
+    // how many are left, in a small disc on the button's shoulder
+    public static TMP_Text AddCount(Button button, Color accent)
+    {
+        TMP_Text label = button != null ? button.GetComponentInChildren<TMP_Text>(true) : null;
+        if (label == null) return null;
+        Image disc = AddRoundPart(button, "Count", Circle, new Vector2(0.68f, 0.68f), new Vector2(1.02f, 1.02f));
+        disc.color = new Color(accent.r * 0.45f, accent.g * 0.45f, accent.b * 0.45f, 1f);
+        TMP_Text count = UnityEngine.Object.Instantiate(label, disc.rectTransform, false);
+        count.name = "Number";
+        count.rectTransform.anchorMin = Vector2.zero;
+        count.rectTransform.anchorMax = Vector2.one;
+        count.rectTransform.offsetMin = count.rectTransform.offsetMax = Vector2.zero;
+        count.fontSize = 22f;
+        count.text = string.Empty;
+        return count;
+    }
+
+    public static Image AddRoundPart(Button button, string name, Sprite sprite, Vector2 min, Vector2 max)
+    {
+        GameObject go = new GameObject(name, typeof(RectTransform));
+        RectTransform rect = go.GetComponent<RectTransform>();
+        rect.SetParent(button.transform, false);
+        rect.anchorMin = min;
+        rect.anchorMax = max;
+        rect.offsetMin = rect.offsetMax = Vector2.zero;
+        Image image = go.AddComponent<Image>();
+        image.sprite = sprite;
+        image.raycastTarget = false;
+        return image;
     }
 
     // template buttons are scaled unevenly (e.g. 2x wide), which turns rounded corners into ovals and
@@ -185,6 +263,27 @@ public static class UIStyle
         padding.label = button.GetComponentInChildren<TMP_Text>(true);
         padding.Apply();
         return image;
+    }
+
+    static Sprite BuildCircle(bool outlineOnly)
+    {
+        const int size = 128;
+        Texture2D texture = new Texture2D(size, size, TextureFormat.RGBA32, false);
+        texture.wrapMode = TextureWrapMode.Clamp;
+        Color[] pixels = new Color[size * size];
+        float half = size / 2f;
+        for (int y = 0; y < size; y++)
+        {
+            for (int x = 0; x < size; x++)
+            {
+                float outside = new Vector2(x + 0.5f - half, y + 0.5f - half).magnitude - (half - 1f);
+                float fill = Mathf.Clamp01(0.5f - outside);
+                pixels[y * size + x] = new Color(1f, 1f, 1f, outlineOnly ? fill * Mathf.Clamp01(outside + 4.5f) : fill);
+            }
+        }
+        texture.SetPixels(pixels);
+        texture.Apply();
+        return Sprite.Create(texture, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect);
     }
 
     static Sprite BuildSprite(bool outlineOnly)

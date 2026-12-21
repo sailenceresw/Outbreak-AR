@@ -35,8 +35,8 @@ public class PerkPicker : MonoBehaviour
         picker.acceptAt = Time.unscaledTime + TapDelay;
         open = picker;
 
-        NewText(template, root, "CHOOSE AN UPGRADE", 40f, UIStyle.Gold, new Vector2(0.05f, 0.78f), new Vector2(0.95f, 0.85f));
-        NewText(template, root, "It lasts until this run ends", 22f, new Color(1f, 1f, 1f, 0.65f), new Vector2(0.05f, 0.74f), new Vector2(0.95f, 0.78f));
+        NewText(template, root, "CHOOSE AN UPGRADE", 40f, UIStyle.Gold, new Vector2(0.05f, 0.82f), new Vector2(0.95f, 0.93f));
+        NewText(template, root, "It lasts until this run ends", 22f, new Color(1f, 1f, 1f, 0.65f), new Vector2(0.05f, 0.75f), new Vector2(0.95f, 0.81f));
 
         for (int i = 0; i < offer.Count; i++)
         {
@@ -44,15 +44,16 @@ public class PerkPicker : MonoBehaviour
             PerkDefinition perk = RunPerks.Get(id);
             Button card = UIStyle.NewButton(root, template, string.Empty, id == PerkId.PatchUp ? UIStyle.Toxic : UIStyle.XP, 28f, () => picker.Pick(id));
             RectTransform rect = (RectTransform)card.transform;
-            float top = 0.7f - i * 0.17f;
-            Stretch(rect, new Vector2(0.08f, top - 0.15f), new Vector2(0.92f, top));
+            // side by side, in the middle however many there are
+            float left = 0.5f + (i - offer.Count * 0.5f) * 0.3f;
+            Stretch(rect, new Vector2(left + 0.01f, 0.2f), new Vector2(left + 0.29f, 0.68f));
 
-            NewText(template, rect, perk.name.ToUpper(), 32f, Color.white, new Vector2(0.04f, 0.56f), new Vector2(0.96f, 0.9f));
-            NewText(template, rect, RunPerks.NextDescription(id), 24f, new Color(1f, 1f, 1f, 0.85f), new Vector2(0.04f, 0.3f), new Vector2(0.96f, 0.56f));
+            NewText(template, rect, perk.name.ToUpper(), 32f, Color.white, new Vector2(0.06f, 0.6f), new Vector2(0.94f, 0.88f));
+            NewText(template, rect, RunPerks.NextDescription(id), 24f, new Color(1f, 1f, 1f, 0.85f), new Vector2(0.06f, 0.27f), new Vector2(0.94f, 0.58f));
             if (id != PerkId.PatchUp)
             {
                 int level = RunPerks.Level(id);
-                NewText(template, rect, level == 0 ? "NEW" : "LEVEL " + level + " > " + (level + 1), 18f, UIStyle.Gold, new Vector2(0.04f, 0.1f), new Vector2(0.96f, 0.28f));
+                NewText(template, rect, level == 0 ? "NEW" : "LEVEL " + level + " > " + (level + 1), 18f, UIStyle.Gold, new Vector2(0.06f, 0.09f), new Vector2(0.94f, 0.22f));
             }
         }
     }

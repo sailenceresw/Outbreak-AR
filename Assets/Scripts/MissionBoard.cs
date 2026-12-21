@@ -44,7 +44,7 @@ public class MissionBoard : MonoBehaviour
         // the dim also swallows taps meant for the game underneath
         Image dim = panel.AddComponent<Image>();
         dim.sprite = GameFX.WhiteSprite;
-        dim.color = new Color(0.02f, 0.02f, 0.02f, 0.97f);
+        dim.color = new Color(0.02f, 0.02f, 0.02f, 1f);
 
         MissionBoard board = panel.AddComponent<MissionBoard>();
         board.template = textTemplate;
@@ -58,42 +58,42 @@ public class MissionBoard : MonoBehaviour
     void Build(RectTransform root)
     {
         TMP_Text title = NewText(root, "MISSIONS", 40f, FontStyles.Bold);
-        Stretch(title.rectTransform, new Vector2(0f, 0.9f), new Vector2(1f, 0.97f));
+        Stretch(title.rectTransform, new Vector2(0f, 0.88f), new Vector2(1f, 0.98f));
         title.characterSpacing = 8f;
 
         // survivor level and XP
         levelText = NewText(root, string.Empty, 30f, FontStyles.Bold);
-        Stretch(levelText.rectTransform, new Vector2(0.06f, 0.845f), new Vector2(0.94f, 0.9f));
+        Stretch(levelText.rectTransform, new Vector2(0.03f, 0.7f), new Vector2(0.42f, 0.8f));
 
         RectTransform bar = NewRect(root, "XPBar");
-        Stretch(bar, new Vector2(0.1f, 0.825f), new Vector2(0.9f, 0.84f));
+        Stretch(bar, new Vector2(0.06f, 0.665f), new Vector2(0.39f, 0.69f));
         AddImage(bar.gameObject, new Color(1f, 1f, 1f, 0.12f));
         xpFill = NewFill(bar, XPColor);
 
         xpText = NewText(root, string.Empty, 20f, FontStyles.Normal);
-        Stretch(xpText.rectTransform, new Vector2(0.06f, 0.79f), new Vector2(0.94f, 0.82f));
+        Stretch(xpText.rectTransform, new Vector2(0.03f, 0.59f), new Vector2(0.42f, 0.65f));
         xpText.color = new Color(1f, 1f, 1f, 0.75f);
 
         rewardText = NewText(root, string.Empty, 20f, FontStyles.Normal);
-        Stretch(rewardText.rectTransform, new Vector2(0.06f, 0.755f), new Vector2(0.94f, 0.79f));
+        Stretch(rewardText.rectTransform, new Vector2(0.03f, 0.48f), new Vector2(0.42f, 0.58f));
         rewardText.color = ClaimColor;
 
         streakText = NewText(root, string.Empty, 22f, FontStyles.Normal);
-        Stretch(streakText.rectTransform, new Vector2(0.06f, 0.705f), new Vector2(0.94f, 0.75f));
+        Stretch(streakText.rectTransform, new Vector2(0.03f, 0.35f), new Vector2(0.42f, 0.47f));
 
         TMP_Text daily = NewText(root, "TODAY'S MISSIONS", 20f, FontStyles.Bold);
-        Stretch(daily.rectTransform, new Vector2(0.06f, 0.665f), new Vector2(0.94f, 0.7f));
+        Stretch(daily.rectTransform, new Vector2(0.45f, 0.8f), new Vector2(0.97f, 0.87f));
         daily.color = new Color(1f, 1f, 1f, 0.6f);
         daily.characterSpacing = 6f;
 
         for (int i = 0; i < MissionSystem.MissionsPerDay; i++)
         {
-            float top = 0.655f - i * 0.15f;
-            rows.Add(BuildRow(root, i, new Vector2(0.05f, top - 0.135f), new Vector2(0.95f, top)));
+            float top = 0.79f - i * 0.245f;
+            rows.Add(BuildRow(root, i, new Vector2(0.45f, top - 0.225f), new Vector2(0.97f, top)));
         }
 
         Button close = NewButton(root, "CLOSE", new Color(0.25f, 0.25f, 0.25f, 1f), out _, out _);
-        Stretch((RectTransform)close.transform, new Vector2(0.3f, 0.07f), new Vector2(0.7f, 0.13f));
+        Stretch((RectTransform)close.transform, new Vector2(0.125f, 0.08f), new Vector2(0.325f, 0.18f));
         close.onClick.AddListener(Close);
     }
 

@@ -20,7 +20,7 @@ public class DexMenu : MonoBehaviour
 
         Image dim = panel.AddComponent<Image>();
         dim.sprite = GameFX.WhiteSprite;
-        dim.color = new Color(0.02f, 0.02f, 0.03f, 0.97f);
+        dim.color = new Color(0.02f, 0.02f, 0.03f, 1f);
 
         DexMenu menu = panel.AddComponent<DexMenu>();
         menu.template = template;
@@ -36,29 +36,29 @@ public class DexMenu : MonoBehaviour
 
     void Build(RectTransform root)
     {
-        TMP_Text title = NewText(root, "ZOMBIE-DEX", 40f, FontStyles.Bold, new Vector2(0f, 0.91f), new Vector2(1f, 0.97f));
+        TMP_Text title = NewText(root, "ZOMBIE-DEX", 40f, FontStyles.Bold, new Vector2(0f, 0.9f), new Vector2(1f, 0.98f));
         title.characterSpacing = 8f;
         title.color = new Color(0.4f, 0.95f, 1f);
 
         NewText(root, ZombieDex.SpeciesCaught + " / " + ZombieDex.CatchableSpecies + " kinds caught     " +
             "<color=#66E6FF>" + Inventory.Count(ItemId.Trap) + " traps</color>", 22f, FontStyles.Normal,
-            new Vector2(0f, 0.865f), new Vector2(1f, 0.905f));
+            new Vector2(0f, 0.845f), new Vector2(1f, 0.9f));
 
         DexEntry[] entries = ZombieDex.Entries;
-        const int columns = 2;
+        const int columns = 3;
         int rows = Mathf.CeilToInt(entries.Length / (float)columns);
         for (int i = 0; i < entries.Length; i++)
         {
             int column = i % columns;
             int row = i / columns;
-            float top = 0.85f - row * (0.7f / rows);
+            float top = 0.84f - row * (0.7f / rows);
             float bottom = top - 0.7f / rows + 0.01f;
-            AddCard(root, entries[i], new Vector2(0.04f + column * 0.47f, bottom), new Vector2(0.49f + column * 0.47f, top - 0.01f));
+            AddCard(root, entries[i], new Vector2(0.04f + column * 0.31f, bottom), new Vector2(0.34f + column * 0.31f, top - 0.01f));
         }
 
         Button close = UIStyle.NewButton(root, template, "CLOSE", UIStyle.Blood, 24f, Close);
         UIStyle.AddIcon(close, "Back");
-        Stretch((RectTransform)close.transform, new Vector2(0.3f, 0.05f), new Vector2(0.7f, 0.11f));
+        Stretch((RectTransform)close.transform, new Vector2(0.4f, 0.03f), new Vector2(0.6f, 0.125f));
     }
 
     void AddCard(RectTransform root, DexEntry entry, Vector2 min, Vector2 max)

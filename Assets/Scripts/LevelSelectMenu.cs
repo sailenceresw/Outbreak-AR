@@ -3,11 +3,11 @@ using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
 
-// Full-screen level picker built at runtime. Chapter 1 on the left, chapter 2 on the right.
+// Full-screen level picker built at runtime. One column for each chapter.
 public class LevelSelectMenu : MonoBehaviour
 {
-    // two columns; rows grow with the campaign so every level fits on one screen
-    static int LevelsPerColumn => Mathf.Max(4, (LevelCatalog.Count + 1) / 2);
+    // levels in a chapter
+    const int LevelsPerColumn = 4;
 
     Action<int> onSelect;
     // backed out without picking a level
@@ -43,28 +43,29 @@ public class LevelSelectMenu : MonoBehaviour
     void Build(RectTransform root, TMP_Text template)
     {
         TMP_Text title = NewText(template, root, "SELECT LEVEL", 40f, FontStyles.Bold);
-        Stretch(title.rectTransform, new Vector2(0f, 0.88f), new Vector2(1f, 0.97f));
+        Stretch(title.rectTransform, new Vector2(0f, 0.88f), new Vector2(1f, 0.98f));
 
         TMP_Text best = NewText(template, root, "High score  " + GameProgress.HighScore.ToString("N0"), 22f, FontStyles.Normal);
         best.color = new Color(1f, 0.78f, 0.2f);
-        Stretch(best.rectTransform, new Vector2(0f, 0.83f), new Vector2(1f, 0.88f));
+        Stretch(best.rectTransform, new Vector2(0f, 0.81f), new Vector2(1f, 0.88f));
 
         GameObject grid = new GameObject("Grid", typeof(RectTransform));
         RectTransform gridRect = grid.GetComponent<RectTransform>();
         gridRect.SetParent(root, false);
-        Stretch(gridRect, new Vector2(0.04f, 0.13f), new Vector2(0.96f, 0.82f));
+        Stretch(gridRect, new Vector2(0.03f, 0.15f), new Vector2(0.97f, 0.8f));
 
         Button back = UIStyle.NewButton(root, template, "BACK", UIStyle.Steel, 24f, Close);
         UIStyle.AddIcon(back, "Back");
-        Stretch((RectTransform)back.transform, new Vector2(0.3f, 0.03f), new Vector2(0.7f, 0.1f));
+        Stretch((RectTransform)back.transform, new Vector2(0.4f, 0.03f), new Vector2(0.6f, 0.125f));
 
         int unlocked = GameProgress.UnlockedLevel;
+        float width = 1f / Mathf.CeilToInt(LevelCatalog.Count / (float)LevelsPerColumn);
         for (int i = 0; i < LevelCatalog.Count; i++)
         {
             int column = i / LevelsPerColumn;
             int row = i % LevelsPerColumn;
-            Vector2 min = new Vector2(column * 0.5f + 0.015f, 1f - (row + 1f) / LevelsPerColumn + 0.015f);
-            Vector2 max = new Vector2(column * 0.5f + 0.485f, 1f - (float)row / LevelsPerColumn - 0.015f);
+            Vector2 min = new Vector2(column * width + 0.006f, 1f - (row + 1f) / LevelsPerColumn + 0.015f);
+            Vector2 max = new Vector2((column + 1) * width - 0.006f, 1f - (float)row / LevelsPerColumn - 0.015f);
             CreateLevelButton(gridRect, template, i, i <= unlocked, min, max);
         }
     }
@@ -100,7 +101,7 @@ public class LevelSelectMenu : MonoBehaviour
               (levelBest > 0 ? "  -  Best "+ levelBest.ToString("N0") : "") + "</color></size>"
             : "<b>" + (index + 1) + ". LOCKED</b>\n<size=70%><color=#888888>Clear level " + index + " to unlock</color></size>";
 
-        TMP_Text text = NewText(template, rect, label, LevelsPerColumn > 6 ? 19f : 24f, FontStyles.Normal);
+        TMP_Text text = NewText(template, rect, label, 21f, FontStyles.Normal);
         Stretch(text.rectTransform, Vector2.zero, Vector2.one);
         text.rectTransform.offsetMin = new Vector2(10f, 4f);
         text.rectTransform.offsetMax = new Vector2(-10f, -4f);

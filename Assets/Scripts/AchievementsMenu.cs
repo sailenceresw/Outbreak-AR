@@ -21,7 +21,7 @@ public class AchievementsMenu : MonoBehaviour
 
         Image dim = panel.AddComponent<Image>();
         dim.sprite = GameFX.WhiteSprite;
-        dim.color = new Color(0.02f, 0.02f, 0.03f, 0.98f);
+        dim.color = new Color(0.02f, 0.02f, 0.03f, 1f);
 
         AchievementsMenu menu = panel.AddComponent<AchievementsMenu>();
         menu.template = template;
@@ -37,15 +37,15 @@ public class AchievementsMenu : MonoBehaviour
 
     void Build(RectTransform root)
     {
-        TMP_Text title = NewText(root, "ACHIEVEMENTS", 40f, FontStyles.Bold, new Vector2(0f, 0.91f), new Vector2(1f, 0.97f));
+        TMP_Text title = NewText(root, "ACHIEVEMENTS", 40f, FontStyles.Bold, new Vector2(0f, 0.9f), new Vector2(1f, 0.98f));
         title.color = UIStyle.Gold;
         title.characterSpacing = 8f;
         NewText(root, Achievements.UnlockedCount + " / " + Achievements.All.Length + " unlocked", 22f, FontStyles.Normal,
-            new Vector2(0f, 0.87f), new Vector2(1f, 0.91f));
+            new Vector2(0f, 0.84f), new Vector2(1f, 0.9f));
 
         // scrolling list: viewport (masked) > content (grows with rows)
         RectTransform viewport = NewRect(root, "Viewport");
-        Stretch(viewport, new Vector2(0.04f, 0.12f), new Vector2(0.96f, 0.86f));
+        Stretch(viewport, new Vector2(0.2f, 0.15f), new Vector2(0.8f, 0.82f));
         Image viewportImage = viewport.gameObject.AddComponent<Image>();
         viewportImage.color = new Color(0f, 0f, 0f, 0.01f);
         viewport.gameObject.AddComponent<RectMask2D>();
@@ -75,7 +75,7 @@ public class AchievementsMenu : MonoBehaviour
         for (int i = 0; i < sorted.Length; i++) AddRow(content, sorted[i], i);
 
         Button close = UIStyle.NewButton(root, template, "CLOSE", UIStyle.Blood, 24f, Close);
-        Stretch((RectTransform)close.transform, new Vector2(0.3f, 0.035f), new Vector2(0.7f, 0.095f));
+        Stretch((RectTransform)close.transform, new Vector2(0.4f, 0.03f), new Vector2(0.6f, 0.125f));
         UIStyle.AddIcon(close, "Back");
     }
 

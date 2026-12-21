@@ -9,6 +9,8 @@ public struct StoryLine
     // the name as written over the subtitle: "MIRA, your little sister"
     public string label;
     public string text;
+    // its recording in Resources/StoryVoices: 05a2 is level 5, opening, second line
+    public string voice;
 }
 
 // One scene: where it happens, who is standing there and what is said.
@@ -92,21 +94,28 @@ public static class StoryScript
     // after the last level: everyone who made it, on the school roof at sunrise
     public static StoryScene Ending()
     {
-        return Stage(new Staging(StoryPlace.Roof, Mira, Tobi, Asha).Dawn(), LevelCatalog.Ending);
+        return Stage(new Staging(StoryPlace.Roof, Mira, Tobi, Asha).Dawn(), LevelCatalog.Ending, (Count + 1).ToString("00"));
     }
 
     static StoryScene Build(int level, int half, string text)
     {
         // a level added later without staging still gets a scene
         Staging staging = level < Count ? Stagings[level, half] : new Staging(StoryPlace.Street);
-        return Stage(staging, text);
+        return Stage(staging, text, (level + 1).ToString("00") + (half == 0 ? "a" : "b"));
     }
 
-    static StoryScene Stage(Staging staging, string text)
+    static StoryScene Stage(Staging staging, string text, string id)
     {
+        List<StoryLine> lines = Parse(text);
+        for (int i = 0; i < lines.Count; i++)
+        {
+            StoryLine line = lines[i];
+            line.voice = id + (i + 1);
+            lines[i] = line;
+        }
         return new StoryScene
         {
-            place = staging.place, cast = staging.cast, lines = Parse(text),
+            place = staging.place, cast = staging.cast, lines = lines,
             sad = staging.sad, dawn = staging.dawn, monster = staging.monster,
         };
     }

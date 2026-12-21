@@ -125,11 +125,11 @@ public class TutorialCoach : GameSystem
         GameObject go = new GameObject("TutorialTip", typeof(RectTransform));
         bubble = go.GetComponent<RectTransform>();
         bubble.SetParent(canvas.rootCanvas.transform, false);
-        bubble.anchorMin = new Vector2(0.07f, 1f);
-        bubble.anchorMax = new Vector2(0.93f, 1f);
-        bubble.pivot = new Vector2(0.5f, 1f);
-        bubble.sizeDelta = new Vector2(0f, 150f);
-        bubble.anchoredPosition = new Vector2(0f, -190f);
+        bubble.anchorMin = new Vector2(0f, 1f);
+        bubble.anchorMax = new Vector2(0f, 1f);
+        bubble.pivot = new Vector2(0f, 1f);
+        bubble.sizeDelta = new Vector2(500f, 160f);
+        bubble.anchoredPosition = new Vector2(ScreenLayout.SideMargin, -240f);
         Image panel = UIStyle.AddPanel(go, new Color(0.03f, 0.06f, 0.08f, 0.93f));
         panel.raycastTarget = false;
 

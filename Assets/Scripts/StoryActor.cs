@@ -41,6 +41,8 @@ public class StoryActor : MonoBehaviour
     float openness, nextBlink;
 
     public string Character { get; private set; }
+    // of the voice speaking their line; 1 when there is no recording to follow
+    public float Loudness { get; set; } = 1f;
     // a person who has turned
     public bool Infected => walks;
 
@@ -328,7 +330,7 @@ public class StoryActor : MonoBehaviour
     void MoveFace(float step)
     {
         if (mouth.Count == 0) return;
-        openness = Mathf.MoveTowards(openness, talking ? 1f : 0f, step * 8f);
+        openness = Mathf.MoveTowards(openness, talking ? Loudness : 0f, step * 12f);
         float now = Time.unscaledTime;
         foreach (FaceShape shape in mouth)
         {

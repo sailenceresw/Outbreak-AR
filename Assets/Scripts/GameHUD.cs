@@ -9,6 +9,14 @@ public class GameHUD : MonoBehaviour
 {
     const int MaxThreatArrows = 8;
     const int MaxDamageNumbers = 16;
+
+    // the mini-map in the top left corner: ahead is up, and its edge is this many metres away
+    public const float MapSize = 190f;
+    public static readonly Vector2 MapCentre = new Vector2(ScreenLayout.SideMargin + MapSize * 0.5f, -20f - MapSize * 0.5f);
+    const float MapRange = 8f;
+    const int MaxMapDots = 16;
+    // the guns, over the health bar at the bottom
+    public const float GunBoxBottom = 66f, GunBoxHeight = 76f;
     const float DamageNumberLife = 0.9f;
 
     static readonly Color HealthHigh = new Color(0.3f, 0.9f, 0.35f, 1f);
@@ -56,7 +64,10 @@ public class GameHUD : MonoBehaviour
     float xpTarget;
     TMP_Text weaponText;
     TMP_Text roundsText;
-    TMP_Text grenadeText;
+    RectTransform gunBox;
+    CanvasGroup fightPanels;
+    RectTransform map;
+    readonly List<Image> mapDots = new List<Image>();
     TMP_Text calloutText;
     TMP_Text catchHint;
     float calloutStart = -10f;
@@ -127,11 +138,17 @@ public class GameHUD : MonoBehaviour
         shade.rectTransform.anchorMin = new Vector2(0f, 1f);
         shade.rectTransform.anchorMax = new Vector2(1f, 1f);
         shade.rectTransform.pivot = new Vector2(0.5f, 1f);
-        shade.rectTransform.sizeDelta = new Vector2(0f, 190f);
+        shade.rectTransform.sizeDelta = new Vector2(0f, 150f);
         shade.color = new Color(0f, 0f, 0f, 0.6f);
 
-        BuildHealthPanel(template);
-        BuildAmmoPanel(template);
+        // hidden behind the results at the end of a run
+        RectTransform panels = NewRect("FightPanels", root);
+        Stretch(panels);
+        fightPanels = panels.gameObject.AddComponent<CanvasGroup>();
+        fightPanels.blocksRaycasts = fightPanels.interactable = false;
+        BuildHealthPanel(template, panels);
+        BuildGunBox(template, panels);
+        BuildMap(panels);
 
         crosshairImage = NewImage("Crosshair", GameFX.RingSprite);
         crosshair = crosshairImage.rectTransform;
@@ -152,7 +169,7 @@ public class GameHUD : MonoBehaviour
         barRect.SetParent(root, false);
         barRect.anchorMin = barRect.anchorMax = new Vector2(0.5f, 1f);
         barRect.pivot = new Vector2(0.5f, 1f);
-        barRect.anchoredPosition = new Vector2(0f, -70f);
+        barRect.anchoredPosition = new Vector2(0f, -104f);
         barRect.sizeDelta = new Vector2(420f, 16f);
         Image background = bossBar.AddComponent<Image>();
         background.sprite = GameFX.WhiteSprite;
@@ -186,7 +203,7 @@ public class GameHUD : MonoBehaviour
         bannerRect.anchorMin = new Vector2(0f, 0.5f);
         bannerRect.anchorMax = new Vector2(1f, 0.5f);
         bannerRect.sizeDelta = new Vector2(0f, 260f);
-        bannerRect.anchoredPosition = new Vector2(0f, 60f);
+        bannerRect.anchoredPosition = new Vector2(0f, 120f);
         bannerGroup = banner.AddComponent<CanvasGroup>();
         bannerGroup.alpha = 0f;
         bannerGroup.blocksRaycasts = false;
@@ -217,7 +234,7 @@ public class GameHUD : MonoBehaviour
         calloutText.rectTransform.anchorMin = calloutText.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
         calloutText.rectTransform.sizeDelta = new Vector2(900f, 120f);
         // above the level banner, so a call-out and a banner never sit on top of each other
-        calloutText.rectTransform.anchoredPosition = new Vector2(0f, 330f);
+        calloutText.rectTransform.anchoredPosition = new Vector2(0f, 240f);
         calloutText.fontStyle = FontStyles.Bold;
 
         for (int i = 0; i < MaxDamageNumbers; i++)
@@ -233,127 +250,184 @@ public class GameHUD : MonoBehaviour
         BuildResultsCard(template);
     }
 
-    void BuildHealthPanel(TMP_Text template)
+    // along the bottom: the health bar, with the survivor level and a thin XP bar under it
+    void BuildHealthPanel(TMP_Text template, RectTransform parent)
     {
-        // a heart to the left of the health bar
-        HudIcon("Health", new Vector2(14f, -16f), 42f, new Vector2(0f, 1f), new Color(1f, 0.35f, 0.3f, 0.95f));
-
-        RectTransform panel = NewRect("HealthPanel", root);
-        panel.anchorMin = panel.anchorMax = new Vector2(0f, 1f);
-        panel.pivot = new Vector2(0f, 1f);
-        panel.anchoredPosition = new Vector2(62f, -14f);
-        panel.sizeDelta = new Vector2(210f, 46f);
-
-        // "HEALTH 100" sits on the left so a long score line in the centre can't run into it
-        healthValue = NewText(template, "Label", 18f, TextAlignmentOptions.BottomLeft, panel);
-        healthValue.rectTransform.anchorMin = new Vector2(0f, 1f);
-        healthValue.rectTransform.anchorMax = new Vector2(1f, 1f);
-        healthValue.rectTransform.pivot = new Vector2(0f, 1f);
-        healthValue.rectTransform.sizeDelta = new Vector2(0f, 22f);
-        healthValue.color = new Color(1f, 1f, 1f, 0.7f);
-        healthValue.characterSpacing = 6f;
-
-        // bar: dark track, a pale "ghost" that trails damage, then the live fill
-        RectTransform bar = NewRect("Bar", panel);
-        bar.anchorMin = new Vector2(0f, 0f);
-        bar.anchorMax = new Vector2(1f, 0f);
-        bar.pivot = new Vector2(0.5f, 0f);
-        bar.sizeDelta = new Vector2(0f, 16f);
+        RectTransform bar = NewRect("Health", parent);
+        bar.anchorMin = bar.anchorMax = bar.pivot = new Vector2(0.5f, 0f);
+        bar.anchoredPosition = new Vector2(0f, 32f);
+        bar.sizeDelta = new Vector2(480f, 24f);
         Image track = bar.gameObject.AddComponent<Image>();
         track.sprite = GameFX.WhiteSprite;
         track.color = new Color(0f, 0f, 0f, 0.55f);
         track.raycastTarget = false;
 
+        // a pale "ghost" that trails damage, then the live fill
         healthGhost = NewFill("Ghost", bar, new Color(1f, 0.95f, 0.85f, 0.75f));
         healthFill = NewFill("Fill", bar, HealthHigh);
 
-        // survivor level and a thin XP bar just below the health bar
-        RectTransform xpPanel = NewRect("XPPanel", root);
-        xpPanel.anchorMin = xpPanel.anchorMax = new Vector2(0f, 1f);
-        xpPanel.pivot = new Vector2(0f, 1f);
-        xpPanel.anchoredPosition = new Vector2(18f, -66f);
-        xpPanel.sizeDelta = new Vector2(254f, 20f);
+        healthValue = NewText(template, "Value", 19f, TextAlignmentOptions.Center, bar);
+        Stretch(healthValue.rectTransform);
+        healthValue.fontStyle = FontStyles.Bold;
 
-        xpLevelText = NewText(template, "Level", 16f, TextAlignmentOptions.MidlineLeft, xpPanel);
-        xpLevelText.rectTransform.anchorMin = new Vector2(0f, 0f);
-        xpLevelText.rectTransform.anchorMax = new Vector2(0f, 1f);
-        xpLevelText.rectTransform.pivot = new Vector2(0f, 0.5f);
-        xpLevelText.rectTransform.sizeDelta = new Vector2(60f, 0f);
-        xpLevelText.color = XPBarColor;
-        xpLevelText.fontStyle = FontStyles.Bold;
+        Sprite heart = UIStyle.Icon("Health");
+        if (heart != null)
+        {
+            Image icon = NewImage("Heart", heart, bar);
+            icon.preserveAspect = true;
+            icon.color = new Color(1f, 0.35f, 0.3f, 0.95f);
+            icon.rectTransform.anchorMin = icon.rectTransform.anchorMax = new Vector2(0f, 0.5f);
+            icon.rectTransform.pivot = new Vector2(1f, 0.5f);
+            icon.rectTransform.anchoredPosition = new Vector2(-8f, 0f);
+            icon.rectTransform.sizeDelta = new Vector2(34f, 34f);
+        }
 
-        RectTransform xpBar = NewRect("Bar", xpPanel);
-        xpBar.anchorMin = new Vector2(0f, 0.5f);
-        xpBar.anchorMax = new Vector2(1f, 0.5f);
-        xpBar.offsetMin = new Vector2(62f, -3f);
-        xpBar.offsetMax = new Vector2(0f, 3f);
+        RectTransform xpBar = NewRect("XP", bar);
+        xpBar.anchorMin = new Vector2(0f, 0f);
+        xpBar.anchorMax = new Vector2(1f, 0f);
+        xpBar.offsetMin = new Vector2(0f, -10f);
+        xpBar.offsetMax = new Vector2(0f, -4f);
         Image xpTrack = xpBar.gameObject.AddComponent<Image>();
         xpTrack.sprite = GameFX.WhiteSprite;
         xpTrack.color = new Color(0f, 0f, 0f, 0.55f);
         xpTrack.raycastTarget = false;
         xpFill = NewFill("Fill", xpBar, XPBarColor);
         xpFill.fillAmount = 0f;
+
+        xpLevelText = NewText(template, "Level", 18f, TextAlignmentOptions.MidlineLeft, bar);
+        xpLevelText.rectTransform.anchorMin = xpLevelText.rectTransform.anchorMax = new Vector2(1f, 0.5f);
+        xpLevelText.rectTransform.pivot = new Vector2(0f, 0.5f);
+        xpLevelText.rectTransform.anchoredPosition = new Vector2(10f, -4f);
+        xpLevelText.rectTransform.sizeDelta = new Vector2(80f, 28f);
+        xpLevelText.color = XPBarColor;
+        xpLevelText.fontStyle = FontStyles.Bold;
     }
 
-    void BuildAmmoPanel(TMP_Text template)
+    // the gun in the hands; the other one is a button beside it (UIController)
+    void BuildGunBox(TMP_Text template, RectTransform parent)
     {
-        RectTransform panel = NewRect("AmmoPanel", root);
-        panel.anchorMin = panel.anchorMax = new Vector2(1f, 1f);
-        panel.pivot = new Vector2(1f, 1f);
-        panel.anchoredPosition = new Vector2(-18f, -10f);
-        panel.sizeDelta = new Vector2(240f, 90f);
+        gunBox = NewRect("GunBox", parent);
+        gunBox.anchorMin = gunBox.anchorMax = gunBox.pivot = new Vector2(0.5f, 0f);
+        gunBox.sizeDelta = new Vector2(270f, GunBoxHeight);
+        UIStyle.AddPanel(gunBox.gameObject, new Color(0.05f, 0.06f, 0.06f, 0.6f)).raycastTarget = false;
+        Image rim = NewImage("Rim", UIStyle.RoundedOutline, gunBox);
+        Stretch(rim.rectTransform);
+        rim.type = Image.Type.Sliced;
+        rim.color = new Color(1f, 1f, 1f, 0.7f);
+        SetTwoGuns(false);
 
-        weaponText = NewText(template, "Weapon", 18f, TextAlignmentOptions.TopRight, panel);
-        weaponText.rectTransform.anchorMin = new Vector2(0f, 1f);
-        weaponText.rectTransform.anchorMax = new Vector2(1f, 1f);
-        weaponText.rectTransform.pivot = new Vector2(1f, 1f);
-        weaponText.rectTransform.sizeDelta = new Vector2(0f, 22f);
-        weaponText.color = new Color(1f, 1f, 1f, 0.7f);
-        weaponText.characterSpacing = 4f;
-        // long names ("MAGNUM REVOLVER AMMO") stay on one line and shrink rather than wrapping over the count
+        Sprite bullets = UIStyle.Icon("Ammo");
+        if (bullets != null)
+        {
+            Image icon = NewImage("Bullets", bullets, gunBox);
+            icon.preserveAspect = true;
+            icon.color = new Color(1f, 0.85f, 0.5f, 0.9f);
+            icon.rectTransform.anchorMin = icon.rectTransform.anchorMax = icon.rectTransform.pivot = new Vector2(0f, 0.5f);
+            icon.rectTransform.anchoredPosition = new Vector2(16f, 0f);
+            icon.rectTransform.sizeDelta = new Vector2(42f, 42f);
+        }
+
+        weaponText = NewText(template, "Weapon", 16f, TextAlignmentOptions.MidlineLeft, gunBox);
+        weaponText.rectTransform.anchorMin = new Vector2(0f, 0.62f);
+        weaponText.rectTransform.anchorMax = new Vector2(1f, 0.94f);
+        weaponText.rectTransform.offsetMin = new Vector2(70f, 0f);
+        weaponText.rectTransform.offsetMax = new Vector2(-10f, 0f);
+        weaponText.color = new Color(1f, 1f, 1f, 0.8f);
+        // long names stay on one line and shrink rather than wrapping over the count
         weaponText.textWrappingMode = TextWrappingModes.NoWrap;
         weaponText.enableAutoSizing = true;
         weaponText.fontSizeMin = 11f;
-        weaponText.fontSizeMax = 18f;
+        weaponText.fontSizeMax = 16f;
         weaponText.overflowMode = TextOverflowModes.Ellipsis;
 
-        roundsText = NewText(template, "Rounds", 40f, TextAlignmentOptions.TopRight, panel);
-        roundsText.rectTransform.anchorMin = new Vector2(0f, 1f);
-        roundsText.rectTransform.anchorMax = new Vector2(1f, 1f);
-        roundsText.rectTransform.pivot = new Vector2(1f, 1f);
-        roundsText.rectTransform.anchoredPosition = new Vector2(0f, -20f);
-        roundsText.rectTransform.sizeDelta = new Vector2(0f, 46f);
+        roundsText = NewText(template, "Rounds", 38f, TextAlignmentOptions.MidlineLeft, gunBox);
+        roundsText.rectTransform.anchorMin = new Vector2(0f, 0.04f);
+        roundsText.rectTransform.anchorMax = new Vector2(1f, 0.64f);
+        roundsText.rectTransform.offsetMin = new Vector2(70f, 0f);
+        roundsText.rectTransform.offsetMax = new Vector2(-10f, 0f);
         roundsText.fontStyle = FontStyles.Bold;
         roundsText.textWrappingMode = TextWrappingModes.NoWrap;
-        // bullets at the right edge, the count just left of them
-        roundsText.margin = new Vector4(0f, 0f, 44f, 0f);
-        Image bullets = HudIcon("Ammo", new Vector2(0f, -24f), 38f, new Vector2(1f, 1f), new Color(1f, 0.85f, 0.5f, 0.9f));
-        if (bullets != null) bullets.rectTransform.SetParent(panel, false);
-
-        grenadeText = NewText(template, "Grenades", 18f, TextAlignmentOptions.TopRight, panel);
-        grenadeText.rectTransform.anchorMin = new Vector2(0f, 1f);
-        grenadeText.rectTransform.anchorMax = new Vector2(1f, 1f);
-        grenadeText.rectTransform.pivot = new Vector2(1f, 1f);
-        grenadeText.rectTransform.anchoredPosition = new Vector2(0f, -66f);
-        grenadeText.rectTransform.sizeDelta = new Vector2(0f, 22f);
-        grenadeText.color = new Color(0.75f, 0.9f, 0.55f, 1f);
     }
 
-    // a small icon pinned to a corner of the HUD (corner as anchor and pivot)
-    Image HudIcon(string name, Vector2 position, float size, Vector2 corner, Color color)
+    // makes room for the second gun's button
+    public void SetTwoGuns(bool two)
     {
-        Sprite sprite = UIStyle.Icon(name);
-        if (sprite == null) return null;
-        RectTransform rect = NewRect(name + "Icon", root);
-        rect.anchorMin = rect.anchorMax = rect.pivot = corner;
-        rect.anchoredPosition = position;
-        rect.sizeDelta = new Vector2(size, size);
-        Image image = rect.gameObject.AddComponent<Image>();
-        image.sprite = sprite;
-        image.preserveAspect = true;
-        image.raycastTarget = false;
-        image.color = color;
-        return image;
+        gunBox.anchoredPosition = new Vector2(two ? -105f : 0f, GunBoxBottom);
+    }
+
+    void BuildMap(RectTransform parent)
+    {
+        map = NewRect("Map", parent);
+        map.anchorMin = map.anchorMax = new Vector2(0f, 1f);
+        map.pivot = new Vector2(0.5f, 0.5f);
+        map.sizeDelta = new Vector2(MapSize, MapSize);
+        map.anchoredPosition = MapCentre;
+        Image disc = map.gameObject.AddComponent<Image>();
+        disc.sprite = UIStyle.Circle;
+        disc.color = new Color(0.04f, 0.07f, 0.06f, 0.6f);
+        disc.raycastTarget = false;
+        MapRing(1f, 0.7f);
+        MapRing(0.5f, 0.25f);
+
+        for (int i = 0; i < MaxMapDots; i++)
+        {
+            Image dot = NewImage("Dot", UIStyle.Circle, map);
+            dot.gameObject.SetActive(false);
+            mapDots.Add(dot);
+        }
+
+        // the player, always in the middle and facing up
+        Image player = NewImage("Player", GameFX.ArrowSprite, map);
+        player.rectTransform.sizeDelta = new Vector2(24f, 24f);
+        player.color = new Color(0.45f, 1f, 0.5f, 1f);
+    }
+
+    void MapRing(float size, float alpha)
+    {
+        Image ring = NewImage("Ring", UIStyle.CircleOutline, map);
+        ring.rectTransform.sizeDelta = new Vector2(MapSize, MapSize) * size;
+        ring.color = new Color(1f, 1f, 1f, alpha);
+    }
+
+    public void SetMapVisible(bool visible)
+    {
+        if (map.gameObject.activeSelf != visible) map.gameObject.SetActive(visible);
+    }
+
+    // a red dot for every zombie; the ones further off wait on the edge
+    public void UpdateMap(List<ZombieController> zombies, Camera viewCamera)
+    {
+        int used = 0;
+        if (viewCamera != null && map.gameObject.activeSelf)
+        {
+            Transform view = viewCamera.transform;
+            // looking straight down, ahead is where the top of the picture points
+            Vector3 ahead = Vector3.ProjectOnPlane(view.forward, Vector3.up);
+            if (ahead.sqrMagnitude < 0.02f) ahead = Vector3.ProjectOnPlane(view.up, Vector3.up);
+            ahead.Normalize();
+            Vector3 right = Vector3.Cross(Vector3.up, ahead);
+            float edge = MapSize * 0.5f - 10f;
+            foreach (ZombieController zombie in zombies)
+            {
+                if (used >= mapDots.Count) break;
+                if (zombie == null || zombie.IsDead) continue;
+                Vector3 offset = zombie.transform.position - view.position;
+                Vector2 at = new Vector2(Vector3.Dot(offset, right), Vector3.Dot(offset, ahead)) / MapRange;
+                bool far = at.sqrMagnitude > 1f;
+                if (far) at.Normalize();
+
+                Image dot = mapDots[used++];
+                if (!dot.gameObject.activeSelf) dot.gameObject.SetActive(true);
+                dot.rectTransform.anchoredPosition = at * edge;
+                float size = zombie.IsBoss ? 24f : 14f;
+                dot.rectTransform.sizeDelta = new Vector2(size, size);
+                dot.color = new Color(1f, 0.2f, 0.15f, far ? 0.5f : 1f);
+            }
+        }
+        for (int i = used; i < mapDots.Count; i++)
+        {
+            if (mapDots[i].gameObject.activeSelf) mapDots[i].gameObject.SetActive(false);
+        }
     }
 
     // full-screen card shown behind the scene's restart prompt when the player dies
@@ -371,23 +445,23 @@ public class GameHUD : MonoBehaviour
         resultsGroup.interactable = false;
 
         resultsTitle = NewText(template, "Title", 64f, TextAlignmentOptions.Bottom, card);
-        resultsTitle.rectTransform.anchorMin = new Vector2(0f, 0.72f);
-        resultsTitle.rectTransform.anchorMax = new Vector2(1f, 0.82f);
+        resultsTitle.rectTransform.anchorMin = new Vector2(0f, 0.78f);
+        resultsTitle.rectTransform.anchorMax = new Vector2(1f, 0.93f);
         resultsTitle.rectTransform.offsetMin = resultsTitle.rectTransform.offsetMax = Vector2.zero;
         resultsTitle.fontStyle = FontStyles.Bold;
         resultsTitle.characterSpacing = 8f;
 
         resultsBody = NewText(template, "Body", 26f, TextAlignmentOptions.Top, card);
-        resultsBody.rectTransform.anchorMin = new Vector2(0.1f, 0.54f);
-        resultsBody.rectTransform.anchorMax = new Vector2(0.9f, 0.71f);
+        resultsBody.rectTransform.anchorMin = new Vector2(0.15f, 0.46f);
+        resultsBody.rectTransform.anchorMax = new Vector2(0.85f, 0.76f);
         resultsBody.rectTransform.offsetMin = resultsBody.rectTransform.offsetMax = Vector2.zero;
         resultsBody.lineSpacing = 12f;
 
         RectTransform share = NewRect("Share", root);
-        // clear of the prompt's Restart button above it and HOME below
-        share.anchorMin = new Vector2(0.18f, 0.315f);
-        share.anchorMax = new Vector2(0.82f, 0.375f);
-        share.offsetMin = share.offsetMax = Vector2.zero;
+        // between HOME and MISSIONS, under the prompt's Restart button
+        share.anchorMin = share.anchorMax = share.pivot = new Vector2(0.5f, 0f);
+        share.sizeDelta = new Vector2(460f, 90f);
+        share.anchoredPosition = new Vector2(0f, 40f);
         shareGroup = share.gameObject.AddComponent<CanvasGroup>();
         Button shareButton = UIStyle.NewButton(share, template, "CHALLENGE A FRIEND", new Color(1f, 0.78f, 0.2f), 24f, OnShare);
         Stretch(shareButton.GetComponent<RectTransform>());
@@ -560,16 +634,15 @@ public class GameHUD : MonoBehaviour
         if (value != healthShownValue)
         {
             healthShownValue = value;
-            healthValue.text = "HEALTH  <color=#FFFFFF><b>" + value + "</b></color>";
+            healthValue.text = value.ToString();
         }
     }
 
-    public void SetAmmo(string weapon, string rounds, Color color, int grenades)
+    public void SetAmmo(string weapon, string rounds, Color color)
     {
         weaponText.text = weapon;
         roundsText.text = rounds;
         roundsText.color = color;
-        grenadeText.text = grenades > 0 ? "GRENADES  " + grenades : "<color=#777777>NO GRENADES</color>";
     }
 
     public void Callout(string message, Color color, float duration = 1.2f)
@@ -610,6 +683,7 @@ public class GameHUD : MonoBehaviour
         resultsTitle.text = title;
         resultsTitle.color = titleColor;
         resultsBody.text = body;
+        fightPanels.alpha = 0f;
         if (resultsRoutine != null) StopCoroutine(resultsRoutine);
         resultsRoutine = StartCoroutine(FadeResults(1f));
     }
@@ -619,6 +693,7 @@ public class GameHUD : MonoBehaviour
         SetShare(null);
         if (resultsRoutine != null) StopCoroutine(resultsRoutine);
         resultsGroup.alpha = 0f;
+        fightPanels.alpha = 1f;
     }
 
     IEnumerator FadeResults(float target)
@@ -727,13 +802,13 @@ public class GameHUD : MonoBehaviour
         bannerGroup.alpha = 0f;
     }
 
-    // arrows around the screen edge pointing at zombies the player can't see
+    // arrows around the crosshair pointing at zombies the player can't see
     public void UpdateThreats(List<ZombieController> zombies, Camera viewCamera)
     {
         int used = 0;
         if (viewCamera != null)
         {
-            Vector2 radius = new Vector2(root.rect.width * 0.42f, root.rect.height * 0.40f);
+            Vector2 radius = new Vector2(root.rect.width * 0.24f, root.rect.height * 0.29f);
             foreach (ZombieController zombie in zombies)
             {
                 if (used >= threatArrows.Count) break;
