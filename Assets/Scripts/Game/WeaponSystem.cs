@@ -371,29 +371,7 @@ public class WeaponSystem : GameSystem
 
             if (pierceCount > 0)
             {
-                int targetsHit = 0;
-                HashSet<ZombieController> hitWithPellet = new HashSet<ZombieController>();
-                foreach (RaycastHit hit in CastShotHits(pellet, weapon.range))
-                {
-                    if (gunTransform != null && hit.collider.transform.IsChildOf(gunTransform)) continue;
-                    if (hit.collider.CompareTag("Bullet")) continue;
-                    endPoint = hit.point;
-
-                    ZombieController zombie = hit.collider.GetComponentInParent<ZombieController>();
-                    if (zombie != null)
-                    {
-                        if (zombie.IsDead) break;
-                        if (!hitWithPellet.Add(zombie)) continue;
-                        AccumulateZombieDamage(weapon, zombie, hit, direction, damagePerPellet,
-                            damageByZombie, hitPoints, headshots);
-                        targetsHit++;
-                        if (targetsHit > pierceCount) break;
-                        continue;
-                    }
-
-                    if (targetsHit == 0) HandleWorldHit(hit.collider);
-                    break;
-                }
+                endPoint = FirePiercing(weapon, pellet, pierceCount, damagePerPellet, damageByZombie, hitPoints, headshots);
             }
             else if (CastShot(pellet, weapon.range, out RaycastHit hit))
             {
@@ -418,6 +396,35 @@ public class WeaponSystem : GameSystem
             ApplyHit(entry.Key, entry.Value, hitPoints[entry.Key], ray.direction, headshots.Contains(entry.Key));
         }
         return damageByZombie.Count > 0;
+    }
+
+    // a shot that goes through its first targets and stops at the last one it can, or at anything solid;
+    // returns where it stopped
+    Vector3 FirePiercing(WeaponDefinition weapon, Ray pellet, int pierceCount, float damagePerPellet,
+        Dictionary<ZombieController, float> damageByZombie, Dictionary<ZombieController, Vector3> hitPoints,
+        HashSet<ZombieController> headshots)
+    {
+        Vector3 endPoint = pellet.GetPoint(weapon.range);
+        HashSet<ZombieController> hitWithPellet = new HashSet<ZombieController>();
+        foreach (RaycastHit hit in CastShotHits(pellet, weapon.range))
+        {
+            if (gunTransform != null && hit.collider.transform.IsChildOf(gunTransform)) continue;
+            if (hit.collider.CompareTag("Bullet")) continue;
+            endPoint = hit.point;
+
+            ZombieController zombie = hit.collider.GetComponentInParent<ZombieController>();
+            if (zombie == null)
+            {
+                if (hitWithPellet.Count == 0) HandleWorldHit(hit.collider);
+                break;
+            }
+            if (zombie.IsDead) break;
+            if (!hitWithPellet.Add(zombie)) continue;
+            AccumulateZombieDamage(weapon, zombie, hit, pellet.direction, damagePerPellet,
+                damageByZombie, hitPoints, headshots);
+            if (hitWithPellet.Count > pierceCount) break;
+        }
+        return endPoint;
     }
 
     void AccumulateZombieDamage(WeaponDefinition weapon, ZombieController zombie, RaycastHit hit, Vector3 direction,

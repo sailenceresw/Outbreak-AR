@@ -160,15 +160,15 @@ public class ShopMenu : MonoBehaviour
             int columnsInRow = Mathf.Min(columns, owned.Count - rowStart);
             int column = i - rowStart;
             float width = 1f / columnsInRow;
-            float top = 1f - row * selectorHeight;
+            float top = 1f - (row * selectorHeight);
             float bottom = top - selectorHeight + 0.005f;
             Button button = UIStyle.NewButton(list, template, ShortName(weapon), weapon.id == upgradeTarget ? UIStyle.Gold : UIStyle.Steel, 16f,
                 () => { upgradeTarget = weapon.id; Refresh(); });
-            Stretch((RectTransform)button.transform, new Vector2(column * width + 0.005f, bottom),
-                new Vector2((column + 1) * width - 0.005f, top));
+            Stretch((RectTransform)button.transform, new Vector2((column * width) + 0.005f, bottom),
+                new Vector2(((column + 1) * width) - 0.005f, top));
         }
 
-        float upgradesTop = 1f - rows * selectorHeight - 0.02f;
+        float upgradesTop = 1f - (rows * selectorHeight) - 0.02f;
         UpgradeStat[] stats = { UpgradeStat.Damage, UpgradeStat.FireRate, UpgradeStat.Ammo };
         for (int i = 0; i < stats.Length; i++)
         {
