@@ -51,6 +51,7 @@ public static class UIStyle
             background.sprite = Rounded;
             background.type = Image.Type.Sliced;
             background.color = new Color(accent.r * 0.35f, accent.g * 0.35f, accent.b * 0.35f, 0.92f);
+            background.raycastTarget = true;
         }
 
         // accent rim on top of the fill
@@ -114,6 +115,9 @@ public static class UIStyle
             background.sprite = Circle;
             background.type = Image.Type.Simple;
             background.color = new Color(accent.r * 0.25f, accent.g * 0.25f, accent.b * 0.25f, 0.55f);
+            // the scene's button leaves presses to its label, which is only a strip here
+            background.raycastTarget = true;
+            background.raycastPadding = Vector4.zero;
         }
         ColorBlock colors = button.colors;
         colors.normalColor = colors.highlightedColor = colors.selectedColor = Color.white;

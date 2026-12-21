@@ -6,6 +6,7 @@ using System.Reflection;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 using TMPro;
 using Object = UnityEngine.Object;
@@ -31,13 +32,24 @@ public static class ScreenPreview
         EditorApplication.EnterPlaymode();
     }
 
+    // presses every fight button where a thumb would, in the scene of chapters 2 to 5
+    public static void CheckButtons()
+    {
+        SessionState.SetBool(Flag + "Buttons", true);
+        SessionState.SetBool(Flag, true);
+        EditorSceneManager.OpenScene("Assets/Scenes/Level2.unity");
+        EditorApplication.EnterPlaymode();
+    }
+
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void Begin()
     {
         if (!SessionState.GetBool(Flag, false)) return;
         SessionState.SetBool(Flag, false);
         GameControllerScript game = Object.FindAnyObjectByType<GameControllerScript>();
-        game.StartCoroutine(Guard(Run(game)));
+        bool buttonsOnly = SessionState.GetBool(Flag + "Buttons", false);
+        SessionState.SetBool(Flag + "Buttons", false);
+        game.StartCoroutine(Guard(buttonsOnly ? RunButtons(game) : Run(game)));
     }
 
     // a screen that throws must still end the run
@@ -61,7 +73,56 @@ public static class ScreenPreview
         else EditorApplication.ExitPlaymode();
     }
 
-    static IEnumerator Run(GameControllerScript game)
+    static IEnumerator RunButtons(GameControllerScript game)
+    {
+        yield return SetUp(game);
+        // the scene fades in under a black picture that takes every press
+        while (game.fadeImage != null && game.fadeImage.activeSelf) yield return null;
+        HomeScreen home = Object.FindAnyObjectByType<HomeScreen>();
+        if (home != null) home.gameObject.SetActive(false);
+        game.scanPrompt.SetActive(false);
+        game.UI.ShowCombatButtons(true);
+        game.shootButton.SetActive(true);
+        Get<GameObject>(game.UI, "leftFireButton").SetActive(true);
+        Get<GameObject>(game.UI, "pauseButton").SetActive(true);
+        game.UI.Hud.SetVisible(true);
+        yield return Capture("20-fight-chapter-2");
+        yield return PressButtons(game);
+    }
+
+    static IEnumerator PressButtons(GameControllerScript game)
+    {
+        WeaponSystem guns = game.Weapons;
+        guns.ResetLoadout(5);
+        guns.TickReload();
+        game.Flow.SetState(GameControllerScript.GameState.Playing);
+        for (float end = Time.time + 4f; Time.time < end;)
+        {
+            guns.TickReload();
+            yield return null;
+        }
+        foreach (string name in new[] { "FIRE", "leftFireButton", "aimButton", "reloadButton", "grenadeButton", "trapButton", "swapButton", "pauseButton" })
+        {
+            GameObject button = name == "FIRE" ? game.shootButton : Get<GameObject>(game.UI, name);
+            PointerEventData press = new PointerEventData(EventSystem.current) { position = lens.WorldToScreenPoint(((RectTransform)button.transform).TransformPoint(((RectTransform)button.transform).rect.center)) };
+            List<RaycastResult> hits = new List<RaycastResult>();
+            EventSystem.current.RaycastAll(press, hits);
+            GameObject top = hits.Count > 0 ? ExecuteEvents.GetEventHandler<IPointerClickHandler>(hits[0].gameObject) : null;
+            string result = top == button ? "reached" : "COVERED by " + (hits.Count > 0 ? hits[0].gameObject.name : "nothing");
+            if (top == button && (name == "FIRE" || name == "leftFireButton"))
+            {
+                int before = guns.LoadedRounds;
+                ExecuteEvents.Execute(button, press, ExecuteEvents.pointerDownHandler);
+                ExecuteEvents.Execute(button, press, ExecuteEvents.pointerUpHandler);
+                ExecuteEvents.Execute(button, press, ExecuteEvents.pointerClickHandler);
+                result += ", rounds " + before + " -> " + guns.LoadedRounds;
+                for (float end = Time.time + 1f; Time.time < end;) yield return null;
+            }
+            Debug.Log("ScreenPreview button " + name + " at " + press.position + ": " + result);
+        }
+    }
+
+    static IEnumerator SetUp(GameControllerScript game)
     {
         Directory.CreateDirectory(Folder);
         for (int i = 0; i < 20; i++) yield return null;
@@ -75,6 +136,11 @@ public static class ScreenPreview
         lens.backgroundColor = new Color(0.3f, 0.29f, 0.27f);
         target = new RenderTexture(Width, Height, 24);
         lens.targetTexture = target;
+    }
+
+    static IEnumerator Run(GameControllerScript game)
+    {
+        yield return SetUp(game);
 
         TMP_Text template = game.playerHealthText;
         Canvas canvas = template.canvas.rootCanvas;
@@ -139,6 +205,10 @@ public static class ScreenPreview
             dots[i].color = Color.red;
         }
         yield return Capture("12-fight");
+        // the level 1 scene has its own copy of the FIRE button
+        yield return PressButtons(game);
+        game.Flow.SetState(GameControllerScript.GameState.Intro);
+        game.UI.HideHomeScreen();
 
         Call(game.Coach, "ShowBubble", "Zombies rise from the floor. Turn around to find them.");
         yield return Capture("12b-tip");

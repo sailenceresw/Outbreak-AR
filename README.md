@@ -92,7 +92,7 @@ Chapter 1 runs in `Level1.unity` and chapters 2-5 in `Level2.unity`. Levels foll
 - Zombies curve in from the sides, stagger and react when shot, and roar before their first attack lands.
 
 **Combat**
-- Seven guns: PT-9 Pistol, Magnum Revolver, Pump Shotgun, Vector SMG, Assault Rifle, M14 Marksman Rifle and Auto Shotgun. Hold FIRE on automatic weapons; the DMR pierces one zombie per shot. Carry a sidearm and a heavy gun and tap SWAP.
+- Seven guns: PT-9 Pistol, Magnum Revolver, Pump Shotgun, Vector SMG, Assault Rifle, M14 Marksman Rifle and Auto Shotgun. Hold FIRE on automatic weapons; the DMR pierces one zombie per shot. Carry a sidearm and a heavy gun and tap the other gun, over the health bar, to switch.
 - Magazines: guns reload by themselves when they run dry, or tap RELOAD first. Tap AIM to bring the gun up for tighter shots and stronger headshots, fired a little slower.
 - Survivor perks: after each level or Endless wave, pick one of three upgrades that last for the run (Shock Rounds, Piercing Rounds, Blast Kills, Headhunter, Fast Hands, Thick Skin, Scavenger, Patch Up).
 - Grenades, headshots, combos, hit-stop on kills and slow motion on a level's final kill.

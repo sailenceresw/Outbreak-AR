@@ -203,7 +203,7 @@ public class GameHUD : MonoBehaviour
         bannerRect.anchorMin = new Vector2(0f, 0.5f);
         bannerRect.anchorMax = new Vector2(1f, 0.5f);
         bannerRect.sizeDelta = new Vector2(0f, 260f);
-        bannerRect.anchoredPosition = new Vector2(0f, 120f);
+        bannerRect.anchoredPosition = new Vector2(0f, 165f);
         bannerGroup = banner.AddComponent<CanvasGroup>();
         bannerGroup.alpha = 0f;
         bannerGroup.blocksRaycasts = false;
@@ -338,7 +338,7 @@ public class GameHUD : MonoBehaviour
         weaponText.enableAutoSizing = true;
         weaponText.fontSizeMin = 11f;
         weaponText.fontSizeMax = 16f;
-        weaponText.overflowMode = TextOverflowModes.Ellipsis;
+        weaponText.overflowMode = TextOverflowModes.Truncate;
 
         roundsText = NewText(template, "Rounds", 38f, TextAlignmentOptions.MidlineLeft, gunBox);
         roundsText.rectTransform.anchorMin = new Vector2(0f, 0.04f);

@@ -630,7 +630,7 @@ public class UIController : GameSystem
             swapButtonLabel.characterSpacing = 0f;
             swapButtonLabel.alignment = TextAlignmentOptions.Center;
             swapButtonLabel.textWrappingMode = TextWrappingModes.NoWrap;
-            swapButtonLabel.overflowMode = TextOverflowModes.Ellipsis;
+            swapButtonLabel.overflowMode = TextOverflowModes.Truncate;
         }
     }
 
