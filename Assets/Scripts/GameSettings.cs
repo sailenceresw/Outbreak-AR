@@ -1,4 +1,6 @@
 using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 using UnityEngine.XR.ARFoundation;
 
 public enum GraphicsQuality { Low, High }
@@ -53,7 +55,38 @@ public static class GameSettings
     public static void Apply()
     {
         AudioListener.volume = Sound ? 1f : 0f;
+        ApplyGraphicsQuality();
         ApplyFrameRate();
+    }
+
+    static void ApplyGraphicsQuality()
+    {
+        string targetName = HighQuality ? "High Fidelity" : "Performant";
+        string[] qualityNames = QualitySettings.names;
+        int targetIndex = System.Array.IndexOf(qualityNames, targetName);
+        if (targetIndex < 0)
+        {
+            Debug.LogError("Graphics quality profile not found: " + targetName);
+            return;
+        }
+
+        if (QualitySettings.GetQualityLevel() != targetIndex)
+        {
+            QualitySettings.SetQualityLevel(targetIndex, true);
+        }
+
+        bool high = HighQuality;
+        Camera camera = Camera.main;
+        if (camera != null) camera.allowHDR = high;
+
+        if (GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset urp)
+        {
+            urp.supportsHDR = high;
+            urp.msaaSampleCount = high ? 4 : 2;
+            urp.mainLightShadowmapResolution = high ? 2048 : 1024;
+            urp.shadowCascadeCount = high ? 2 : 1;
+            urp.shadowDistance = high ? 20f : 12f;
+        }
     }
 
     static void ApplyFrameRate()
