@@ -124,7 +124,10 @@ public class StoryActor : MonoBehaviour
         material.SetFloat("_Planar", 0f);
         material.SetFloat("_Glow", 0f);
         material.SetFloat("_Shine", cutout ? 0.05f : 0.1f);
-        material.SetFloat("_Cutoff", cutout ? 0.35f : 0f);
+        material.SetFloat("_Cutoff", 0.35f);
+        // only hair and torn clothes: a surface that can have holes can't hide what's behind it early
+        if (cutout) material.EnableKeyword("_ALPHATEST_ON");
+        else material.DisableKeyword("_ALPHATEST_ON");
         material.SetFloat("_Cull", cutout ? 0f : 2f);
         material.renderQueue = -1;
     }

@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.Rendering.Universal;
 using UnityEngine.UI;
 using TMPro;
 
@@ -27,8 +26,6 @@ public class StoryPlayer : MonoBehaviour
     GameObject nextButton, skipButton;
     readonly List<Canvas> hidden = new List<Canvas>();
     Camera arCamera;
-    int arCullingMask;
-    bool arPostProcessing;
 
     // onClose adds a CLOSE button beside the main one, for the journal
     public static StoryPlayer Show(TMP_Text template, StoryScene scene, string header, string title, string button,
@@ -62,9 +59,10 @@ public class StoryPlayer : MonoBehaviour
 
     // ---------- Screen ----------
 
-    // the fight's buttons and the camera picture make way until the scene is over
+    // the fight's buttons and the camera picture make way until the scene is over; AR tracking goes on
     void HideGame()
     {
+        GameSettings.SetStoryPlaying(true);
         foreach (Canvas canvas in FindObjectsByType<Canvas>(FindObjectsInactive.Exclude))
         {
             if (!canvas.isRootCanvas || !canvas.enabled || canvas.renderMode == RenderMode.WorldSpace) continue;
@@ -73,12 +71,7 @@ public class StoryPlayer : MonoBehaviour
             hidden.Add(canvas);
         }
         arCamera = Camera.main;
-        if (arCamera == null) return;
-        arCullingMask = arCamera.cullingMask;
-        arCamera.cullingMask = 0;
-        UniversalAdditionalCameraData data = arCamera.GetUniversalAdditionalCameraData();
-        arPostProcessing = data.renderPostProcessing;
-        data.renderPostProcessing = false;
+        if (arCamera != null) arCamera.enabled = false;
     }
 
     void BuildScreen(TMP_Text template, string header, string title, string button)
@@ -102,12 +95,12 @@ public class StoryPlayer : MonoBehaviour
         tap.onClick.AddListener(Tap);
 
         // film bars, with a soft edge under the picture for the subtitles
-        NewImage(root, "Top", new Vector2(0f, 0.93f), Vector2.one, Color.black);
-        NewImage(root, "Bottom", Vector2.zero, new Vector2(1f, 0.2f), Color.black);
-        Image soft = NewImage(root, "Soft", new Vector2(0f, 0.2f), new Vector2(1f, 0.42f), Color.white);
+        NewImage(root, "Top", new Vector2(0f, StoryStage.PictureTop), Vector2.one, Color.black);
+        NewImage(root, "Bottom", Vector2.zero, new Vector2(1f, StoryStage.PictureBottom), Color.black);
+        Image soft = NewImage(root, "Soft", new Vector2(0f, StoryStage.PictureBottom), new Vector2(1f, 0.42f), Color.white);
         soft.sprite = FadeSprite;
 
-        RectTransform titleArea = NewImage(root, "Titles", new Vector2(0f, 0.8f), new Vector2(1f, 0.93f), Color.clear).rectTransform;
+        RectTransform titleArea = NewImage(root, "Titles", new Vector2(0f, 0.8f), new Vector2(1f, StoryStage.PictureTop), Color.clear).rectTransform;
         titles = titleArea.gameObject.AddComponent<CanvasGroup>();
         TMP_Text headerText = NewText(template, titleArea, header.ToUpper(), 22f, UIStyle.Gold, new Vector2(0.06f, 0.6f), new Vector2(0.94f, 0.92f));
         headerText.characterSpacing = 4f;
@@ -247,12 +240,9 @@ public class StoryPlayer : MonoBehaviour
         stage = null;
         foreach (Canvas canvas in hidden) if (canvas != null) canvas.enabled = true;
         hidden.Clear();
-        if (arCamera != null)
-        {
-            arCamera.cullingMask = arCullingMask;
-            arCamera.GetUniversalAdditionalCameraData().renderPostProcessing = arPostProcessing;
-            arCamera = null;
-        }
+        if (arCamera != null) arCamera.enabled = true;
+        arCamera = null;
+        GameSettings.SetStoryPlaying(false);
         // the fight needs the memory more than the next scene does
         StoryActor.Forget();
         Resources.UnloadUnusedAssets();

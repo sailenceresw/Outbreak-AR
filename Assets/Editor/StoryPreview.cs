@@ -35,6 +35,9 @@ public static class StoryPreview
             bool here = stage.Frame(StoryScript.CharacterFor(scene.lines[i].speaker));
             foreach (StoryActor actor in stage.GetComponentsInChildren<StoryActor>()) actor.Pose(1.5f + i * 2f);
             stage.Reframe();
+            RenderTexture.active = target;
+            GL.Clear(true, true, Color.black);
+            RenderTexture.active = null;
             stage.View.Render();
             RenderTexture.active = target;
             Texture2D picture = new Texture2D(Width, Height, TextureFormat.RGB24, false);

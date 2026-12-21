@@ -41,7 +41,7 @@ Shader "Outbreak/StoryLit"
             half _Cutoff;
         CBUFFER_END
 
-        // xyz place, w reach in metres; colour already multiplied by strength
+        // xyz place, w one over its reach in metres; colour already multiplied by strength
         float4 _StoryLightPosition[4];
         half4 _StoryLightColor[4];
         half4 _StorySky;
@@ -98,11 +98,14 @@ Shader "Outbreak/StoryLit"
             HLSLPROGRAM
             #pragma vertex Vert
             #pragma fragment Frag
+            #pragma multi_compile_local_fragment _ _ALPHATEST_ON
 
             half4 Frag(Varyings input, bool front : SV_IsFrontFace) : SV_Target
             {
                 half4 surface = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, SurfaceUV(input)) * _BaseColor;
+                #if defined(_ALPHATEST_ON)
                 clip(surface.a - _Cutoff);
+                #endif
 
                 half3 normal = normalize(input.normalWS);
                 if (_BumpScale > 0.01h)
@@ -114,19 +117,27 @@ Shader "Outbreak/StoryLit"
                 }
                 if (!front) normal = -normal;
 
-                half3 view = normalize(GetWorldSpaceViewDir(input.positionWS));
+                float3 toEye = _WorldSpaceCameraPos - input.positionWS;
+                float depth = length(toEye);
+                half3 view = toEye / depth;
                 half3 light = lerp(_StoryGround.rgb, _StorySky.rgb, normal.y * 0.5h + 0.5h);
                 half3 shine = 0;
                 for (int i = 0; i < 4; i++)
                 {
                     float3 toLight = _StoryLightPosition[i].xyz - input.positionWS;
-                    float distance = max(length(toLight), 0.01);
-                    half3 direction = toLight / distance;
-                    half reach = saturate(1.0 - distance / max(_StoryLightPosition[i].w, 0.01));
-                    half3 color = _StoryLightColor[i].rgb * reach * reach;
+                    float away = max(length(toLight), 0.01);
+                    half reach = saturate(1.0 - away * _StoryLightPosition[i].w);
+                    half3 direction = toLight / away;
+                    half3 color = _StoryLightColor[i].rgb * (reach * reach);
                     // wrapped a little past the edge, as light does on skin and in dusty rooms
                     light += color * saturate((dot(normal, direction) + 0.2h) / 1.2h);
-                    shine += color * pow(saturate(dot(normal, normalize(direction + view))), 40.0h);
+                    // to the power of 32
+                    half glint = saturate(dot(normal, normalize(direction + view)));
+                    glint *= glint;
+                    glint *= glint;
+                    glint *= glint;
+                    glint *= glint;
+                    shine += color * (glint * glint);
                 }
 
                 if (normal.y > 0.7h)
@@ -140,7 +151,6 @@ Shader "Outbreak/StoryLit"
                 }
 
                 half3 color = surface.rgb * (light + _Glow) + shine * _Shine;
-                float depth = distance(input.positionWS, _WorldSpaceCameraPos);
                 half fog = 1.0 - exp(-depth * _StoryFog.a);
                 return half4(lerp(color, _StoryFog.rgb, fog * saturate(1.0h - _Glow * 0.2h)), 1);
             }
@@ -158,10 +168,13 @@ Shader "Outbreak/StoryLit"
             HLSLPROGRAM
             #pragma vertex Vert
             #pragma fragment FragDepth
+            #pragma multi_compile_local_fragment _ _ALPHATEST_ON
 
             half4 FragDepth(Varyings input) : SV_Target
             {
+                #if defined(_ALPHATEST_ON)
                 clip(SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, SurfaceUV(input)).a * _BaseColor.a - _Cutoff);
+                #endif
                 return input.positionCS.z;
             }
             ENDHLSL

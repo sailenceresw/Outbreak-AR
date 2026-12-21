@@ -11,6 +11,9 @@ public class StoryStage : MonoBehaviour
     // an unused layer; the story camera films only this
     const int Layer = 30;
     static readonly Vector3 Place = new Vector3(0f, -300f, 0f);
+    const float FieldOfView = 52f;
+    // the part of the screen's height between the film bars
+    public const float PictureBottom = 0.2f, PictureTop = 0.93f;
 
     public struct Lamp
     {
@@ -65,13 +68,13 @@ public class StoryStage : MonoBehaviour
         view.clearFlags = CameraClearFlags.SolidColor;
         view.nearClipPlane = 0.1f;
         view.farClipPlane = 90f;
-        view.fieldOfView = 52f;
         view.allowHDR = false;
-        // over the AR camera, which keeps tracking the room underneath
         view.depth = 50f;
         UniversalAdditionalCameraData data = view.GetUniversalAdditionalCameraData();
         data.renderPostProcessing = false;
         data.renderShadows = false;
+        data.requiresDepthTexture = false;
+        data.requiresColorTexture = false;
         data.allowXRRendering = false;
 
         set = new StorySets(this, shader, scene);
@@ -143,6 +146,7 @@ public class StoryStage : MonoBehaviour
     // points a close-up at where the face is now
     public void Reframe()
     {
+        FitLens();
         if (closeOn != null) CloseUp(closeOn, closeOnSpeaker);
     }
 
@@ -172,8 +176,23 @@ public class StoryStage : MonoBehaviour
         MoveCamera();
     }
 
+    // Draws only what shows between the film bars, framed as if it were the whole screen.
+    void FitLens()
+    {
+        RenderTexture target = view.targetTexture;
+        float aspect = target != null ? (float)target.width / target.height : (float)Screen.width / Screen.height;
+        // a sliver under each bar, so rounding to whole pixels can't leave a gap
+        float bottom = PictureBottom - 0.004f, height = PictureTop + 0.004f - bottom;
+        view.rect = new Rect(0f, bottom, 1f, height);
+        Matrix4x4 crop = Matrix4x4.identity;
+        crop.m11 = 1f / height;
+        crop.m13 = (1f - 2f * bottom - height) / height;
+        view.projectionMatrix = crop * Matrix4x4.Perspective(FieldOfView, aspect, view.nearClipPlane, view.farClipPlane);
+    }
+
     void LateUpdate()
     {
+        FitLens();
         shotAge += Time.unscaledDeltaTime;
         MoveCamera();
         Light();
@@ -203,7 +222,7 @@ public class StoryStage : MonoBehaviour
             if (lamps[i].flicker == 1) power = Mathf.PerlinNoise(now * 9f, i * 3.1f) > 0.32f ? 1f : 0.35f;
             else if (lamps[i].flicker == 2) power = 0.75f + 0.5f * Mathf.PerlinNoise(now * 6f, i * 3.1f);
             Vector3 position = transform.TransformPoint(lamps[i].position);
-            lampPositions[i] = new Vector4(position.x, position.y, position.z, Mathf.Max(lamps[i].reach, 0.01f));
+            lampPositions[i] = new Vector4(position.x, position.y, position.z, 1f / Mathf.Max(lamps[i].reach, 0.01f));
             lampColors[i] = (Vector4)lamps[i].color * power;
         }
         for (int i = 0; i < feet.Length; i++)

@@ -100,13 +100,30 @@ public static class GameSettings
         if (GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset urp)
         {
             urp.supportsHDR = high;
-            urp.renderScale = high ? 1f : LowRenderScale;
+            ApplyRenderScale(urp);
             // 4x is too much for a mid-range phone at full resolution
             urp.msaaSampleCount = 2;
             urp.mainLightShadowmapResolution = high ? 2048 : 1024;
             urp.shadowCascadeCount = high ? 2 : 1;
             urp.shadowDistance = high ? 20f : 12f;
         }
+    }
+
+    // a story scene fills the whole screen with detail, so it's drawn at the low scale on either setting;
+    // the subtitles stay sharp
+    static bool storyPlaying;
+
+    public static void SetStoryPlaying(bool playing)
+    {
+        if (storyPlaying == playing) return;
+        storyPlaying = playing;
+        ApplyTargetFrameRate();
+        if (!Application.isEditor && GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset urp) ApplyRenderScale(urp);
+    }
+
+    static void ApplyRenderScale(UniversalRenderPipelineAsset urp)
+    {
+        urp.renderScale = HighQuality && !storyPlaying ? 1f : LowRenderScale;
     }
 
     static void ApplyFrameRate()
@@ -145,6 +162,6 @@ public static class GameSettings
 
     static void ApplyTargetFrameRate()
     {
-        Application.targetFrameRate = resting ? RestingFrameRate : menuIdle ? IdleMenuFrameRate : 60;
+        Application.targetFrameRate = resting ? RestingFrameRate : menuIdle && !storyPlaying ? IdleMenuFrameRate : 60;
     }
 }
