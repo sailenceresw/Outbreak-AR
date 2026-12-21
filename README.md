@@ -50,15 +50,15 @@ Spend Supply Points on new guns, upgrades and items.
 
 ## Campaign
 
-A fever from a Halden Biotech nerve-repair trial brings the dead back. You hold out in your own home while your little sister Mira and her classmates are trapped at Halden Academy, the school built over the lab. Dr Asha Rai, the scientist who ran the trial, talks to you by radio. Your signal draws the dead toward you, so every fight buys the kids time. A short acted scene before and after each level moves the story on, spoken in Nepali with English subtitles. The cure needs blood from Patient Zero: Daniel Okafor, Mira's chemistry teacher and the trial's first volunteer.
+A fever from a Halden Biotech nerve-repair trial brings the dead back. You hold out in your own home while your little sister Mira and her classmates are trapped at Halden Academy, the school built over the lab. Dr Asha Rai, the scientist who ran the trial, talks to you by radio. Your signal draws the dead toward you, so every fight buys the kids time. A short acted scene before and after each level moves the story on, spoken in Nepali with English subtitles. The cure needs blood from Patient Zero: Dinesh Karki, Mira's chemistry teacher and the trial's first volunteer.
 
 | Chapter | Levels | What happens |
 |---|---|---|
 | 1: Hollow Fever | 1-4: First Contact, They're Fast Now, Hold the Line, The Brute | The outbreak reaches your home; Mira calls from the school; Asha finds your signal |
-| 2: Halden Academy | 5-8: The Loudest Room, Roll Call, Mr Okafor, The Stairwell | You become the bait that pulls the horde off the kids |
-| 3: Nightfall | 9-12: Lights Out, Green Rain, Tobi, First Light | The power fails, acid spitters appear, and Tobi is scratched; hold until the dawn rescue |
-| 4: The Cure | 13-16: Siege, Day Nine, It's Learning, The Warden | The first cure fails; Daniel's trial diary; the fever mutates |
-| 5: Patient Zero | 17-20: Everything Comes, Don't Look Down, Last Supplies, Patient Zero | Daniel follows your signal home; the final boss gives the antidote |
+| 2: Halden Academy | 5-8: The Loudest Room, Roll Call, Karki Sir, The Stairwell | You become the bait that pulls the horde off the kids |
+| 3: Nightfall | 9-12: Lights Out, Green Rain, Suraj, First Light | The power fails, acid spitters appear, and Suraj is scratched; hold until the dawn rescue |
+| 4: The Cure | 13-16: Siege, Day Nine, It's Learning, The Warden | The first cure fails; Dinesh's trial diary; the fever mutates |
+| 5: Patient Zero | 17-20: Everything Comes, Don't Look Down, Last Supplies, Patient Zero | Dinesh follows your signal home; the final boss gives the antidote |
 
 Chapter 1 runs in `Level1.unity` and chapters 2-5 in `Level2.unity`. Levels follow on without reloading the scene, so you only scan the room once per scene. All level data and story text lives in `Assets/Scripts/LevelCatalog.cs`.
 
@@ -83,7 +83,7 @@ Chapter 1 runs in `Level1.unity` and chapters 2-5 in `Level2.unity`. Levels foll
 - The scanned room turns into ruins: cracked, bloody concrete on the floor, broken brick on the walls and rusted metal on tables, with real furniture still in front. ARCore only finds large flat surfaces, so anything else stays as the camera sees it. Settings > MY ROOM switches it off.
 
 **Story**
-- Every level opens and closes with a 3D scene: Mira, Tobi, Dr Rai and Daniel talk, gesture and blink on seven small sets, with subtitles. Tap to move on, or SKIP. STORY on the home screen replays every scene unlocked so far.
+- Every level opens and closes with a 3D scene: Mira, Suraj, Dr Rai and Dinesh talk, gesture and blink on seven small sets, with subtitles. Tap to move on, or SKIP. STORY on the home screen replays every scene unlocked so far.
 - To check the scenes without a phone, Tools > Outbreak > Preview Story Scenes draws every line of every scene into `Logs/StoryPreview`.
 
 **Enemies**

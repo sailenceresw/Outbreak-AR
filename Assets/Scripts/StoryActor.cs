@@ -63,7 +63,7 @@ public class StoryActor : MonoBehaviour
     {
         gender = character == StoryScript.Mira || character == StoryScript.Asha ? "f_" : "m_";
         // the two teenagers are a little shorter than the adults they were modelled as
-        scale = character == StoryScript.Mira ? 0.92f : character == StoryScript.Tobi ? 0.96f : 1f;
+        scale = character == StoryScript.Mira ? 0.92f : character == StoryScript.Suraj ? 0.96f : 1f;
         return System.Array.IndexOf(StoryScript.Characters, character) >= 0;
     }
 

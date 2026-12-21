@@ -72,7 +72,7 @@ public static class LevelCatalog
         {
             chapter = "Chapter 2: Halden Academy", title = "The Loudest Room",
             story = "MIRA: \"There are hundreds in the corridors. Jun says they follow noise.\"\nASHA: \"Then we give them a louder one. Your signal.\"",
-            outro = "MIRA: \"It worked! They're leaving the corridor and Jun got us to the roof.\nTobi says you're the coolest person he's never met.\"",
+            outro = "MIRA: \"It worked! They're leaving the corridor and Jun got us to the roof.\nSuraj says you're the coolest person he's never met.\"",
             objective = LevelObjective.Eliminate, zombieCount = 12, speedMultiplier = 1.1f,
             maxAlive = 5, runnerChance = 0.35f, bruteChance = 0.08f, spitterChance = 0.08f, crawlerChance = 0.1f, hordeEvents = true, bonusAmmo = 5,
         },
@@ -80,15 +80,15 @@ public static class LevelCatalog
         {
             chapter = "Chapter 2: Halden Academy", title = "Roll Call",
             story = "MIRA: \"Twelve of us made it out of class.\nEvery minute you hold them, we move up one more floor.\"",
-            outro = "MIRA: \"Eleven. Leah went back for her brother and didn't come out.\nI'm OK. I'm not OK.\"",
+            outro = "MIRA: \"Eleven. Lila went back for her brother and didn't come out.\nI'm OK. I'm not OK.\"",
             objective = LevelObjective.Survive, surviveSeconds = 70f, speedMultiplier = 1.15f,
             maxAlive = 6, spawnInterval = new Vector2(1.4f, 2.4f), runnerChance = 0.4f, bruteChance = 0.1f, spitterChance = 0.12f, crawlerChance = 0.12f, hordeEvents = true, bonusAmmo = 15,
         },
         new LevelDefinition
         {
-            chapter = "Chapter 2: Halden Academy", title = "Mr Okafor",
-            story = "ASHA: \"Mira says a teacher started this. Daniel Okafor, chemistry.\nHe was my trial's first volunteer.\"",
-            outro = "MIRA: \"Mr Okafor let us eat lunch in his lab. He used a wheelchair.\nYesterday I saw him walking.\"",
+            chapter = "Chapter 2: Halden Academy", title = "Karki Sir",
+            story = "ASHA: \"Mira says a teacher started this. Dinesh Karki, chemistry.\nHe was my trial's first volunteer.\"",
+            outro = "MIRA: \"Karki Sir let us eat lunch in his lab. He used a wheelchair.\nYesterday I saw him walking.\"",
             objective = LevelObjective.Eliminate, zombieCount = 16, speedMultiplier = 1.2f,
             maxAlive = 6, spawnInterval = new Vector2(1.3f, 2.5f), runnerChance = 0.4f, bruteChance = 0.15f, spitterChance = 0.12f, crawlerChance = 0.15f, hordeEvents = true, bonusAmmo = 15,
         },
@@ -106,7 +106,7 @@ public static class LevelCatalog
         {
             chapter = "Chapter 3: Nightfall", title = "Lights Out",
             story = "ASHA: \"The grid is down, and they hunt better in the dark.\nListen for them. Listen for the siren.\"",
-            outro = "MIRA: \"Tobi got scratched on the stairs. He says it's nothing.\nHe keeps laughing. He's sweating a lot.\"",
+            outro = "MIRA: \"Suraj got scratched on the stairs. He says it's nothing.\nHe keeps laughing. He's sweating a lot.\"",
             objective = LevelObjective.Eliminate, zombieCount = 18, speedMultiplier = 1.2f,
             maxAlive = 6, spawnInterval = new Vector2(1.2f, 2.4f), runnerChance = 0.4f, bruteChance = 0.12f, spitterChance = 0.15f, crawlerChance = 0.15f, hordeEvents = true, bonusAmmo = 10,
         },
@@ -114,14 +114,14 @@ public static class LevelCatalog
         {
             chapter = "Chapter 3: Nightfall", title = "Green Rain",
             story = "ASHA: \"Something new: the fever makes some of them spit acid.\nWhen you see green, move.\"",
-            outro = "ASHA: \"I need blood from an early case to test a cure.\nMira, I'm so sorry. I mean Tobi.\"",
+            outro = "ASHA: \"I need blood from an early case to test a cure.\nMira, I'm so sorry. I mean Suraj.\"",
             objective = LevelObjective.Survive, surviveSeconds = 80f, speedMultiplier = 1.2f,
             maxAlive = 7, spawnInterval = new Vector2(1.2f, 2.2f), runnerChance = 0.3f, bruteChance = 0.1f, spitterChance = 0.3f, crawlerChance = 0.12f, hordeEvents = true, bonusAmmo = 15,
         },
         new LevelDefinition
         {
-            chapter = "Chapter 3: Nightfall", title = "Tobi",
-            story = "MIRA: \"Tobi is holding the door so we can reach the gym roof.\nHe said to tell you to keep shooting. So keep shooting.\"",
+            chapter = "Chapter 3: Nightfall", title = "Suraj",
+            story = "MIRA: \"Suraj is holding the door so we can reach the gym roof.\nHe said to tell you to keep shooting. So keep shooting.\"",
             outro = "MIRA: \"He made me take his blood sample before he locked himself in.\nHe drew a smiley face on the tube.\"",
             objective = LevelObjective.Eliminate, zombieCount = 20, speedMultiplier = 1.25f,
             maxAlive = 7, spawnInterval = new Vector2(1.1f, 2.2f), runnerChance = 0.33f, bruteChance = 0.12f, spitterChance = 0.15f, crawlerChance = 0.3f, hordeEvents = true, bonusAmmo = 15,
@@ -140,15 +140,15 @@ public static class LevelCatalog
         {
             chapter = "Chapter 4: The Cure", title = "Siege",
             story = "ASHA: \"Every infected in the district is following your signal.\nThe kids are safe. Now you're the one who needs saving.\"",
-            outro = "ASHA: \"Tobi's sample held the fever back for six hours, then failed.\nI need the original strain. I need Daniel.\"",
+            outro = "ASHA: \"Suraj's sample held the fever back for six hours, then failed.\nI need the original strain. I need Dinesh.\"",
             objective = LevelObjective.Eliminate, zombieCount = 22, speedMultiplier = 1.3f,
             maxAlive = 7, spawnInterval = new Vector2(1f, 2f), runnerChance = 0.42f, bruteChance = 0.15f, spitterChance = 0.18f, crawlerChance = 0.15f, hordeEvents = true, bonusAmmo = 15,
         },
         new LevelDefinition
         {
             chapter = "Chapter 4: The Cure", title = "Day Nine",
-            story = "ASHA: \"I found Daniel's trial diary. Listen while you fight.\"\nDANIEL: \"Day 9. My legs moved today. Asha cried. So did I.\"",
-            outro = "DANIEL: \"Day 14. The fever won't break. If I change, keep me away from the school.\"\nASHA: \"He knew. And I kept the trial going.\"",
+            story = "ASHA: \"I found Dinesh's trial diary. Listen while you fight.\"\nDINESH: \"Day 9. My legs moved today. Asha cried. So did I.\"",
+            outro = "DINESH: \"Day 14. The fever won't break. If I change, keep me away from the school.\"\nASHA: \"He knew. And I kept the trial going.\"",
             objective = LevelObjective.Survive, surviveSeconds = 90f, speedMultiplier = 1.3f,
             maxAlive = 8, spawnInterval = new Vector2(1f, 1.9f), runnerChance = 0.36f, bruteChance = 0.18f, spitterChance = 0.18f, crawlerChance = 0.18f, hordeEvents = true, bonusAmmo = 20,
         },
@@ -164,7 +164,7 @@ public static class LevelCatalog
         {
             chapter = "Chapter 4: The Cure", title = "The Warden",
             story = "ASHA: \"Halden's head of security guarded Lab B7. Now he's the biggest one yet.\nIt will take everything you have.\"",
-            outro = "ASHA: \"Daniel's tracker is moving. He's left the lab.\nHe's coming to your house. He's coming for the noise.\"",
+            outro = "ASHA: \"Dinesh's tracker is moving. He's left the lab.\nHe's coming to your house. He's coming for the noise.\"",
             objective = LevelObjective.Boss, zombieCount = 10, speedMultiplier = 1.3f,
             maxAlive = 6, runnerChance = 0.45f, bruteChance = 0.15f, spitterChance = 0.15f, bonusAmmo = 30,
         },
@@ -182,7 +182,7 @@ public static class LevelCatalog
         {
             chapter = "Chapter 5: Patient Zero", title = "Don't Look Down",
             story = "MIRA: \"Remember teaching me to ride a bike? You kept saying don't look down.\nDon't look down.\"",
-            outro = "ASHA: \"Daniel is two streets away. Mira, don't listen to the next part.\nHe isn't a person any more. Don't hesitate.\"",
+            outro = "ASHA: \"Dinesh is two streets away. Mira, don't listen to the next part.\nHe isn't a person any more. Don't hesitate.\"",
             objective = LevelObjective.Survive, surviveSeconds = 100f, speedMultiplier = 1.4f,
             maxAlive = 8, spawnInterval = new Vector2(0.9f, 1.7f), runnerChance = 0.32f, bruteChance = 0.2f, spitterChance = 0.2f, crawlerChance = 0.18f, hordeEvents = true, bonusAmmo = 25,
         },
@@ -190,14 +190,14 @@ public static class LevelCatalog
         {
             chapter = "Chapter 5: Patient Zero", title = "Last Supplies",
             story = "ASHA: \"The army dropped everything we have on your roof.\nOne more wave between you and him.\"",
-            outro = "MIRA: \"He's at your door. He's still wearing his lab coat.\nI'm sorry, Mr Okafor.\"",
+            outro = "MIRA: \"He's at your door. He's still wearing his lab coat.\nI'm sorry, Karki Sir.\"",
             objective = LevelObjective.Eliminate, zombieCount = 30, speedMultiplier = 1.4f,
             maxAlive = 8, spawnInterval = new Vector2(0.9f, 1.7f), runnerChance = 0.3f, bruteChance = 0.22f, spitterChance = 0.2f, crawlerChance = 0.18f, hordeEvents = true, bonusAmmo = 40,
         },
         new LevelDefinition
         {
             chapter = "Chapter 5: Patient Zero", title = "Patient Zero",
-            story = "ASHA: \"Put Daniel to rest. A team is standing by for the sample.\nHe asked for this on Day 14. Let him go.\"",
+            story = "ASHA: \"Put Dinesh to rest. A team is standing by for the sample.\nHe asked for this on Day 14. Let him go.\"",
             outro = "ASHA: \"Sample secured. The antidote works.\"",
             objective = LevelObjective.Boss, zombieCount = 12, speedMultiplier = 1.3f,
             maxAlive = 6, runnerChance = 0.45f, bruteChance = 0.2f, spitterChance = 0.15f, bonusAmmo = 30,
@@ -212,8 +212,8 @@ public static class LevelCatalog
 
     // everyone together after the last level
     public const string Ending =
-        "MIRA: \"Tobi got the first dose. He's awake and already making jokes.\"\n" +
-        "TOBI: \"So you're the one who kept shooting. Coolest person I've never met.\"\n" +
+        "MIRA: \"Suraj got the first dose. He's awake and already making jokes.\"\n" +
+        "SURAJ: \"So you're the one who kept shooting. Coolest person I've never met.\"\n" +
         "ASHA: \"One more thing. Halden ran seven trials, not one.\"";
 
     public static int Count => Levels.Length;

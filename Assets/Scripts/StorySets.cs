@@ -88,7 +88,7 @@ public class StorySets
             new Lamp { position = new Vector3(-4f, 9f, 24f), reach = 30f, color = new Color(0.7f, 0.95f, 1.5f) },
             new Lamp { position = new Vector3(1.1f, 2.2f, -0.6f), reach = wild ? 10f : 7.5f, color = wild ? new Color(1.9f, 1.75f, 1.6f) : new Color(1.15f, 1.3f, 1.55f) });
 
-        // when Daniel comes, he comes alone
+        // when Dinesh comes, he comes alone
         if (wild) StreetPanic();
         else if (scene.cast.Length == 0)
         {
@@ -443,9 +443,9 @@ public class StorySets
         for (int i = 0; i < 4; i++) Pole(steel, new Vector3(1.75f + (i % 2) * 0.6f, 0.36f, i < 2 ? 2.6f : 4f), 0.02f, 0.72f);
         Box(blood, new Vector3(0.5f, 0.003f, 3.6f), new Vector3(0.7f, 0.004f, 1.6f), 32f);
 
-        // Daniel's chair stays in the room; empty, it's the last trace of him
-        bool danielHere = System.Array.IndexOf(scene.cast, StoryScript.Daniel) >= 0;
-        if (!scene.monster) Wheelchair(steel, dark, new Vector3(-0.18f, 0f, 1.35f), danielHere ? 180f : 216f);
+        // Dinesh's chair stays in the room; empty, it's the last trace of him
+        bool dineshHere = System.Array.IndexOf(scene.cast, StoryScript.Dinesh) >= 0;
+        if (!scene.monster) Wheelchair(steel, dark, new Vector3(-0.18f, 0f, 1.35f), dineshHere ? 180f : 216f);
         if (scene.monster) stage.Corpse(ZombieType.Boss, new Vector3(0f, 0f, 5.3f), 180f, 1.3f, "Scream", false);
 
         stage.Lamps(

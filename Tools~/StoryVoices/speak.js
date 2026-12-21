@@ -1,6 +1,6 @@
 const fs=require('fs'),cp=require('child_process');
 // who speaks with which voice: model, speaker, pace
-const cast={ASHA:['google',8,1.0],MIRA:['google',11,0.95],BROADCAST:['google',16,1.05],NARRATOR:['chitwan',0,1.1],DANIEL:['chitwan',0,1.2],TOBI:['chitwan',0,1.05]};
+const cast={ASHA:['google',8,1.0],MIRA:['google',11,0.95],BROADCAST:['google',16,1.05],NARRATOR:['chitwan',0,1.1],DINESH:['chitwan',0,1.2],SURAJ:['chitwan',0,1.05]};
 const rows=fs.readFileSync(__dirname+'/lines.tsv','utf8').trim().split('\n').map(l=>l.split('\t'));
 console.log('lines',rows.length);
 const groups={};for(const[id,who,text]of rows){const[m,s,p]=cast[who];(groups[m+'|'+p]??=[]).push({text,...(m==='google'?{speaker_id:s}:{}),output_file:`raw/${id}.wav`});}

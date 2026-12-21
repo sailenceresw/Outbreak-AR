@@ -269,9 +269,9 @@ public class StoryPlayer : MonoBehaviour
         switch (character)
         {
             case StoryScript.Mira: return UIStyle.XP;
-            case StoryScript.Tobi: return UIStyle.Gold;
+            case StoryScript.Suraj: return UIStyle.Gold;
             case StoryScript.Asha: return UIStyle.Toxic;
-            case StoryScript.Daniel: return new Color(0.95f, 0.45f, 0.4f);
+            case StoryScript.Dinesh: return new Color(0.95f, 0.45f, 0.4f);
             default: return new Color(0.85f, 0.85f, 0.85f);
         }
     }

@@ -37,8 +37,8 @@ public class StoryScene
 // this only stages them. A voice whose owner isn't in the cast is heard over the radio.
 public static class StoryScript
 {
-    public const string Mira = "Mira", Tobi = "Tobi", Asha = "Asha", Daniel = "Daniel";
-    public static readonly string[] Characters = { Mira, Tobi, Asha, Daniel };
+    public const string Mira = "Mira", Suraj = "Suraj", Asha = "Asha", Dinesh = "Dinesh";
+    public static readonly string[] Characters = { Mira, Suraj, Asha, Dinesh };
 
     struct Staging
     {
@@ -62,30 +62,30 @@ public static class StoryScript
     static readonly Staging[,] Stagings =
     {
         // Chapter 1
-        { new Staging(StoryPlace.Street).Panic(), new Staging(StoryPlace.ScienceLab, Mira, Tobi).Panic() },
+        { new Staging(StoryPlace.Street).Panic(), new Staging(StoryPlace.ScienceLab, Mira, Suraj).Panic() },
         { new Staging(StoryPlace.Street).Panic(), new Staging(StoryPlace.RadioRoom, Asha) },
         { new Staging(StoryPlace.RadioRoom, Asha), new Staging(StoryPlace.RadioRoom, Asha) },
         { new Staging(StoryPlace.RadioRoom, Asha), new Staging(StoryPlace.LabB7) },
         // Chapter 2
-        { new Staging(StoryPlace.Corridor, Mira).Panic(), new Staging(StoryPlace.Roof, Mira, Tobi).Panic() },
-        { new Staging(StoryPlace.Corridor, Mira, Tobi).Panic(), new Staging(StoryPlace.Roof, Mira).Sad() },
+        { new Staging(StoryPlace.Corridor, Mira).Panic(), new Staging(StoryPlace.Roof, Mira, Suraj).Panic() },
+        { new Staging(StoryPlace.Corridor, Mira, Suraj).Panic(), new Staging(StoryPlace.Roof, Mira).Sad() },
         { new Staging(StoryPlace.RadioRoom, Asha), new Staging(StoryPlace.ScienceLab, Mira).Sad() },
-        { new Staging(StoryPlace.RadioRoom, Asha), new Staging(StoryPlace.Roof, Mira, Tobi) },
+        { new Staging(StoryPlace.RadioRoom, Asha), new Staging(StoryPlace.Roof, Mira, Suraj) },
         // Chapter 3
-        { new Staging(StoryPlace.RadioRoom, Asha), new Staging(StoryPlace.Roof, Mira, Tobi) },
+        { new Staging(StoryPlace.RadioRoom, Asha), new Staging(StoryPlace.Roof, Mira, Suraj) },
         { new Staging(StoryPlace.Street).Panic(), new Staging(StoryPlace.RadioRoom, Asha).Sad() },
-        { new Staging(StoryPlace.Corridor, Mira, Tobi).Panic(), new Staging(StoryPlace.Corridor, Mira).Sad() },
+        { new Staging(StoryPlace.Corridor, Mira, Suraj).Panic(), new Staging(StoryPlace.Corridor, Mira).Sad() },
         { new Staging(StoryPlace.Roof, Mira), new Staging(StoryPlace.Helicopter, Mira).Dawn() },
         // Chapter 4
         { new Staging(StoryPlace.Street).Rush(), new Staging(StoryPlace.RadioRoom, Asha) },
-        { new Staging(StoryPlace.LabB7, Daniel, Asha), new Staging(StoryPlace.LabB7, Daniel, Asha).Sad() },
+        { new Staging(StoryPlace.LabB7, Dinesh, Asha), new Staging(StoryPlace.LabB7, Dinesh, Asha).Sad() },
         { new Staging(StoryPlace.RadioRoom, Asha), new Staging(StoryPlace.RadioRoom, Asha) },
         { new Staging(StoryPlace.LabB7).Monster(), new Staging(StoryPlace.LabB7) },
         // Chapter 5
         { new Staging(StoryPlace.Street).Panic(), new Staging(StoryPlace.RadioRoom, Mira, Asha) },
         { new Staging(StoryPlace.RadioRoom, Mira), new Staging(StoryPlace.RadioRoom, Asha, Mira).Sad() },
-        { new Staging(StoryPlace.Street).Rush(), new Staging(StoryPlace.Street, Daniel) },
-        { new Staging(StoryPlace.Street, Daniel), new Staging(StoryPlace.RadioRoom, Asha) },
+        { new Staging(StoryPlace.Street).Rush(), new Staging(StoryPlace.Street, Dinesh) },
+        { new Staging(StoryPlace.Street, Dinesh), new Staging(StoryPlace.RadioRoom, Asha) },
     };
 
     public static int Count => Stagings.GetLength(0);
@@ -102,7 +102,7 @@ public static class StoryScript
     // after the last level: everyone who made it, on the school roof at sunrise
     public static StoryScene Ending()
     {
-        return Stage(new Staging(StoryPlace.Roof, Mira, Tobi, Asha).Dawn(), LevelCatalog.Ending, (Count + 1).ToString("00"));
+        return Stage(new Staging(StoryPlace.Roof, Mira, Suraj, Asha).Dawn(), LevelCatalog.Ending, (Count + 1).ToString("00"));
     }
 
     static StoryScene Build(int level, int half, string text)
