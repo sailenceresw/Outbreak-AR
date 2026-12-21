@@ -50,7 +50,7 @@ Spend Supply Points on new guns, upgrades and items.
 
 ## Campaign
 
-A fever from a Halden Biotech nerve-repair trial brings the dead back. You hold out in your own home while your little sister Mira and her classmates are trapped at Halden Academy, the school built over the lab. Dr Asha Rai, the scientist who ran the trial, talks to you by radio. Your signal draws the dead toward you, so every fight buys the kids time. After each level a radio message moves the story on. The cure needs blood from Patient Zero: Daniel Okafor, Mira's chemistry teacher and the trial's first volunteer.
+A fever from a Halden Biotech nerve-repair trial brings the dead back. You hold out in your own home while your little sister Mira and her classmates are trapped at Halden Academy, the school built over the lab. Dr Asha Rai, the scientist who ran the trial, talks to you by radio. Your signal draws the dead toward you, so every fight buys the kids time. A short scene before and after each level moves the story on. The cure needs blood from Patient Zero: Daniel Okafor, Mira's chemistry teacher and the trial's first volunteer.
 
 | Chapter | Levels | What happens |
 |---|---|---|
@@ -83,7 +83,8 @@ Chapter 1 runs in `Level1.unity` and chapters 2-5 in `Level2.unity`. Levels foll
 - The scanned room turns into ruins: cracked, bloody concrete on the floor, broken brick on the walls and rusted metal on tables, with real furniture still in front. ARCore only finds large flat surfaces, so anything else stays as the camera sees it. Settings > MY ROOM switches it off.
 
 **Story**
-- Each level opens with a page of story and ends with a radio message; both wait for a tap. STORY on the home screen replays every page unlocked so far.
+- Every level opens and closes with a 3D scene: Mira, Tobi, Dr Rai and Daniel talk, gesture and blink on seven small sets, with subtitles. Tap to move on, or SKIP. STORY on the home screen replays every scene unlocked so far.
+- To check the scenes without a phone, Tools > Outbreak > Preview Story Scenes draws every line of every scene into `Logs/StoryPreview`.
 
 **Enemies**
 - Zombies wander until they notice you: by sight, up close, when shot, or from noise (a pistol carries less than a shotgun or a grenade). Only a few come at a time.
@@ -156,6 +157,9 @@ On machines with 8 GB of RAM, set `BEE_BUILD_THREADS=3` first, or the native com
 | `ARWorld`, `ARLighting` | Real floor, depth occlusion, light estimation and floor shadows |
 | `PostFX`, `GameFX`, `GameAudio`, `UIStyle` | Post-processing, particles, generated sound and UI style |
 | `Editor/BuildAndroid` | Command-line and menu Android build |
+| `StoryScript`, `StoryPlayer` | Who is in each story scene and where; plays it with subtitles, and the journal |
+| `StoryStage`, `StorySets`, `StoryActor` | A scene's camera and lights, the sets, and the people and zombies in it |
+| `Editor/StoryImporter`, `Editor/StoryPreview` | Import rules for the story characters, and pictures of every scene |
 | `Editor/MixamoImporter`, `Editor/MixamoCharacterSetup`, `Editor/ZombieAnimatorBuilder` | Mixamo import rules, character textures and the zombie animator |
 | `Editor/WeaponArt`, `Editor/ZombieArt` | Gun materials, shop pictures, Dex portraits and home key art, rendered from the 3D models |
 
@@ -173,6 +177,7 @@ GitHub Actions runs these on every pull request (`.github/workflows/logic-tests.
 ## Credits
 
 - Zombie characters and animations: Adobe Mixamo.
+- Story characters and their animations: [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox), MIT licence, in `Assets/Resources/StoryCharacters`.
 - Revolver, shotgun, SMG and rifle models: [Ultimate Gun Pack](https://quaternius.com) by Quaternius (CC0).
 - Icons: [game-icons.net](https://game-icons.net) by Lorc, Delapouite, Skoll, sbed, Guard13007 and Zeromancer, licensed [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Per-icon credits are in `Assets/Resources/Icons/CREDITS.txt`.
 - Map tiles: © Esri, HERE, Garmin; map data © OpenStreetMap contributors.

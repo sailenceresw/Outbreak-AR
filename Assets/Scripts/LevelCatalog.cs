@@ -38,7 +38,7 @@ public static class LevelCatalog
         {
             chapter = "Chapter 1: Hollow Fever", title = "First Contact",
             story = "EMERGENCY BROADCAST: Halden trial patients have escaped. Stay indoors.\nToo late. Something is already in your home.",
-            outro = "PHONE, your little sister Mira: \"They're in the school. Jun barricaded us in the science lab.\nPlease come. Please.\"",
+            outro = "MIRA, your little sister: \"They're in the school. Jun barricaded us in the science lab.\nPlease come. Please.\"",
             objective = LevelObjective.Eliminate, zombieCount = 6,
             maxAlive = 3, spawnInterval = new Vector2(3f, 4.5f), bonusAmmo = 0,
         },
@@ -209,6 +209,12 @@ public static class LevelCatalog
 
     // the shotgun becomes available from this level on
     public const int ShotgunUnlockLevel = 1;
+
+    // everyone together after the last level
+    public const string Ending =
+        "MIRA: \"Tobi got the first dose. He's awake and already making jokes.\"\n" +
+        "TOBI: \"So you're the one who kept shooting. Coolest person I've never met.\"\n" +
+        "ASHA: \"One more thing. Halden ran seven trials, not one.\"";
 
     public static int Count => Levels.Length;
 

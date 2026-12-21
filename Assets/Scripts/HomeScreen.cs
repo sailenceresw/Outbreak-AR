@@ -199,8 +199,7 @@ public class HomeScreen : MonoBehaviour
 
     void OpenStory()
     {
-        Canvas canvas = GetComponentInParent<Canvas>();
-        if (canvas != null) StoryCard.ShowJournal(canvas.rootCanvas, template);
+        StoryPlayer.ShowJournal(template);
     }
 
     RectTransform NewRectIn(RectTransform parent, string name, Vector2 min, Vector2 max)

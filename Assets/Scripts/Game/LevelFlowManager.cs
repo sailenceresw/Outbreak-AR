@@ -155,16 +155,15 @@ public class LevelFlowManager : GameSystem
         EnterScanning();
     }
 
-    // a page of story over the paused level, until the player taps on
-    IEnumerator ShowStoryPage(string header, string title, string text, string button)
+    // a story scene over the paused level, until the player moves on
+    IEnumerator PlayStory(StoryScene scene, string title, string button)
     {
-        TMPro.TMP_Text template = Game.playerHealthText;
-        Canvas canvas = template != null ? template.canvas : null;
-        if (canvas == null) yield break;
+        TMP_Text template = Game.playerHealthText;
+        if (template == null || scene == null) yield break;
 
-        bool read = false;
-        StoryCard.Show(canvas.rootCanvas, template, header, title, text, button, () => read = true);
-        while (!read) yield return null;
+        bool watched = false;
+        StoryPlayer.Show(template, scene, Level.chapter, title, button, () => watched = true);
+        while (!watched) yield return null;
     }
 
     // three upgrades to choose from; the fight waits for the player's pick
@@ -232,7 +231,7 @@ public class LevelFlowManager : GameSystem
 
         // the story waits for the player; a retry has already read it
         bool storyPage = Encounter == null && !isRetry;
-        if (storyPage) yield return ShowStoryPage(Level.chapter, (index + 1) + ". " + Level.title, Level.story, "START LEVEL");
+        if (storyPage) yield return PlayStory(StoryScript.Opening(index), (index + 1) + ". " + Level.title, "START LEVEL");
 
         if (Hud != null)
         {
@@ -393,7 +392,7 @@ public class LevelFlowManager : GameSystem
 
         float bannerSeconds = ShowLevelClearedBanner(healthBonus);
         yield return new WaitForSeconds(bannerSeconds + 0.8f);
-        if (!string.IsNullOrEmpty(Level.outro)) yield return ShowStoryPage(Level.chapter, "Radio message", Level.outro, "CONTINUE");
+        yield return PlayStory(StoryScript.Closing(CurrentLevelIndex), Level.title, "CONTINUE");
 
         int next = CurrentLevelIndex + 1;
         if (next < LevelCatalog.Count) yield return ChoosePerk();
@@ -492,11 +491,11 @@ public class LevelFlowManager : GameSystem
         SetState(GameState.Won);
         LifetimeStats.Add(Stat.CampaignWins);
         bool newHighScore = GameProgress.SubmitHighScore(Score);
+        yield return PlayStory(StoryScript.Ending(), "The antidote is real", "CONTINUE");
         if (Hud != null)
         {
             Hud.SetCrosshairVisible(false);
             Hud.ShowBanner("THE ANTIDOTE IS REAL",
-                "<color=#9FD8A0><i>MIRA: \"Tobi got the first dose. He's awake and already making jokes.\"\nASHA: \"One more thing. Halden ran seven trials, not one.\"</i></color>\n\n" +
                 "Final score  " + Score.ToString("N0") +
                 (newHighScore ? "\n<color=#FFC832>NEW HIGH SCORE!</color>" : "\nBest  " + GameProgress.HighScore.ToString("N0")) +
                 "\n<color=#BBBBBB>" + RunKills + " kills   " + AccuracyPercent() + "% accuracy</color>", 0f);

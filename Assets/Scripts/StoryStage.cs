@@ -1,0 +1,224 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
+
+// The film set for one story scene: its camera, lights and people, on a set built by StorySets. It stands
+// far below the scanned room, so neither can be seen from the other. The set's local axes: the camera
+// looks along +z, people face -z.
+public class StoryStage : MonoBehaviour
+{
+    // an unused layer; the story camera films only this
+    const int Layer = 30;
+    static readonly Vector3 Place = new Vector3(0f, -300f, 0f);
+
+    public struct Lamp
+    {
+        public Vector3 position;
+        public float reach;
+        public Color color;
+        // 0 steady, 1 a tube on its way out, 2 fire
+        public int flicker;
+    }
+
+    // where someone in the cast stands
+    public struct Mark
+    {
+        public Vector3 position;
+        public float turn;
+        public StoryPose pose;
+    }
+
+    Shader shader;
+    Camera view;
+    StorySets set;
+    readonly List<StoryActor> people = new List<StoryActor>();
+    readonly List<StoryActor> dead = new List<StoryActor>();
+    readonly Lamp[] lamps = new Lamp[4];
+    readonly Vector4[] lampPositions = new Vector4[4], lampColors = new Vector4[4], feet = new Vector4[4];
+
+    // the shot on now: from, looking at, and how it drifts
+    Vector3 shotFrom, shotAt, shotDrift, wideFrom, wideAt, wideDrift;
+    float shotAge, shake;
+    int shots;
+    StoryActor closeOn;
+    bool closeOnSpeaker;
+
+    public Camera View => view;
+
+    public static StoryStage Create(StoryScene scene)
+    {
+        GameObject root = new GameObject("StoryStage");
+        root.transform.position = Place;
+        StoryStage stage = root.AddComponent<StoryStage>();
+        stage.shader = Resources.Load<Shader>("Shaders/StoryLit");
+        stage.Build(scene);
+        return stage;
+    }
+
+    void Build(StoryScene scene)
+    {
+        GameObject cameraObject = new GameObject("StoryCamera");
+        cameraObject.transform.SetParent(transform, false);
+        view = cameraObject.AddComponent<Camera>();
+        view.cullingMask = 1 << Layer;
+        view.clearFlags = CameraClearFlags.SolidColor;
+        view.nearClipPlane = 0.1f;
+        view.farClipPlane = 90f;
+        view.fieldOfView = 52f;
+        view.allowHDR = false;
+        // over the AR camera, which keeps tracking the room underneath
+        view.depth = 50f;
+        UniversalAdditionalCameraData data = view.GetUniversalAdditionalCameraData();
+        data.renderPostProcessing = false;
+        data.renderShadows = false;
+        data.allowXRRendering = false;
+
+        set = new StorySets(this, shader, scene);
+        Mark[] marks = set.Build();
+
+        bool infected = scene.place == StoryPlace.Street;
+        for (int i = 0; i < scene.cast.Length && i < marks.Length; i++)
+        {
+            StoryActor actor = StoryActor.Person(scene.cast[i], transform, marks[i].position, marks[i].turn, marks[i].pose, scene.sad, infected, shader);
+            if (actor != null) people.Add(actor);
+        }
+        foreach (Transform part in GetComponentsInChildren<Transform>(true)) part.gameObject.layer = Layer;
+        Light();
+        Frame(null);
+    }
+
+    // ---------- Set dressing, called by StorySets ----------
+
+    public void Atmosphere(Color fog, float density, Color sky, Color ground)
+    {
+        view.backgroundColor = fog;
+        Shader.SetGlobalVector("_StoryFog", new Vector4(fog.r, fog.g, fog.b, density));
+        Shader.SetGlobalVector("_StorySky", sky);
+        Shader.SetGlobalVector("_StoryGround", ground);
+    }
+
+    public void Lamps(params Lamp[] scenery)
+    {
+        for (int i = 0; i < lamps.Length && i < scenery.Length; i++) lamps[i] = scenery[i];
+    }
+
+    public void Corpse(ZombieType type, Vector3 position, float turn, float scale, string state, bool shuffling)
+    {
+        StoryActor zombie = StoryActor.Zombie(type, transform, position, turn, scale, state, shuffling, shader);
+        if (zombie != null) dead.Add(zombie);
+    }
+
+    // the shot that shows the whole place
+    public void Wide(Vector3 from, Vector3 at, Vector3 drift, float shaking = 0f)
+    {
+        wideFrom = from;
+        wideAt = at;
+        wideDrift = drift;
+        shake = shaking;
+    }
+
+    // ---------- Camera ----------
+
+    // Films a line: close on whoever says it when they're here, or on someone hearing it over the radio.
+    // The first shot is the place itself, held for the first line. True when the speaker is in the scene.
+    public bool Frame(string character)
+    {
+        StoryActor speaker = character == null ? null : people.Find(person => person.Character == character);
+        foreach (StoryActor person in people)
+        {
+            if (person == speaker) person.Talk();
+            else person.Rest();
+        }
+
+        StoryActor subject = speaker != null ? speaker : people.Count > 0 ? people[shots % people.Count] : null;
+        closeOn = shots > 1 ? subject : null;
+        closeOnSpeaker = speaker != null;
+        if (shots == 0) StartShot(wideFrom, wideAt, wideDrift);
+        Reframe();
+        shots++;
+        return speaker != null;
+    }
+
+    // points a close-up at where the face is now
+    public void Reframe()
+    {
+        if (closeOn != null) CloseUp(closeOn, closeOnSpeaker);
+    }
+
+    void CloseUp(StoryActor subject, bool speaking)
+    {
+        Vector3 face = transform.InverseTransformPoint(subject.Face);
+        // from in front of them, a little to one side and then the other
+        float side = shots % 2 == 0 ? 17f : -15f;
+        // someone infected gets no closer than this; they'll do the rest
+        float distance = subject.Infected ? 2.6f : speaking ? 1.15f : 1.5f;
+        Vector3 toward = Quaternion.Euler(0f, side, 0f) * (subject.transform.localRotation * Vector3.forward);
+        // aim under the chin, which puts the face in the upper half and the subtitles under it
+        StartShot(face + toward * distance + Vector3.up * 0.03f, face + Vector3.down * (0.15f * distance), -toward * 0.02f);
+    }
+
+    public void CloseMouths()
+    {
+        foreach (StoryActor person in people) person.CloseMouth();
+    }
+
+    void StartShot(Vector3 from, Vector3 at, Vector3 drift)
+    {
+        shotFrom = from;
+        shotAt = at;
+        shotDrift = drift;
+        shotAge = 0f;
+        MoveCamera();
+    }
+
+    void LateUpdate()
+    {
+        shotAge += Time.unscaledDeltaTime;
+        MoveCamera();
+        Light();
+    }
+
+    void MoveCamera()
+    {
+        // the drift slows to a stop, so a shot can wait for the player as long as it likes
+        Vector3 from = shotFrom + shotDrift * (10f * (1f - Mathf.Exp(-shotAge * 0.1f)));
+        // held by hand, never quite still
+        float now = Time.unscaledTime;
+        float sway = 0.012f + shake * 0.016f;
+        float speed = 0.5f + shake * 2.5f;
+        Vector3 hand = new Vector3(Mathf.PerlinNoise(now * speed, 0.3f) - 0.5f, Mathf.PerlinNoise(0.7f, now * speed) - 0.5f, 0f) * sway;
+        view.transform.localPosition = from + hand;
+        view.transform.LookAt(transform.TransformPoint(shotAt + hand * 0.5f));
+    }
+
+    // ---------- Light ----------
+
+    void Light()
+    {
+        float now = Time.unscaledTime;
+        for (int i = 0; i < lamps.Length; i++)
+        {
+            float power = 1f;
+            if (lamps[i].flicker == 1) power = Mathf.PerlinNoise(now * 9f, i * 3.1f) > 0.32f ? 1f : 0.35f;
+            else if (lamps[i].flicker == 2) power = 0.75f + 0.5f * Mathf.PerlinNoise(now * 6f, i * 3.1f);
+            Vector3 position = transform.TransformPoint(lamps[i].position);
+            lampPositions[i] = new Vector4(position.x, position.y, position.z, Mathf.Max(lamps[i].reach, 0.01f));
+            lampColors[i] = (Vector4)lamps[i].color * power;
+        }
+        for (int i = 0; i < feet.Length; i++)
+        {
+            StoryActor stander = i < people.Count ? people[i] : i - people.Count < dead.Count ? dead[i - people.Count] : null;
+            Vector3 position = stander != null ? stander.transform.position : Vector3.down * 1000f;
+            feet[i] = new Vector4(position.x, position.y, position.z, 0.6f);
+        }
+        Shader.SetGlobalVectorArray("_StoryLightPosition", lampPositions);
+        Shader.SetGlobalVectorArray("_StoryLightColor", lampColors);
+        Shader.SetGlobalVectorArray("_StoryFeet", feet);
+    }
+
+    void OnDestroy()
+    {
+        set?.Dispose();
+    }
+}
