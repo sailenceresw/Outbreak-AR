@@ -54,13 +54,14 @@ public class PostFX : MonoBehaviour
         volume.profile = profile;
 
         bloom = profile.Add<Bloom>(true);
-        bloom.threshold.Override(0.85f);
+        // above 1 so only muzzle flashes and explosions bloom, not a bright wall in the camera feed
+        bloom.threshold.Override(1.1f);
         bloom.intensity.Override(0.7f);
         bloom.scatter.Override(0.6f);
 
         colorAdjustments = profile.Add<ColorAdjustments>(true);
         colorAdjustments.contrast.Override(14f);
-        colorAdjustments.saturation.Override(-18f);
+        colorAdjustments.saturation.Override(-8f);
         colorAdjustments.colorFilter.Override(new Color(0.95f, 1f, 0.96f));
 
         vignette = profile.Add<Vignette>(true);
@@ -70,7 +71,7 @@ public class PostFX : MonoBehaviour
 
         grain = profile.Add<FilmGrain>(true);
         grain.type.Override(FilmGrainLookup.Thin1);
-        grain.intensity.Override(0.22f);
+        grain.intensity.Override(0.12f);
         grain.response.Override(0.8f);
 
         aberration = profile.Add<ChromaticAberration>(true);
@@ -96,7 +97,7 @@ public class PostFX : MonoBehaviour
 
         vignette.intensity.Override(Mathf.Lerp(0.3f, 0.5f, danger) + 0.08f * pulse);
         vignette.color.Override(Color.Lerp(Color.black, new Color(0.45f, 0f, 0f), danger));
-        colorAdjustments.saturation.Override(Mathf.Lerp(-18f, -55f, danger));
+        colorAdjustments.saturation.Override(Mathf.Lerp(-8f, -55f, danger));
         aberration.intensity.Override(Mathf.Max(jolt, danger * 0.25f));
         bloom.intensity.Override(0.7f + jolt * 1.2f);
     }

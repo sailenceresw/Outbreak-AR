@@ -343,6 +343,57 @@ public class LevelFlowManager : GameSystem
 
         Spawner.CollapseAll();
 
+        int healthBonus = AwardLevelRewards();
+
+        float bannerSeconds = ShowLevelClearedBanner(healthBonus);
+        yield return new WaitForSeconds(bannerSeconds + 0.8f);
+
+        int next = CurrentLevelIndex + 1;
+        // the last chapter scene plays on through every remaining level of the campaign
+        bool lastScene = !Scenes.HasNextChapterScene;
+        if (next < LevelCatalog.Count && (next <= Game.lastLevel || lastScene))
+        {
+            Player.Heal(Game.healBetweenLevels);
+            yield return BeginLevel(next, false);
+        }
+        else if (next < LevelCatalog.Count && Scenes.HasNextChapterScene)
+        {
+            // next chapter lives in the next scene
+            Scenes.CarryRunToNextChapter();
+            GameProgress.SubmitHighScore(Score);
+            if (Hud != null) Hud.ShowBanner("CHAPTER COMPLETE", "Next: Halden Academy. Mira is counting on you...", 0f);
+            yield return new WaitForSeconds(2.5f);
+            yield return Scenes.LoadNextChapter();
+        }
+        else
+        {
+            yield return Victory();
+        }
+    }
+
+    // "LEVEL CLEARED" (or "CHAPTER COMPLETE") with the bonus and the level's radio message;
+    // returns how long it stays up, longer when there is a message to read
+    float ShowLevelClearedBanner(int healthBonus)
+    {
+        bool hasOutro = !string.IsNullOrEmpty(Level.outro);
+        float seconds = hasOutro ? 6f : 3f;
+        if (Hud == null) return seconds;
+
+        // the story's chapters don't line up with scenes, so a chapter can end mid-scene
+        int following = CurrentLevelIndex + 1;
+        bool chapterEnds = following < LevelCatalog.Count && LevelCatalog.Get(following).chapter != Level.chapter;
+        string radio = hasOutro ? "\n\n<color=#9FD8A0><i>" + Level.outro + "</i></color>" : string.Empty;
+
+        Hud.HideBoss();
+        Hud.SetObjective(string.Empty);
+        Hud.ShowBanner(chapterEnds ? "CHAPTER COMPLETE" : "LEVEL CLEARED",
+            "Health bonus  +" + healthBonus + "\nScore  " + Score.ToString("N0") + radio, seconds);
+        return seconds;
+    }
+
+    // score, unlocks, missions, stats and XP for a cleared campaign level; returns the health bonus
+    int AwardLevelRewards()
+    {
         int healthBonus = Mathf.RoundToInt(Player.Current) * 10;
         AddScore(healthBonus);
         GameAudio.Play(GameAudio.Fanfare, 0.8f);
@@ -354,35 +405,7 @@ public class LevelFlowManager : GameSystem
         LifetimeStats.Add(Stat.LevelsCleared);
         if (Player.Current >= Player.Max * 0.5f) MissionSystem.Report(MissionType.StrongFinish);
         Progression.AwardXP(50 + 10 * CurrentLevelIndex);
-
-        if (Hud != null)
-        {
-            Hud.HideBoss();
-            Hud.SetObjective(string.Empty);
-            Hud.ShowBanner("LEVEL CLEARED", "Health bonus  +" + healthBonus + "\nScore  " + Score.ToString("N0"), 3f);
-        }
-
-        yield return new WaitForSeconds(3.8f);
-
-        int next = CurrentLevelIndex + 1;
-        if (next <= Game.lastLevel && next < LevelCatalog.Count)
-        {
-            Player.Heal(Game.healBetweenLevels);
-            yield return BeginLevel(next, false);
-        }
-        else if (next < LevelCatalog.Count && Scenes.HasNextChapterScene)
-        {
-            // next chapter lives in the next scene
-            Scenes.CarryRunToNextChapter();
-            GameProgress.SubmitHighScore(Score);
-            if (Hud != null) Hud.ShowBanner("CHAPTER COMPLETE", "The night is only getting darker...", 0f);
-            yield return new WaitForSeconds(2.5f);
-            yield return Scenes.LoadNextChapter();
-        }
-        else
-        {
-            yield return Victory();
-        }
+        return healthBonus;
     }
 
     IEnumerator SiteClearedSequence()
@@ -427,10 +450,12 @@ public class LevelFlowManager : GameSystem
         if (Hud != null)
         {
             Hud.SetCrosshairVisible(false);
-            Hud.ShowBanner("YOU SURVIVED THE OUTBREAK",
+            Hud.ShowBanner("THE ANTIDOTE IS REAL",
+                "<color=#9FD8A0><i>MIRA: \"Tobi got the first dose. He's awake and already making jokes.\"\nASHA: \"One more thing. Halden ran seven trials, not one.\"</i></color>\n\n" +
                 "Final score  " + Score.ToString("N0") +
                 (newHighScore ? "\n<color=#FFC832>NEW HIGH SCORE!</color>" : "\nBest  " + GameProgress.HighScore.ToString("N0")) +
                 "\n<color=#BBBBBB>" + RunKills + " kills   " + AccuracyPercent() + "% accuracy</color>", 0f);
+            Hud.SetShare(ShareChallenge.Message(ShareChallenge.Mode.Campaign, CurrentLevelIndex + 1, Score, RunKills, true));
         }
         GameAudio.Play(GameAudio.Fanfare, 1f, 0.8f);
 
@@ -482,6 +507,11 @@ public class LevelFlowManager : GameSystem
                 "\n<color=#BBBBBB>Score</color>  " + Score.ToString("N0") +
                 (newHighScore ? "     <color=#FFC832>NEW BEST!</color>" : "     <color=#BBBBBB>Best</color>  " + GameProgress.HighScore.ToString("N0")) +
                 "\n\n<size=80%><color=#999999>Tap Restart to retry this level</color></size>");
+
+            bool endless = Level.objective == LevelObjective.Endless;
+            Hud.SetShare(ShareChallenge.Message(
+                endless ? ShareChallenge.Mode.Endless : ShareChallenge.Mode.Campaign,
+                endless ? Wave : CurrentLevelIndex + 1, Score, RunKills, false));
         }
     }
 

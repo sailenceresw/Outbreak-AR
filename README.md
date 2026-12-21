@@ -50,18 +50,17 @@ Spend Supply Points on new guns, upgrades and items.
 
 ## Campaign
 
-| Chapter | Level | Objective |
-|---|---|---|
-| 1: Outbreak | 1. First Contact | Eliminate 6 walkers |
-| | 2. They're Fast Now | Eliminate 10; runners and crawlers appear |
-| | 3. Hold the Line | Survive 60 seconds; first spitters |
-| | 4. The Brute | Boss: the Brute King |
-| 2: Nightfall | 5. Nightfall | Eliminate 14, horde rushes |
-| | 6. Surrounded | Survive 75 seconds |
-| | 7. No Way Out | Eliminate 18 |
-| | 8. The Abomination | Final boss |
+A fever from a Halden Biotech nerve-repair trial brings the dead back. You hold out in your own home while your little sister Mira and her classmates are trapped at Halden Academy, the school built over the lab. Dr Asha Rai, the scientist who ran the trial, talks to you by radio. Your signal draws the dead toward you, so every fight buys the kids time. After each level a radio message moves the story on. The cure needs blood from Patient Zero: Daniel Okafor, Mira's chemistry teacher and the trial's first volunteer.
 
-Chapter 1 runs in `Level1.unity` and Chapter 2 in `Level2.unity`. Levels within a chapter follow on without reloading the scene, so you only scan the room once per chapter. All level data lives in `Assets/Scripts/LevelCatalog.cs`.
+| Chapter | Levels | What happens |
+|---|---|---|
+| 1: Hollow Fever | 1-4: First Contact, They're Fast Now, Hold the Line, The Brute | The outbreak reaches your home; Mira calls from the school; Asha finds your signal |
+| 2: Halden Academy | 5-8: The Loudest Room, Roll Call, Mr Okafor, The Stairwell | You become the bait that pulls the horde off the kids |
+| 3: Nightfall | 9-12: Lights Out, Green Rain, Tobi, First Light | The power fails, acid spitters appear, and Tobi is scratched; hold until the dawn rescue |
+| 4: The Cure | 13-16: Siege, Day Nine, It's Learning, The Warden | The first cure fails; Daniel's trial diary; the fever mutates |
+| 5: Patient Zero | 17-20: Everything Comes, Don't Look Down, Last Supplies, Patient Zero | Daniel follows your signal home; the final boss gives the antidote |
+
+Chapter 1 runs in `Level1.unity` and chapters 2-5 in `Level2.unity`. Levels follow on without reloading the scene, so you only scan the room once per scene. All level data and story text lives in `Assets/Scripts/LevelCatalog.cs`.
 
 ## Features
 
@@ -150,6 +149,17 @@ On machines with 8 GB of RAM, set `BEE_BUILD_THREADS=3` first, or the native com
 | `Editor/BuildAndroid` | Command-line and menu Android build |
 | `Editor/MixamoImporter`, `Editor/MixamoCharacterSetup`, `Editor/ZombieAnimatorBuilder` | Mixamo import rules, character textures and the zombie animator |
 | `Editor/WeaponArt`, `Editor/ZombieArt` | Gun materials, shop pictures, Dex portraits and home key art, rendered from the 3D models |
+
+## Tests
+
+The level catalog, save progress and challenge codes are plain C#, so `Tests~/run.sh` compiles them against small Unity stubs under Mono and checks the rules every build has to keep. These include: every level can be finished, spawn chances fit inside 100%, chapters come in order, the campaign ends on the final boss, unlocks only move forward, and challenge codes round-trip and reject typos.
+
+```
+sudo apt install mono-mcs mono-runtime   # or: brew install mono
+bash "Tests~/run.sh"
+```
+
+GitHub Actions runs these on every pull request (`.github/workflows/logic-tests.yml`). A full Unity Android build (`unity-build.yml`) runs by hand or on a `v*` tag once the `UNITY_LICENSE`, `UNITY_EMAIL` and `UNITY_PASSWORD` secrets are set. Unity ignores the `Tests~` folder.
 
 ## Credits
 
