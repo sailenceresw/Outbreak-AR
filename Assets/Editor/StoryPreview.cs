@@ -27,26 +27,37 @@ public static class StoryPreview
 
     static void Render(StoryScene scene, string path)
     {
-        StoryStage stage = StoryStage.Create(scene);
-        RenderTexture target = new RenderTexture(Width, Height, 24) { antiAliasing = 2 };
-        stage.View.targetTexture = target;
+        if (scene.Sound != null && Resources.Load<AudioClip>("StorySounds/" + scene.Sound) == null)
+            Debug.LogError("StoryPreview: no sound " + scene.Sound);
         for (int i = 0; i < scene.lines.Count; i++)
         {
             if (Resources.Load<AudioClip>("StoryVoices/" + scene.lines[i].voice) == null)
                 Debug.LogError("StoryPreview: no recording for " + scene.lines[i].voice + ": " + scene.lines[i].text);
-            bool here = stage.Frame(StoryScript.CharacterFor(scene.lines[i].speaker));
-            foreach (StoryActor actor in stage.GetComponentsInChildren<StoryActor>()) actor.Pose(1.5f + i * 2f);
-            stage.Reframe();
-            RenderTexture.active = target;
-            GL.Clear(true, true, Color.black);
-            RenderTexture.active = null;
-            stage.View.Render();
-            RenderTexture.active = target;
-            Texture2D picture = new Texture2D(Width, Height, TextureFormat.RGB24, false);
-            picture.ReadPixels(new Rect(0, 0, Width, Height), 0, 0);
-            File.WriteAllBytes(path + (i + 1) + ".png", picture.EncodeToPNG());
-            Object.DestroyImmediate(picture);
+            Shoot(scene, i, i == 0 ? 0.7f : 1.7f + i * 3f, path + (i + 1) + ".png");
+            // people on the run need a second look
+            if (i == 0 && (scene.panic || scene.rush)) Shoot(scene, i, 1.7f, path + "1-later.png");
         }
+    }
+
+    // Films one line, this many seconds into the scene. Every picture gets a stage of its own: bodies are
+    // only fitted to their bones once a frame, and all of this happens in one.
+    static void Shoot(StoryScene scene, int line, float time, string file)
+    {
+        StoryStage stage = StoryStage.Create(scene);
+        RenderTexture target = new RenderTexture(Width, Height, 24) { antiAliasing = 2 };
+        stage.View.targetTexture = target;
+        for (int i = 0; i <= line; i++) stage.Frame(StoryScript.CharacterFor(scene.lines[i].speaker));
+        foreach (StoryActor actor in stage.GetComponentsInChildren<StoryActor>()) actor.Pose(time);
+        stage.Reframe();
+        RenderTexture.active = target;
+        GL.Clear(true, true, Color.black);
+        RenderTexture.active = null;
+        stage.View.Render();
+        RenderTexture.active = target;
+        Texture2D picture = new Texture2D(Width, Height, TextureFormat.RGB24, false);
+        picture.ReadPixels(new Rect(0, 0, Width, Height), 0, 0);
+        File.WriteAllBytes(file, picture.EncodeToPNG());
+        Object.DestroyImmediate(picture);
         RenderTexture.active = null;
         stage.View.targetTexture = null;
         Object.DestroyImmediate(stage.gameObject);

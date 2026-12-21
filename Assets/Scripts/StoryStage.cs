@@ -19,7 +19,7 @@ public class StoryStage : MonoBehaviour
         public Vector3 position;
         public float reach;
         public Color color;
-        // 0 steady, 1 a tube on its way out, 2 fire
+        // 0 steady, 1 a tube on its way out, 2 fire, 3 the red and blue of a siren, 4 an alarm light
         public int flicker;
     }
 
@@ -36,11 +36,17 @@ public class StoryStage : MonoBehaviour
     StorySets set;
     readonly List<StoryActor> people = new List<StoryActor>();
     readonly List<StoryActor> dead = new List<StoryActor>();
+    readonly List<StoryActor> crowd = new List<StoryActor>();
+    // everyone, for the shadows at their feet
+    readonly List<StoryActor> all = new List<StoryActor>();
+    System.Comparison<StoryActor> byDepth;
     readonly Lamp[] lamps = new Lamp[4];
     readonly Vector4[] lampPositions = new Vector4[4], lampColors = new Vector4[4], feet = new Vector4[4];
 
     // the shot on now: from, looking at, and how it drifts
     Vector3 shotFrom, shotAt, shotDrift, wideFrom, wideAt, wideDrift;
+    Vector3 cutFrom, cutAt, cutDrift;
+    bool hasCut;
     float shotAge, shake;
     int shots;
     StoryActor closeOn;
@@ -85,8 +91,13 @@ public class StoryStage : MonoBehaviour
         for (int i = 0; i < scene.cast.Length && i < marks.Length; i++)
         {
             StoryActor actor = StoryActor.Person(scene.cast[i], transform, marks[i].position, marks[i].turn, marks[i].pose, scene.sad, infected, shader);
-            if (actor != null) people.Add(actor);
+            if (actor == null) continue;
+            people.Add(actor);
+            if (scene.panic && scene.place == StoryPlace.Corridor) actor.RunIn(5.5f);
         }
+        all.AddRange(people);
+        all.AddRange(dead);
+        all.AddRange(crowd);
         foreach (Transform part in GetComponentsInChildren<Transform>(true)) part.gameObject.layer = Layer;
         Light();
         FitLens();
@@ -112,6 +123,40 @@ public class StoryStage : MonoBehaviour
     {
         StoryActor zombie = StoryActor.Zombie(type, transform, position, turn, scale, state, shuffling, shader);
         if (zombie != null) dead.Add(zombie);
+    }
+
+    // one of the dead at a run
+    public void Chaser(ZombieType type, float scale, Vector3 from, Vector3 to, float speed, float start)
+    {
+        StoryActor zombie = StoryActor.Zombie(type, transform, from, 180f, scale, "Z_Run_InPlace", false, shader);
+        if (zombie == null) return;
+        zombie.Run(from, to, speed, start, true);
+        dead.Add(zombie);
+    }
+
+    // someone from the town, running for their life
+    public void Fleeing(int who, string clip, Vector3 from, Vector3 to, float speed, float start, bool comesBack)
+    {
+        StoryActor person = StoryActor.Civilian(who, transform, from, 180f, clip, shader);
+        if (person == null) return;
+        person.Run(from, to, speed, start, comesBack);
+        crowd.Add(person);
+    }
+
+    // someone from the town who stays where they are
+    public void Bystander(int who, string clip, Vector3 position, float turn)
+    {
+        StoryActor person = StoryActor.Civilian(who, transform, position, turn, clip, shader);
+        if (person != null) crowd.Add(person);
+    }
+
+    // where the camera cuts to for the second line when nobody is there to say it
+    public void Cut(Vector3 from, Vector3 at, Vector3 drift)
+    {
+        hasCut = true;
+        cutFrom = from;
+        cutAt = at;
+        cutDrift = drift;
     }
 
     // the shot that shows the whole place
@@ -140,6 +185,7 @@ public class StoryStage : MonoBehaviour
         closeOn = shots > 1 ? subject : null;
         closeOnSpeaker = speaker != null;
         if (shots == 0) StartShot(wideFrom, wideAt, wideDrift);
+        else if (hasCut && subject == null && shots == 2) StartShot(cutFrom, cutAt, cutDrift);
         Reframe();
         shots++;
         return speaker != null;
@@ -236,21 +282,46 @@ public class StoryStage : MonoBehaviour
         for (int i = 0; i < lamps.Length; i++)
         {
             float power = 1f;
+            Color color = lamps[i].color;
             if (lamps[i].flicker == 1) power = Mathf.PerlinNoise(now * 9f, i * 3.1f) > 0.32f ? 1f : 0.35f;
             else if (lamps[i].flicker == 2) power = 0.75f + 0.5f * Mathf.PerlinNoise(now * 6f, i * 3.1f);
+            // both turn about once a second, slow enough not to be a strobe
+            else if (lamps[i].flicker == 3)
+            {
+                float turn = Mathf.Sin(now * 6f);
+                power = 0.25f + 0.75f * Mathf.Abs(turn);
+                color = turn > 0f ? new Color(color.r, color.g * 0.2f, color.b * 0.15f) : new Color(color.r * 0.1f, color.g * 0.35f, color.b);
+            }
+            else if (lamps[i].flicker == 4) power = 0.6f + 0.4f * Mathf.Sin(now * 5f);
             Vector3 position = transform.TransformPoint(lamps[i].position);
             lampPositions[i] = new Vector4(position.x, position.y, position.z, 1f / Mathf.Max(lamps[i].reach, 0.01f));
-            lampColors[i] = (Vector4)lamps[i].color * power;
+            lampColors[i] = (Vector4)color * power;
         }
         for (int i = 0; i < feet.Length; i++)
         {
-            StoryActor stander = i < people.Count ? people[i] : i - people.Count < dead.Count ? dead[i - people.Count] : null;
+            StoryActor stander = Nearest(i);
             Vector3 position = stander != null ? stander.transform.position : Vector3.down * 1000f;
             feet[i] = new Vector4(position.x, position.y, position.z, 0.6f);
         }
         Shader.SetGlobalVectorArray("_StoryLightPosition", lampPositions);
         Shader.SetGlobalVectorArray("_StoryLightColor", lampColors);
         Shader.SetGlobalVectorArray("_StoryFeet", feet);
+    }
+
+    // the i-th nearest to the camera of everyone still in the scene; the shader has room for four
+    StoryActor Nearest(int i)
+    {
+        byDepth ??= (a, b) => Depth(a).CompareTo(Depth(b));
+        if (i == 0) all.Sort(byDepth);
+        return i < all.Count && all[i].isActiveAndEnabled ? all[i] : null;
+    }
+
+    float Depth(StoryActor actor)
+    {
+        if (!actor.isActiveAndEnabled) return float.MaxValue;
+        float ahead = actor.transform.localPosition.z - view.transform.localPosition.z;
+        // those behind the camera don't need one
+        return ahead < -0.5f ? 1000f - ahead : ahead;
     }
 
     void OnDestroy()

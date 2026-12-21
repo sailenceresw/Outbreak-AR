@@ -44,7 +44,10 @@ public class StorySets
 
     Mark[] Street()
     {
-        stage.Atmosphere(new Color(0.035f, 0.05f, 0.075f), 0.035f, new Color(0.13f, 0.17f, 0.24f), new Color(0.05f, 0.045f, 0.05f));
+        bool wild = scene.panic || scene.rush;
+        // something big is burning at the far end when the town is running
+        if (wild) stage.Atmosphere(new Color(0.17f, 0.062f, 0.025f), 0.022f, new Color(0.13f, 0.14f, 0.19f), new Color(0.07f, 0.045f, 0.035f));
+        else stage.Atmosphere(new Color(0.035f, 0.05f, 0.075f), 0.035f, new Color(0.13f, 0.17f, 0.24f), new Color(0.05f, 0.045f, 0.05f));
         Material road = Painted("Floor", new Color(0.32f, 0.34f, 0.38f), 3f, 0.35f);
         Material brick = Painted("Wall", new Color(0.3f, 0.29f, 0.32f), 3.5f);
         Material dark = Plain(new Color(0.035f, 0.037f, 0.045f), 0.3f);
@@ -79,20 +82,46 @@ public class StorySets
 
         stage.Lamps(
             new Lamp { position = new Vector3(-2.4f, 1.9f, 11f), reach = 15f, color = new Color(3.2f, 1.35f, 0.4f), flicker = 2 },
-            new Lamp { position = new Vector3(3f, 4.9f, 5f), reach = 11f, color = new Color(1.5f, 1.2f, 0.8f), flicker = 1 },
+            wild
+                ? new Lamp { position = new Vector3(3.4f, 2.6f, 3.5f), reach = 12f, color = new Color(2.6f, 1.1f, 3f), flicker = 3 }
+                : new Lamp { position = new Vector3(3f, 4.9f, 5f), reach = 11f, color = new Color(1.5f, 1.2f, 0.8f), flicker = 1 },
             new Lamp { position = new Vector3(-4f, 9f, 24f), reach = 30f, color = new Color(0.7f, 0.95f, 1.5f) },
-            new Lamp { position = new Vector3(1.1f, 2.2f, -0.6f), reach = 7.5f, color = new Color(1.15f, 1.3f, 1.55f) });
+            new Lamp { position = new Vector3(1.1f, 2.2f, -0.6f), reach = wild ? 10f : 7.5f, color = wild ? new Color(1.9f, 1.75f, 1.6f) : new Color(1.15f, 1.3f, 1.55f) });
 
         // when Daniel comes, he comes alone
-        if (scene.cast.Length == 0)
+        if (wild) StreetPanic();
+        else if (scene.cast.Length == 0)
         {
             stage.Corpse(ZombieType.Boss, new Vector3(0.35f, 0f, 5.2f), 172f, 1f, "Z_Walk_InPlace", true);
             stage.Corpse(ZombieType.Runner, new Vector3(-0.95f, 0f, 6.8f), 188f, 1f, "Z_Walk1_InPlace 0", true);
             stage.Corpse(ZombieType.Boss, new Vector3(-0.2f, 0f, 9.5f), 184f, 1.05f, "Z_Walk1_InPlace 0", true);
             stage.Corpse(ZombieType.Runner, new Vector3(1.3f, 0f, 10.5f), 176f, 1f, "Z_Walk_InPlace", true);
         }
-        stage.Wide(new Vector3(0.2f, 1.45f, -0.6f), new Vector3(0f, 1.05f, 6f), new Vector3(0f, 0.03f, -0.05f));
+        if (wild) stage.Wide(new Vector3(0.1f, 1.25f, 0.6f), new Vector3(-0.1f, 1.1f, 6f), new Vector3(0f, 0.02f, -0.08f), 1.6f);
+        else stage.Wide(new Vector3(0.2f, 1.45f, -0.6f), new Vector3(0f, 1.05f, 6f), new Vector3(0f, 0.03f, -0.05f));
         return new[] { new Mark { position = new Vector3(0f, 0f, 4.6f), turn = 180f } };
+    }
+
+    // the town empties past the camera with the dead at its heels; lanes keep clear of the two cars
+    void StreetPanic()
+    {
+        if (scene.panic)
+        {
+            stage.Fleeing(0, "run_fast_01", new Vector3(-0.5f, 0f, 24f), new Vector3(-1.4f, 0f, -2.6f), 4.9f, 16.5f, true);
+            stage.Fleeing(2, "run_fast_01", new Vector3(0.1f, 0f, 24f), new Vector3(1.15f, 0f, -2.6f), 5.2f, 15f, true);
+            stage.Fleeing(1, "run_neutral_01", new Vector3(0.2f, 0f, 24f), new Vector3(-0.7f, 0f, -2.6f), 4.3f, 12.5f, true);
+            // the ones behind them, already caught up with
+            stage.Fleeing(3, "run_fast_01", new Vector3(0.6f, 0f, 24f), new Vector3(0.35f, 0f, -2.6f), 4.7f, 9.5f, true);
+            stage.Fleeing(0, "run_neutral_01", new Vector3(-0.3f, 0f, 24f), new Vector3(-1.1f, 0f, -2.6f), 4.4f, 3.5f, true);
+            // he won't make it
+            stage.Fleeing(3, "run_injured", new Vector3(-1.1f, 0f, 9.4f), new Vector3(-2.3f, 0f, -2.6f), 2f, 0.6f, false);
+        }
+        else stage.Chaser(ZombieType.Boss, 1f, new Vector3(0.1f, 0f, 24f), new Vector3(0.95f, 0f, -2.6f), 3.6f, 13f);
+        stage.Chaser(ZombieType.Runner, 1f, new Vector3(-0.7f, 0f, 24f), new Vector3(-1.2f, 0f, -2.6f), 4.2f, 8.2f);
+        stage.Chaser(ZombieType.Runner, 1f, new Vector3(0.3f, 0f, 24f), new Vector3(0.8f, 0f, -2.6f), 4.5f, 5f);
+        stage.Chaser(ZombieType.Boss, 1.05f, new Vector3(-0.1f, 0f, 24f), new Vector3(-0.8f, 0f, -2.6f), 3.8f, 3f);
+        // from the ground, as if whoever filmed this had fallen
+        stage.Cut(new Vector3(0.5f, 0.42f, 0.4f), new Vector3(-0.15f, 1.15f, 7f), new Vector3(0f, 0.02f, -0.06f));
     }
 
     void Car(Material body, Material glass, Vector3 at, float turn)
@@ -225,7 +254,14 @@ public class StorySets
             new Lamp { position = new Vector3(-0.2f, 1.5f, -0.9f), reach = 4.6f, color = new Color(1.25f, 1f, 0.75f) },
             new Lamp { position = new Vector3(-2.4f, 2.3f, 3.6f), reach = 4f, color = new Color(1.1f, 0.25f, 0.15f), flicker = 1 },
             new Lamp { position = new Vector3(0.5f, 2.7f, 4f), reach = 4.5f, color = new Color(0.4f, 0.55f, 0.6f) });
-        stage.Wide(new Vector3(-0.1f, 1.35f, -1.7f), new Vector3(-0.15f, 1.2f, 2f), new Vector3(0.02f, 0f, 0.06f));
+        if (scene.panic)
+        {
+            // one holds the door, two have stopped looking at it
+            stage.Bystander(2, "knock_door", new Vector3(-1.95f, 0f, 2.75f), 262f);
+            stage.Bystander(0, "crouch_idle", new Vector3(-1.05f, 0f, 3.9f), 150f);
+            stage.Bystander(3, "idle_nervous_01", new Vector3(-0.15f, 0f, 3.8f), 205f);
+        }
+        stage.Wide(new Vector3(-0.1f, 1.35f, -1.7f), new Vector3(-0.15f, 1.2f, 2f), new Vector3(0.02f, 0f, 0.06f), scene.panic ? 0.7f : 0f);
         return new[]
         {
             new Mark { position = new Vector3(0.2f, 0f, 1.35f), turn = 184f },
@@ -275,9 +311,20 @@ public class StorySets
         stage.Lamps(
             new Lamp { position = new Vector3(0.1f, 2.5f, 0f), reach = 5.5f, color = new Color(1.1f, 1.3f, 1.4f) },
             new Lamp { position = new Vector3(0f, 2.5f, 8.2f), reach = 6f, color = new Color(1.2f, 1.6f, 1.6f), flicker = 1 },
-            new Lamp { position = new Vector3(0.9f, 1.3f, -1.6f), reach = 4f, color = new Color(0.9f, 0.65f, 0.45f) },
+            // the fire alarm, when it's that kind of night
+            scene.panic
+                ? new Lamp { position = new Vector3(-1f, 2.4f, 4.6f), reach = 7f, color = new Color(3.4f, 0.4f, 0.25f), flicker = 4 }
+                : new Lamp { position = new Vector3(0.9f, 1.3f, -1.6f), reach = 4f, color = new Color(0.9f, 0.65f, 0.45f) },
             new Lamp { position = new Vector3(0f, 2.2f, 10.7f), reach = 4f, color = new Color(0.2f, 1.6f, 0.6f) });
-        stage.Wide(new Vector3(0.25f, 1.45f, -1.9f), new Vector3(-0.05f, 1.2f, 3f), new Vector3(0f, 0f, 0.07f));
+        if (scene.panic)
+        {
+            // the last of the class, past the others and away
+            stage.Fleeing(0, "run_fast_01", new Vector3(-0.8f, 0f, 8.3f), new Vector3(-0.95f, 0f, -3f), 4.6f, 4.2f, false);
+            stage.Fleeing(3, "run_fast_01", new Vector3(0.75f, 0f, 8.3f), new Vector3(0.95f, 0f, -3f), 4.8f, 3.2f, false);
+            stage.Fleeing(1, "run_neutral_01", new Vector3(-0.6f, 0f, 8.3f), new Vector3(-0.98f, 0f, -3f), 3.9f, 0f, false);
+            stage.Fleeing(2, "run_injured", new Vector3(0.7f, 0f, 8.3f), new Vector3(0.95f, 0f, -3f), 2.1f, 0f, false);
+        }
+        stage.Wide(new Vector3(0.25f, 1.45f, -1.9f), new Vector3(-0.05f, 1.2f, 3f), new Vector3(0f, 0f, 0.07f), scene.panic ? 1f : 0f);
         return new[]
         {
             new Mark { position = new Vector3(0.28f, 0f, 1.15f), turn = 186f },
@@ -335,7 +382,14 @@ public class StorySets
                 new Lamp { position = new Vector3(1.55f, 3.5f, 5.4f), reach = 5f, color = new Color(1.8f, 0.2f, 0.12f), flicker = 1 },
                 new Lamp { position = new Vector3(-1.7f, 1.2f, 0f), reach = 4f, color = new Color(0.3f, 0.45f, 0.75f) });
         }
-        stage.Wide(new Vector3(0f, 1.4f, -1.8f), new Vector3(0f, 1.42f, 3f), new Vector3(0.05f, 0.01f, 0.03f));
+        if (scene.panic)
+        {
+            // they got out; the stairwell door still has to hold
+            stage.Bystander(3, "knock_door", new Vector3(-1.72f, 0f, 4.35f), 268f);
+            stage.Bystander(0, "crouch_idle", new Vector3(1.35f, 0f, 3.7f), 205f);
+            stage.Fleeing(1, "run_neutral_01", new Vector3(-1.5f, 0f, 5.6f), new Vector3(3.4f, 0f, 2.6f), 3.4f, 0f, false);
+        }
+        stage.Wide(new Vector3(0f, 1.4f, -1.8f), new Vector3(0f, 1.42f, 3f), new Vector3(0.05f, 0.01f, 0.03f), scene.panic ? 0.6f : 0f);
         bool crowded = scene.cast.Length > 2;
         return new[]
         {

@@ -180,6 +180,7 @@ GitHub Actions runs these on every pull request (`.github/workflows/logic-tests.
 - Story characters and their animations: [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox), MIT licence, in `Assets/Resources/StoryCharacters`.
 - Revolver, shotgun, SMG and rifle models: [Ultimate Gun Pack](https://quaternius.com) by Quaternius (CC0).
 - Story voices: spoken in Nepali by [Piper](https://github.com/rhasspy/piper) with the `ne_NP-google-medium` voices, trained on Google's [OpenSLR 43](https://www.openslr.org/43/) recordings ([CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)), and `ne_NP-chitwan-medium` (CC0). The words and the scripts that make the recordings are in `Tools~/StoryVoices`.
+- Crowd in the panic scenes (`Assets/Resources/StorySounds`): the shouts are made with the same voices; the screams are CC0 recordings from [Wikimedia Commons](https://commons.wikimedia.org/): "VOXScrm Man eaten by alligator; screams" (Sheb Wooley, USC), "ahhh" (UncleSigmund) and "Demonic Woman Scream" (nick121087). `Tools~/StoryVoices/crowd.js` mixes them.
 - Icons: [game-icons.net](https://game-icons.net) by Lorc, Delapouite, Skoll, sbed, Guard13007 and Zeromancer, licensed [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Per-icon credits are in `Assets/Resources/Icons/CREDITS.txt`.
 - Map tiles: © Esri, HERE, Garmin; map data © OpenStreetMap contributors.
 - The original zombie pack, the PT-9M pistol, the music and the gunshot sound are third-party assets owned by their respective creators.

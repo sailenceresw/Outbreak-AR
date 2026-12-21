@@ -21,6 +21,9 @@ public class StoryPlayer : MonoBehaviour
     AudioHighPassFilter thin;
     AudioLowPassFilter dull;
     float pace = LettersPerSecond;
+    // screams and running feet, or fists on a door; it drops under the voices
+    AudioSource background;
+    const float BackgroundLoud = 0.75f, BackgroundUnder = 0.3f;
     readonly float[] wave = new float[256];
     static StoryPlayer playing;
     public static bool Playing => playing != null;
@@ -47,6 +50,7 @@ public class StoryPlayer : MonoBehaviour
         playing = player;
         player.HideGame();
         player.AddVoice();
+        player.AddBackground();
         player.stage = StoryStage.Create(scene);
         player.BuildScreen(template, header, title, button);
         return player;
@@ -145,6 +149,11 @@ public class StoryPlayer : MonoBehaviour
         float step = Mathf.Min(Time.unscaledDeltaTime, 0.05f);
         fade = Mathf.MoveTowards(fade, leaving ? 1f : 0f, step / FadeSeconds);
         black.color = new Color(0f, 0f, 0f, fade);
+        if (background != null)
+        {
+            float loud = (voice.isPlaying ? BackgroundUnder : BackgroundLoud) * (1f - fade);
+            background.volume = Mathf.MoveTowards(background.volume, loud, step * (leaving ? 4f : 1.5f));
+        }
         if (leaving)
         {
             if (fade >= 1f) Finish();
@@ -208,14 +217,29 @@ public class StoryPlayer : MonoBehaviour
         if (!narrator && !here) GameAudio.Play(GameAudio.DryFire, 0.35f, 1.4f);
     }
 
+    void AddBackground()
+    {
+        AudioClip clip = scene.Sound == null ? null : Resources.Load<AudioClip>("StorySounds/" + scene.Sound);
+        if (clip == null) return;
+        background = gameObject.AddComponent<AudioSource>();
+        background.clip = clip;
+        background.loop = true;
+        background.spatialBlend = 0f;
+        background.volume = 0f;
+        background.Play();
+    }
+
     void AddVoice()
     {
-        voice = gameObject.AddComponent<AudioSource>();
+        // on an object of its own: the radio's filters change every sound of the object they are on
+        GameObject speaker = new GameObject("Voice");
+        speaker.transform.SetParent(transform, false);
+        voice = speaker.AddComponent<AudioSource>();
         voice.playOnAwake = false;
         voice.spatialBlend = 0f;
-        thin = gameObject.AddComponent<AudioHighPassFilter>();
+        thin = speaker.AddComponent<AudioHighPassFilter>();
         thin.cutoffFrequency = 550f;
-        dull = gameObject.AddComponent<AudioLowPassFilter>();
+        dull = speaker.AddComponent<AudioLowPassFilter>();
         dull.cutoffFrequency = 3000f;
     }
 

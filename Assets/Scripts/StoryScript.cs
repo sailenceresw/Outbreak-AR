@@ -25,6 +25,12 @@ public class StoryScene
     public bool dawn;
     // something is in there with them
     public bool monster;
+    // people running for their lives, or barricading themselves in
+    public bool panic;
+    // the dead are running too, with nobody left ahead of them
+    public bool rush;
+    // plays under the scene, from Resources/StorySounds; null when the place is quiet
+    public string Sound => !panic && !rush ? null : place == StoryPlace.Street ? "Street" : "Siege";
 }
 
 // Where each level's opening and closing scene plays and who is in it. The words stay in LevelCatalog;
@@ -38,45 +44,47 @@ public static class StoryScript
     {
         public StoryPlace place;
         public string[] cast;
-        public bool sad, dawn, monster;
+        public bool sad, dawn, monster, panic, rush;
         public Staging(StoryPlace place, params string[] cast)
         {
             this.place = place;
             this.cast = cast;
-            sad = dawn = monster = false;
+            sad = dawn = monster = panic = rush = false;
         }
         public Staging Sad() { sad = true; return this; }
         public Staging Dawn() { dawn = true; return this; }
         public Staging Monster() { monster = true; return this; }
+        public Staging Panic() { panic = true; return this; }
+        public Staging Rush() { rush = true; return this; }
     }
 
     // in level order: opening, closing
     static readonly Staging[,] Stagings =
     {
         // Chapter 1
-        { new Staging(StoryPlace.Street), new Staging(StoryPlace.ScienceLab, Mira, Tobi) },
-        { new Staging(StoryPlace.Street), new Staging(StoryPlace.RadioRoom, Asha) },
+        { new Staging(StoryPlace.Street).Panic(), new Staging(StoryPlace.ScienceLab, Mira, Tobi).Panic() },
+        { new Staging(StoryPlace.Street).Panic(), new Staging(StoryPlace.RadioRoom, Asha) },
         { new Staging(StoryPlace.RadioRoom, Asha), new Staging(StoryPlace.RadioRoom, Asha) },
         { new Staging(StoryPlace.RadioRoom, Asha), new Staging(StoryPlace.LabB7) },
         // Chapter 2
-        { new Staging(StoryPlace.Corridor, Mira), new Staging(StoryPlace.Roof, Mira, Tobi) },
-        { new Staging(StoryPlace.Corridor, Mira, Tobi), new Staging(StoryPlace.Roof, Mira).Sad() },
+        { new Staging(StoryPlace.Corridor, Mira).Panic(), new Staging(StoryPlace.Roof, Mira, Tobi).Panic() },
+        { new Staging(StoryPlace.Corridor, Mira, Tobi).Panic(), new Staging(StoryPlace.Roof, Mira).Sad() },
         { new Staging(StoryPlace.RadioRoom, Asha), new Staging(StoryPlace.ScienceLab, Mira).Sad() },
         { new Staging(StoryPlace.RadioRoom, Asha), new Staging(StoryPlace.Roof, Mira, Tobi) },
         // Chapter 3
         { new Staging(StoryPlace.RadioRoom, Asha), new Staging(StoryPlace.Roof, Mira, Tobi) },
-        { new Staging(StoryPlace.Street), new Staging(StoryPlace.RadioRoom, Asha).Sad() },
-        { new Staging(StoryPlace.Corridor, Mira, Tobi), new Staging(StoryPlace.Corridor, Mira).Sad() },
+        { new Staging(StoryPlace.Street).Panic(), new Staging(StoryPlace.RadioRoom, Asha).Sad() },
+        { new Staging(StoryPlace.Corridor, Mira, Tobi).Panic(), new Staging(StoryPlace.Corridor, Mira).Sad() },
         { new Staging(StoryPlace.Roof, Mira), new Staging(StoryPlace.Helicopter, Mira).Dawn() },
         // Chapter 4
-        { new Staging(StoryPlace.Street), new Staging(StoryPlace.RadioRoom, Asha) },
+        { new Staging(StoryPlace.Street).Rush(), new Staging(StoryPlace.RadioRoom, Asha) },
         { new Staging(StoryPlace.LabB7, Daniel, Asha), new Staging(StoryPlace.LabB7, Daniel, Asha).Sad() },
         { new Staging(StoryPlace.RadioRoom, Asha), new Staging(StoryPlace.RadioRoom, Asha) },
         { new Staging(StoryPlace.LabB7).Monster(), new Staging(StoryPlace.LabB7) },
         // Chapter 5
-        { new Staging(StoryPlace.Street), new Staging(StoryPlace.RadioRoom, Mira, Asha) },
+        { new Staging(StoryPlace.Street).Panic(), new Staging(StoryPlace.RadioRoom, Mira, Asha) },
         { new Staging(StoryPlace.RadioRoom, Mira), new Staging(StoryPlace.RadioRoom, Asha, Mira).Sad() },
-        { new Staging(StoryPlace.Street), new Staging(StoryPlace.Street, Daniel) },
+        { new Staging(StoryPlace.Street).Rush(), new Staging(StoryPlace.Street, Daniel) },
         { new Staging(StoryPlace.Street, Daniel), new Staging(StoryPlace.RadioRoom, Asha) },
     };
 
@@ -117,6 +125,7 @@ public static class StoryScript
         {
             place = staging.place, cast = staging.cast, lines = lines,
             sad = staging.sad, dawn = staging.dawn, monster = staging.monster,
+            panic = staging.panic, rush = staging.rush,
         };
     }
 

@@ -47,7 +47,7 @@ public class StoryImporter : AssetPostprocessor
     // speech: one channel, compressed, and only in memory while its line is on
     void OnPreprocessAudio()
     {
-        if (!assetPath.StartsWith("Assets/Resources/StoryVoices/")) return;
+        if (!assetPath.StartsWith("Assets/Resources/StoryVoices/") && !assetPath.StartsWith("Assets/Resources/StorySounds/")) return;
         AudioImporter importer = (AudioImporter)assetImporter;
         importer.forceToMono = true;
         AudioImporterSampleSettings settings = importer.defaultSampleSettings;

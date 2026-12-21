@@ -38,6 +38,13 @@ public class StoryActor : MonoBehaviour
     Vector3 hipsStart;
     StoryPose pose;
     bool sad, shuffling, walks, talking;
+    // someone running through the shot: from here to there, and round again
+    bool running, returns;
+    // running to their place in the scene, and for how long yet the run is still blending out
+    bool arriving;
+    float settling;
+    Vector3 runFrom, runTo;
+    float runSpeed, covered;
     float openness, nextBlink;
 
     public string Character { get; private set; }
@@ -86,6 +93,78 @@ public class StoryActor : MonoBehaviour
         if (infected) actor.Act("m_walk_bruised", "m_idle_nervous_01");
         else actor.Rest();
         return actor;
+    }
+
+    // someone from the town, with no lines: Rocketbox people in Resources/StoryCharacters, women first
+    public const int Townspeople = 4;
+
+    public static StoryActor Civilian(int who, Transform parent, Vector3 position, float turn, string clip, Shader shader)
+    {
+        who %= Townspeople;
+        GameObject model = Load<GameObject>("StoryCharacters/Town" + (who + 1));
+        if (model == null) return null;
+        StoryActor actor = Spawn(model, parent, position, turn, 1f);
+        actor.Character = string.Empty;
+        foreach (Renderer renderer in actor.GetComponentsInChildren<Renderer>())
+        {
+            Material[] materials = renderer.materials;
+            foreach (Material material in materials) actor.Dress(material, shader, false);
+        }
+        actor.hips = actor.transform.Find("Bip01");
+        actor.head = FindDeep(actor.transform, "Bip01 Head");
+        if (actor.hips != null) actor.hipsStart = actor.hips.localPosition;
+        string clips = who < Townspeople / 2 ? "f_" : "m_";
+        actor.StartClips(clips);
+        actor.Act(clips + clip, clips + "idle_nervous_01");
+        return actor;
+    }
+
+    // Runs from one place on the set to another. The start is how far along the way they are when the scene
+    // opens, in metres, and can be negative; those who return start over once they're past the camera.
+    public void Run(Vector3 from, Vector3 to, float speed, float start, bool comesBack)
+    {
+        running = true;
+        returns = comesBack;
+        runFrom = from;
+        runTo = to;
+        runSpeed = speed;
+        covered = start;
+        transform.localRotation = Quaternion.LookRotation(to - from);
+        KeepRunning(0f);
+    }
+
+    // comes running to where they stand, from this many metres behind it
+    public void RunIn(float distance)
+    {
+        Vector3 place = transform.localPosition;
+        arriving = true;
+        Act(gender + "run_fast_01");
+        Run(place - transform.localRotation * Vector3.forward * distance, place, 4.7f, 0f, false);
+    }
+
+    void KeepRunning(float step)
+    {
+        float length = Vector3.Distance(runFrom, runTo);
+        covered += runSpeed * step;
+        if (covered > length)
+        {
+            if (arriving)
+            {
+                running = arriving = false;
+                settling = BlendSeconds;
+                transform.localPosition = runTo;
+                if (talking) Talk();
+                else Rest();
+                return;
+            }
+            if (!returns)
+            {
+                gameObject.SetActive(false);
+                return;
+            }
+            covered -= length;
+        }
+        transform.localPosition = Vector3.LerpUnclamped(runFrom, runTo, covered / length);
     }
 
     static StoryActor Spawn(GameObject model, Transform parent, Vector3 position, float turn, float scale)
@@ -195,7 +274,7 @@ public class StoryActor : MonoBehaviour
     public void Rest()
     {
         talking = false;
-        if (walks) return;
+        if (walks || arriving) return;
         if (pose == StoryPose.Crouch) Act(gender + "crouch_idle", gender + "idle_nervous_01");
         else if (pose == StoryPose.Sit) Act(gender + "sit_chair_idle_neutral_01", gender + "sit_chair_idle_look_around");
         else if (sad) Act(gender + "gestic_listen_sad_01", gender + "gestic_listen_neutral_01", gender + "idle_neutral_01");
@@ -207,7 +286,7 @@ public class StoryActor : MonoBehaviour
     public void Talk()
     {
         talking = true;
-        if (walks) return;
+        if (walks || arriving) return;
         if (pose == StoryPose.Crouch) Act(gender + "crouch_gestic", gender + "crouch_idle");
         else if (pose == StoryPose.Sit) Act(gender + "sit_chair_gestic_thoughtful", gender + "sit_chair_idle_look_around");
         else if (sad) Act(gender + "gestic_talk_sad_01");
@@ -269,6 +348,8 @@ public class StoryActor : MonoBehaviour
         }
         if (shuffling && transform.localPosition.z > ShuffleTo) transform.position += transform.forward * (ShuffleSpeed * step);
         else if (shuffling) Arrive();
+        settling -= step;
+        if (running) KeepRunning(step);
         MoveFace(step);
     }
 
@@ -282,7 +363,7 @@ public class StoryActor : MonoBehaviour
     // a walk clip carries the body away from its feet's object; this keeps it over them
     void LateUpdate()
     {
-        if (!walks || hips == null) return;
+        if (!walks && !running && settling <= 0f || hips == null) return;
         Vector3 place = hips.localPosition;
         hips.localPosition = new Vector3(hipsStart.x, place.y, hipsStart.z);
     }
@@ -290,17 +371,18 @@ public class StoryActor : MonoBehaviour
     // jumps to a moment of whatever it's doing, for pictures taken outside a running game
     public void Pose(float time)
     {
+        if (running) KeepRunning(time);
         if (graph.IsValid())
         {
             for (int i = 0; i < weights.Count; i++) mixer.SetInputWeight(i, i == current ? 1f : 0f);
             if (current >= 0) mixer.GetInput(current).SetTime(time);
-            graph.Evaluate();
+            if (gameObject.activeSelf) graph.Evaluate();
             LateUpdate();
         }
         else
         {
             Animator animator = GetComponentInChildren<Animator>();
-            if (animator != null) animator.Update(time);
+            if (animator != null && animator.isActiveAndEnabled) animator.Update(time);
         }
     }
 
