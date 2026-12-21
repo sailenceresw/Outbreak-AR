@@ -222,38 +222,12 @@ public static class PistolMaterialUpgrade
                 return false;
             }
 
-            Color32[] metalPixels = metal.GetPixels32();
-            Color32[] glossPixels = gloss.GetPixels32();
-            Color32[] maskPixels = mask != null ? mask.GetPixels32() : null;
-
             // box-filter down to the target size; the maps are square powers of two
             int step = 1;
             while (width / step > BakedMaxSize) step *= 2;
-            int outWidth = width / step, outHeight = height / step, samples = step * step;
-            Color32[] baked = new Color32[outWidth * outHeight];
 
-            for (int y = 0; y < outHeight; y++)
-            {
-                for (int x = 0; x < outWidth; x++)
-                {
-                    int metallic = 0, occlusion = 0, smoothness = 0;
-                    for (int sy = 0; sy < step; sy++)
-                    {
-                        int row = (y * step + sy) * width + x * step;
-                        for (int sx = 0; sx < step; sx++)
-                        {
-                            metallic += metalPixels[row + sx].r;
-                            occlusion += maskPixels != null ? maskPixels[row + sx].g : 255;
-                            smoothness += glossPixels[row + sx].r;
-                        }
-                    }
-                    baked[y * outWidth + x] = new Color32(
-                        (byte)(metallic / samples), (byte)(occlusion / samples), 0, (byte)(smoothness / samples));
-                }
-            }
-
-            Texture2D output = new Texture2D(outWidth, outHeight, TextureFormat.RGBA32, false, true);
-            output.SetPixels32(baked);
+            Texture2D output = new Texture2D(width / step, height / step, TextureFormat.RGBA32, false, true);
+            output.SetPixels32(Pack(metal, gloss, mask, step));
             File.WriteAllBytes(target, output.EncodeToPNG());
             Object.DestroyImmediate(output);
         }
@@ -273,6 +247,32 @@ public static class PistolMaterialUpgrade
             importer.SaveAndReimport();
         }
         return true;
+    }
+
+    // metal in R, occlusion in G and smoothness in A, each output pixel the average of step x step source pixels
+    static Color32[] Pack(Texture2D metal, Texture2D gloss, Texture2D mask, int step)
+    {
+        Color32[] metalPixels = metal.GetPixels32();
+        Color32[] glossPixels = gloss.GetPixels32();
+        Color32[] maskPixels = mask != null ? mask.GetPixels32() : null;
+        int width = metal.width, samples = step * step;
+        int outWidth = width / step, outHeight = metal.height / step;
+        Color32[] packed = new Color32[outWidth * outHeight];
+
+        for (int i = 0; i < packed.Length; i++)
+        {
+            int left = (i % outWidth) * step, top = (i / outWidth) * step;
+            int metallic = 0, occlusion = 0, smoothness = 0;
+            for (int sample = 0; sample < samples; sample++)
+            {
+                int source = ((top + (sample / step)) * width) + left + (sample % step);
+                metallic += metalPixels[source].r;
+                occlusion += maskPixels != null ? maskPixels[source].g : 255;
+                smoothness += glossPixels[source].r;
+            }
+            packed[i] = new Color32((byte)(metallic / samples), (byte)(occlusion / samples), 0, (byte)(smoothness / samples));
+        }
+        return packed;
     }
 
     static Texture2D ReadImage(string path)
