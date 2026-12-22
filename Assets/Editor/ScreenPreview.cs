@@ -205,6 +205,16 @@ public static class ScreenPreview
             dots[i].color = Color.red;
         }
         yield return Capture("12-fight");
+        // salvage the dead dropped, on the floor in front of the player
+        List<GameObject> pieces = new List<GameObject>();
+        Vector3 right = lens.transform.right;
+        for (int i = 0; i < Salvage.Types.Length; i++)
+        {
+            Vector3 spot = lens.transform.position + lens.transform.forward * (1.7f + 0.2f * (i % 2)) + right * ((i - 1.5f) * 0.42f) + Vector3.down * 0.5f;
+            pieces.Add(SalvagePickup.Spawn(Salvage.Types[i], spot).gameObject);
+        }
+        yield return Capture("12c-salvage");
+        foreach (GameObject piece in pieces) Object.Destroy(piece);
         // the level 1 scene has its own copy of the FIRE button
         yield return PressButtons(game);
         game.Flow.SetState(GameControllerScript.GameState.Intro);

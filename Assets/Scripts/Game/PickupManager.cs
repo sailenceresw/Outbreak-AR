@@ -25,6 +25,8 @@ public class PickupManager : GameSystem
         Flow.LevelPrepared += _ => rapidFireUntil = hollowPointsUntil = cryoUntil = 0f;
         Flow.LevelStarted += () => nextPickupTime = Time.time + Game.pickupSpawnInterval;
         Spawner.ZombieKilled += DropPowerUp;
+        Spawner.ZombieKilled += DropSalvage;
+        SalvagePickup.Preload();
     }
 
     public void Tick()
@@ -81,6 +83,38 @@ public class PickupManager : GameSystem
             spawnedPickups.Add(powerUp.gameObject);
             ShowMessage(PowerUpPickup.DisplayName(type) + " dropped!");
         }
+    }
+
+    // now and then the dead leave something useful for the workbench; brutes more often
+    void DropSalvage(ZombieController zombie)
+    {
+        if (!Flow.IsPlaying || zombie.IsBoss) return;
+        float chance = zombie.Type == ZombieType.Brute ? 0.55f : 0.2f;
+        if (Random.value >= chance) return;
+
+        Vector3 floor = zombie.transform.position;
+        floor.y = ARWorld.FloorY;
+        // beside the body, not under it
+        Vector2 aside = Random.insideUnitCircle.normalized * 0.35f;
+        floor += new Vector3(aside.x, 0f, aside.y);
+        SalvagePickup piece = SalvagePickup.Spawn(Salvage.Roll(Random.value), floor);
+        spawnedPickups.Add(piece.gameObject);
+    }
+
+    public void CollectSalvage(SalvageType type)
+    {
+        Salvage.Add(type, 1);
+        GameAudio.Play(GameAudio.Pickup, 0.7f, 1.25f);
+        MissionSystem.Report(MissionType.CollectPickups);
+        // the first time, say what it's for
+        const string HintKey = "SalvageHintShown";
+        if (PlayerPrefs.GetInt(HintKey, 0) == 0)
+        {
+            PlayerPrefs.SetInt(HintKey, 1);
+            PlayerPrefs.Save();
+            ShowMessage("+1 " + Salvage.Name(type).ToUpper() + "\nMake things with it: Arsenal > Workbench", 3.5f);
+        }
+        else ShowMessage("+1 " + Salvage.Name(type).ToUpper() + "  (" + Salvage.Count(type) + ")");
     }
 
     public void ActivatePowerUp(PowerUpType type)
@@ -151,6 +185,12 @@ public class PickupManager : GameSystem
         if (powerUp != null)
         {
             powerUp.Collect();
+            return true;
+        }
+        SalvagePickup salvage = other.GetComponentInParent<SalvagePickup>();
+        if (salvage != null)
+        {
+            salvage.Collect();
             return true;
         }
         IncreaseAmmoScript ammo = other.GetComponentInParent<IncreaseAmmoScript>();

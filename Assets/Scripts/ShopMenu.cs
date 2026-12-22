@@ -4,10 +4,11 @@ using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
 
-// Arsenal shop: buy and equip guns, upgrade them and stock up on items, paid for with Supply Points.
+// Arsenal shop: buy and equip guns, upgrade them and stock up on items, paid for with Supply Points,
+// and the workbench, where salvage picked up from the dead is made into the same items.
 public class ShopMenu : MonoBehaviour
 {
-    enum Tab { Weapons, Upgrades, Items }
+    enum Tab { Weapons, Upgrades, Items, Workbench }
 
     TMP_Text template;
     RectTransform list;
@@ -50,12 +51,12 @@ public class ShopMenu : MonoBehaviour
         pointsText = NewText(root, string.Empty, 24f, FontStyles.Bold, new Vector2(0.42f, 0.88f), new Vector2(0.96f, 0.98f));
         pointsText.color = UIStyle.Gold;
 
-        string[] names = { "WEAPONS", "UPGRADES", "ITEMS" };
+        string[] names = { "WEAPONS", "UPGRADES", "ITEMS", "WORKBENCH" };
         for (int i = 0; i < names.Length; i++)
         {
             Tab captured = (Tab)i;
             Button button = UIStyle.NewButton(root, template, names[i], UIStyle.Steel, 20f, () => SelectTab(captured));
-            Stretch((RectTransform)button.transform, new Vector2(0.04f + i * 0.31f, 0.765f), new Vector2(0.34f + i * 0.31f, 0.865f));
+            Stretch((RectTransform)button.transform, new Vector2(0.04f + i * 0.232f, 0.765f), new Vector2(0.262f + i * 0.232f, 0.865f));
             tabButtons.Add(button);
         }
 
@@ -87,7 +88,8 @@ public class ShopMenu : MonoBehaviour
         {
             case Tab.Weapons: BuildWeapons(); break;
             case Tab.Upgrades: BuildUpgrades(); break;
-            default: BuildItems(); break;
+            case Tab.Items: BuildItems(); break;
+            default: BuildWorkbench(); break;
         }
     }
 
@@ -212,6 +214,55 @@ public class ShopMenu : MonoBehaviour
                 full ? (Action)null : () => Purchase(Inventory.Buy(item.id)),
                 1f, UIStyle.Icon(item.id.ToString()));
         }
+    }
+
+    // ---------- Workbench ----------
+
+    void BuildWorkbench()
+    {
+        // what's in the bag, across the top
+        const float stripHeight = 0.17f;
+        SalvageType[] types = Salvage.Types;
+        for (int i = 0; i < types.Length; i++)
+        {
+            float left = i / (float)types.Length;
+            RectTransform cell = NewRect(list, "Salvage " + types[i]);
+            Stretch(cell, new Vector2(left + 0.005f, 1f - stripHeight), new Vector2(left + 1f / types.Length - 0.005f, 1f));
+            UIStyle.AddPanel(cell.gameObject, UIStyle.PanelLight);
+            RectTransform pictureRect = NewRect(cell, "Picture");
+            Stretch(pictureRect, new Vector2(0.03f, 0.06f), new Vector2(0.38f, 0.94f));
+            Image image = pictureRect.gameObject.AddComponent<Image>();
+            image.sprite = UIStyle.Icon(types[i].ToString());
+            image.preserveAspect = true;
+            image.raycastTarget = false;
+            TMP_Text count = NewText(cell, Salvage.Name(types[i]).ToUpper() + "\n<size=140%><color=#FFC83C>" + Salvage.Count(types[i]) + "</color></size>",
+                18f, FontStyles.Bold, new Vector2(0.4f, 0.05f), new Vector2(0.98f, 0.95f));
+            count.alignment = TextAlignmentOptions.MidlineLeft;
+        }
+
+        Recipe[] recipes = Salvage.Recipes;
+        for (int i = 0; i < recipes.Length; i++)
+        {
+            Recipe recipe = recipes[i];
+            ShopItem item = Inventory.Get(recipe.result);
+            int held = Inventory.Count(item.id);
+            bool full = held >= item.maxStack;
+            bool affordable = Salvage.CanAfford(recipe);
+            AddRow(i, recipes.Length, item.name + "  <color=#5AB4FF>x" + held + "</color>",
+                Salvage.Describe(recipe) + "\n<color=#999999>" + item.description + "</color>",
+                full ? "FULL" : affordable ? "CRAFT" : "NEED MORE", full || !affordable ? UIStyle.Steel : UIStyle.Toxic,
+                full || !affordable ? (Action)null : () => Craft(recipe),
+                1f - stripHeight - 0.02f, UIStyle.Icon(item.id.ToString()));
+        }
+    }
+
+    void Craft(Recipe recipe)
+    {
+        ShopItem item = Inventory.Get(recipe.result);
+        bool made = Inventory.Count(item.id) < item.maxStack && Salvage.Spend(recipe);
+        if (made) Inventory.Add(item.id, 1);
+        GameAudio.Play(made ? GameAudio.Pickup : GameAudio.DryFire, 0.8f, made ? 1.1f : 0.7f);
+        Refresh();
     }
 
     // ---------- Shared ----------

@@ -249,6 +249,7 @@ public class GameControllerScript : MonoBehaviour
     public void AddHealth(float amount) => Player.AddHealth(amount);
 
     public void ActivatePowerUp(PowerUpType type) => Pickups.ActivatePowerUp(type);
+    public void CollectSalvage(SalvageType type) => Pickups.CollectSalvage(type);
 
     // ---------- Other entry points ----------
 
