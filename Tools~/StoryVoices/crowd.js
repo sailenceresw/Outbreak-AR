@@ -1,11 +1,7 @@
 // Mixes the background of the panic scenes: Nepali shouts by many voices, real screams, running feet, a siren and banging.
-// Run in the same folder as speak.js, with the screams as wav files in scream/. Writes sounds/Street.wav and sounds/Siege.wav, which loop.
-const fs=require('fs'),cp=require('child_process');const SR=22050;
+// Run after shouts.js, with the screams as wav files in scream/. Writes sounds/Street.wav and sounds/Siege.wav, which loop.
+const fs=require('fs');const SR=22050;
 let seed=7;const rnd=(a=1,b)=>{seed=(seed*1103515245+12345)&0x7fffffff;const r=seed/0x7fffffff;return b===undefined?r*a:a+r*(b-a);};
-const calls=['भाग! भाग!','बचाऊ! बचाऊ!','छिटो! यता आऊ!','उनीहरू आए! भाग!','आमा! आमा!','ढोका बन्द गर! छिटो!','छोड मलाई! छोड!','कोही छ? बचाऊ!'];
-const jobs=[];for(let i=0;i<20;i++)jobs.push({text:calls[i%calls.length],speaker_id:(i*5)%18,output_file:`shouts/w${i}.wav`});
-const men=[];for(let i=0;i<8;i++)men.push({text:calls[(i*3)%calls.length],output_file:`shouts/m${i}.wav`});
-for(const[model,list]of[['google',jobs],['chitwan',men]]){const r=cp.spawnSync('zip/piper/piper.exe',['-m',`voices/${model}.onnx`,'--json-input','--espeak_data','zip/piper/espeak-ng-data','--noise_scale','0.9','--noise_w','0.9','--length_scale','0.72','-q'],{input:list.map(x=>JSON.stringify(x)).join('\n')+'\n',timeout:100000});if(r.status)throw Error(String(r.stderr));}
 // any 16 or 24 bit PCM wav, first channel, at SR
 const read=f=>{const b=fs.readFileSync(f);let p=12,c=1,r=SR,bits=16,d,n;while(p<b.length-8){const id=b.toString('latin1',p,p+4),l=b.readUInt32LE(p+4);if(id==='fmt '){c=b.readUInt16LE(p+10);r=b.readUInt32LE(p+12);bits=b.readUInt16LE(p+22);}if(id==='data'){d=p+8;n=Math.min(l,b.length-d);break;}p+=8+l+(l&1);}
  const s=bits/8*c,m=Math.floor(n/s),x=new Float32Array(m);for(let i=0;i<m;i++)x[i]=bits===24?b.readIntLE(d+i*s,3)/8388608:b.readInt16LE(d+i*s)/32768;return r===SR?x:resample(x,r/SR);};
@@ -17,7 +13,7 @@ const strain=x=>x.map(v=>Math.tanh(v*3)*0.5);
 // split a long take into its separate screams
 const takes=x=>{const w=SR/50|0,out=[];let from=-1,quiet=0;for(let i=0;i+w<x.length;i+=w){let e=0;for(let j=0;j<w;j++)e+=x[i+j]**2;const loud=Math.sqrt(e/w)>0.05;if(loud){if(from<0)from=i;quiet=0;}else if(from>=0&&++quiet>10){if(i-from>SR*0.5&&i-from<SR*4)out.push(x.slice(from,i));from=-1;quiet=0;}}return out;};
 const screams=[...takes(hp(read('scream/men.wav'),250)),read('scream/ahhh.wav'),read('scream/demon.wav')].map(x=>even(x,0.2));
-const shouts=[];for(let i=0;i<20;i++)shouts.push(even(strain(resample(read(`shouts/w${i}.wav`),rnd(1.08,1.25))),0.2));for(let i=0;i<8;i++)shouts.push(even(strain(resample(read(`shouts/m${i}.wav`),rnd(1.05,1.3))),0.2));
+const files=fs.readdirSync('shouts').filter(f=>/^s\d+\.wav$/.test(f)),shouts=[];for(let i=0;i<28;i++)shouts.push(even(strain(resample(read('shouts/'+files[i%files.length]),i<files.length?rnd(0.98,1.05):rnd(1.06,1.16))),0.2));
 console.log(screams.length,'screams',shouts.length,'shouts');
 function mix(name,seconds,build,room){const n=seconds*SR|0,dry=new Float32Array(n),wet=new Float32Array(n);
  // everything wraps round the end, so the loop has no seam
