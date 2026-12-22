@@ -291,7 +291,9 @@ public class SpawnManager : GameSystem
             else if (type == ZombieType.Brute || type == ZombieType.Boss) model = Game.bruteModel;
         }
         SiteEncounter encounter = Flow.Encounter;
-        zombie.Configure(type, Flow.Level.speedMultiplier, model, encounter == null && LevelCatalog.IsFinalBoss(Flow.CurrentLevelIndex));
+        bool finalBoss = type == ZombieType.Boss && encounter == null && LevelCatalog.IsFinalBoss(Flow.CurrentLevelIndex);
+        if (finalBoss && ZombieController.FinalBossModel != null) model = ZombieController.FinalBossModel;
+        zombie.Configure(type, Flow.Level.speedMultiplier, model, finalBoss);
 
         // rare glowing mutants of the catchable kinds; map sites are where they gather
         float chance = encounter != null ? encounter.mutantChance : Game.mutantChance;
@@ -317,7 +319,8 @@ public class SpawnManager : GameSystem
         if (Hud != null)
         {
             Hud.Shake(14f);
-            Hud.ShowBanner(boss != null ? boss.DisplayName : "BOSS", "It's here.", 2f);
+            bool dinesh = Flow.Encounter == null && LevelCatalog.IsFinalBoss(Flow.CurrentLevelIndex);
+            Hud.ShowBanner(boss != null ? boss.DisplayName : "BOSS", dinesh ? "Patient Zero. Let him go." : "It's here.", 2f);
         }
         nextSpawnTime = Time.time + 4f;
     }

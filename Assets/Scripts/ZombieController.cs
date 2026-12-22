@@ -293,18 +293,21 @@ public class ZombieController : MonoBehaviour
                 nextSpitTime = Time.time + Random.Range(2.5f, 4f);
                 break;
             case ZombieType.Boss:
-                DisplayName = finalBoss ? "THE ABOMINATION" : "THE BRUTE KING";
+                // the last one is Dinesh Karki, the story's patient zero, swollen by the fever but still himself
+                bool dinesh = finalBoss && modelPrefab != null && modelPrefab == FinalBossModel;
+                DisplayName = finalBoss ? "DINESH KARKI" : "THE BRUTE KING";
                 moveState = "Z_Walk1_InPlace 0";
-                scale = finalBoss ? 2.3f : 1.8f;
+                scale = dinesh ? 1.7f : finalBoss ? 2.3f : 1.8f;
                 speedFactor = 0.6f;
                 animSpeed = 0.65f;
                 MaxHealth = finalBoss ? 1800f : 900f;
                 damagePerSecond = finalBoss ? 35f : 25f;
                 knockbackDistance = 0f;
-                attackRange = finalBoss ? 1.6f : 1.35f;
+                attackRange = dinesh ? 1.35f : finalBoss ? 1.6f : 1.35f;
                 ScoreValue = finalBoss ? 5000 : 2000;
                 riseDuration = 2.5f;
-                baseTint = finalBoss ? new Color(0.75f, 0.35f, 0.35f, 1f) : new Color(0.6f, 0.8f, 0.55f, 1f);
+                // his own pictures are already grey and bloodied
+                baseTint = dinesh ? (Color?)null : finalBoss ? new Color(0.75f, 0.35f, 0.35f, 1f) : new Color(0.6f, 0.8f, 0.55f, 1f);
                 nextSummonTime = Time.time + 10f;
                 stepInterval = 0.9f;
                 stepPitch = 0.55f;
@@ -331,11 +334,29 @@ public class ZombieController : MonoBehaviour
     // realistic Mixamo characters in Resources/ZombieModels, when they've been added
     static GameObject[] realisticModels;
 
+    static GameObject finalBossModel;
+    static bool finalBossLoaded;
+
+    // Dinesh Karki as a zombie, from Resources/BossModels (made by BossSetup in the editor); null without it
+    public static GameObject FinalBossModel
+    {
+        get
+        {
+            if (!finalBossLoaded)
+            {
+                finalBossModel = Resources.Load<GameObject>("BossModels/Dinesh");
+                finalBossLoaded = true;
+            }
+            return finalBossModel;
+        }
+    }
+
     // loads the models and animations while the menu is up, not when the first zombie rises
     public static void Preload()
     {
         _ = HasMixamoAnimations;
         RealisticModelFor(ZombieType.Walker);
+        _ = FinalBossModel;
     }
 
     public static GameObject RealisticModelFor(ZombieType type)

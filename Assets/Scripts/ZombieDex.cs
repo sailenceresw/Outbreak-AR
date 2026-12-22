@@ -29,7 +29,7 @@ public static class ZombieDex
         new DexEntry { type = ZombieType.Brute, name = "Brute", rarity = Rarity.Epic, catchable = true,
             description = "Armoured with rotting muscle. Shrugs off small arms." },
         new DexEntry { type = ZombieType.Boss, name = "Boss", rarity = Rarity.Legendary, catchable = false,
-            description = "The Brute King and the Abomination. Too strong to trap." },
+            description = "The Brute King, and Dinesh Karki, Patient Zero. Too strong to trap." },
     };
 
     const string SeenPrefix = "Dex_Seen_";

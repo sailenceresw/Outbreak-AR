@@ -262,7 +262,7 @@ public class LevelFlowManager : GameSystem
                 return "Survive for " + Mathf.RoundToInt(Level.surviveSeconds) + " seconds";
             case LevelObjective.Boss:
                 if (Encounter != null) return "Destroy the nest's guardian";
-                return "Defeat " + (LevelCatalog.IsFinalBoss(CurrentLevelIndex) ? "the Abomination" : "the Brute King");
+                return LevelCatalog.IsFinalBoss(CurrentLevelIndex) ? "Put Dinesh Karki to rest" : "Defeat the Brute King";
             case LevelObjective.Endless:
                 return "Survive as many waves as you can";
             case LevelObjective.Hunt:

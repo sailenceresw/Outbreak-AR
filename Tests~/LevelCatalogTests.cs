@@ -53,7 +53,7 @@ public static class LevelCatalogTests
         Assert.Equal(LevelObjective.Boss, LevelCatalog.Get(last).objective, "last level must be the boss fight");
         Assert.True(LevelCatalog.IsFinalBoss(last), "last level must be flagged as the final boss");
         for (int i = 0; i < last; i++)
-            Assert.True(!LevelCatalog.IsFinalBoss(i), "only the last level spawns the Abomination, not level " + (i + 1));
+            Assert.True(!LevelCatalog.IsFinalBoss(i), "only the last level spawns Dinesh, not level " + (i + 1));
     }
 
     // chapters must come in order, or the HUD and scene loading show the wrong chapter
