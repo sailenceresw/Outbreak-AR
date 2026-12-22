@@ -128,6 +128,8 @@ public static class ScreenPreview
         for (int i = 0; i < 20; i++) yield return null;
         // nothing may change on its own while the pictures are taken
         game.enabled = false;
+        // on a slow computer the run outlasts the idle timer, and RESTING would cover the buttons
+        foreach (IdleGuard guard in Object.FindObjectsByType<IdleGuard>(FindObjectsInactive.Include)) guard.enabled = false;
 
         lens = new GameObject("PreviewCamera").AddComponent<Camera>();
         lens.transform.position = Vector3.up * 1000f;
