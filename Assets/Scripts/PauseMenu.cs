@@ -4,7 +4,7 @@ using UnityEngine.UI;
 using UnityEngine.InputSystem;
 using TMPro;
 
-// Pause overlay: freezes the game and offers resume, restart, missions and home. Built at runtime.
+// Pause overlay: freezes the game and offers resume, restart, controls, missions and home. Built at runtime.
 public class PauseMenu : MonoBehaviour
 {
     public static bool IsOpen { get; private set; }
@@ -49,17 +49,23 @@ public class PauseMenu : MonoBehaviour
         TMP_Text subtitle = NewLabel(template, cardRect, levelName, 20f, new Vector2(0f, 0.74f), new Vector2(1f, 0.83f));
         subtitle.color = new Color(1f, 1f, 1f, 0.6f);
 
-        AddButton(cardRect, template, "RESUME", UIStyle.Toxic, 0.56f, menu.Resume);
-        AddButton(cardRect, template, "RESTART LEVEL", UIStyle.Gold, 0.40f, () => menu.Close(onRestart));
-        AddButton(cardRect, template, "MISSIONS", UIStyle.XP, 0.24f, () => onMissions?.Invoke());
-        AddButton(cardRect, template, "HOME", UIStyle.Blood, 0.08f, () => menu.Close(onHome));
+        AddButton(cardRect, template, "RESUME", UIStyle.Toxic, 0.6f, menu.Resume);
+        AddButton(cardRect, template, "RESTART LEVEL", UIStyle.Gold, 0.465f, () => menu.Close(onRestart));
+        // the fight's buttons, moved and resized by hand; the menu steps aside while it's open
+        AddButton(cardRect, template, "CONTROLS", UIStyle.Steel, 0.33f, () =>
+        {
+            panel.SetActive(false);
+            ControlsEditor.Show(canvas, template, () => { if (panel != null) panel.SetActive(true); });
+        });
+        AddButton(cardRect, template, "MISSIONS", UIStyle.XP, 0.195f, () => onMissions?.Invoke());
+        AddButton(cardRect, template, "HOME", UIStyle.Blood, 0.06f, () => menu.Close(onHome));
         return menu;
     }
 
     void Update()
     {
         // Android back button resumes, like closing any other overlay
-        if (BackPressed()) Resume();
+        if (BackPressed() && Time.frameCount != ControlsEditor.ClosedFrame) Resume();
     }
 
     // the Input System reports Android's back button as the keyboard's escape key
@@ -101,11 +107,12 @@ public class PauseMenu : MonoBehaviour
         Button button = UIStyle.NewButton(card, template, label, accent, 26f, onClick);
         RectTransform rect = (RectTransform)button.transform;
         rect.anchorMin = new Vector2(0.1f, bottom);
-        rect.anchorMax = new Vector2(0.9f, bottom + 0.13f);
+        rect.anchorMax = new Vector2(0.9f, bottom + 0.115f);
         rect.offsetMin = rect.offsetMax = Vector2.zero;
 
         string icon = label.StartsWith("RESUME") ? "Play" : label.StartsWith("RESTART") ? "Swap"
-            : label.StartsWith("MISSIONS") ? "Missions" : label.StartsWith("HOME") ? "Home" : null;
+            : label.StartsWith("MISSIONS") ? "Missions" : label.StartsWith("HOME") ? "Home"
+            : label.StartsWith("CONTROLS") ? "Settings" : null;
         if (icon != null) UIStyle.AddIcon(button, icon);
     }
 

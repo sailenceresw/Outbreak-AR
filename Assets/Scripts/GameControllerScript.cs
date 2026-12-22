@@ -89,6 +89,7 @@ public class GameControllerScript : MonoBehaviour
     public UIController UI { get; private set; }
     public TutorialCoach Coach { get; private set; }
     public HuntSystem Hunt { get; private set; }
+    public FightStory Story { get; private set; }
 
     public GameState State => Flow.State;
     public bool IsPlaying => Flow.IsPlaying;
@@ -117,10 +118,11 @@ public class GameControllerScript : MonoBehaviour
         UI = gameObject.AddComponent<UIController>();
         Coach = gameObject.AddComponent<TutorialCoach>();
         Hunt = gameObject.AddComponent<HuntSystem>();
+        Story = gameObject.AddComponent<FightStory>();
 
         // bound in this order, which is also the order their event handlers run in
         // (a kill updates the score and combo before any power-up drops)
-        foreach (GameSystem system in new GameSystem[] { Scenes, Progression, Flow, Spawner, Pickups, Player, Weapons, Capture, UI, Coach, Hunt })
+        foreach (GameSystem system in new GameSystem[] { Scenes, Progression, Flow, Spawner, Pickups, Player, Weapons, Capture, UI, Coach, Hunt, Story })
         {
             system.Bind(this);
         }

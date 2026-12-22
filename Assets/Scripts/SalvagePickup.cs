@@ -1,7 +1,7 @@
 using UnityEngine;
 
 // A piece of salvage left where a zombie fell: scrap, cloth, chemicals or wire, modelled in Blender
-// (Tools~/Salvage/salvage.py) and kept in Resources/Salvage. Shoot it or walk over it to keep it.
+// (Tools~/Blender/salvage.py) and kept in Resources/Salvage. Shoot it or walk over it to keep it.
 public class SalvagePickup : MonoBehaviour
 {
     // a little bigger than life, so it reads on the floor from across a room
@@ -80,6 +80,8 @@ public class SalvagePickup : MonoBehaviour
     void Update()
     {
         float age = Time.time - spawnTime;
+        // the floor can be found or corrected after it lands: stay on it
+        basePosition.y = Mathf.MoveTowards(basePosition.y, ARWorld.FloorY, 2.5f * Time.deltaTime);
         // a slow turn and a small hop, so it catches the eye
         transform.position = basePosition + Vector3.up * (0.04f + Mathf.Abs(Mathf.Sin(age * 2.2f)) * 0.05f);
         transform.Rotate(0f, 40f * Time.deltaTime, 0f, Space.World);

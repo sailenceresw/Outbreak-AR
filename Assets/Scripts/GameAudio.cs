@@ -11,7 +11,12 @@ public static class GameAudio
     static readonly System.Random noiseRandom = new System.Random(1234);
 
     static AudioClip heartbeat, hitMarker, killMarker, dryFire, pickup, powerUp, siren, fanfare, impact, explosion, throwWhoosh;
-    static AudioClip footstep, ambience, spit, acidSplash;
+    static AudioClip footstep, ambience, spit, acidSplash, radio;
+
+    // a radio opening: a short burst of static and a click-beep
+    public static AudioClip Radio => radio != null ? radio : radio = Build("Radio", 0.32f, t =>
+        Noise() * 0.3f * Mathf.Exp(-t * 10f) * (t < 0.24f ? 1f : 0f)
+        + Mathf.Sin(TwoPi * 1250f * t) * 0.35f * (t > 0.02f && t < 0.085f ? 1f : 0f));
 
     public static AudioClip Heartbeat => heartbeat != null ? heartbeat : heartbeat = Build("Heartbeat", 0.55f, t =>
         Thump(t) + 0.7f * Thump(t - 0.2f));

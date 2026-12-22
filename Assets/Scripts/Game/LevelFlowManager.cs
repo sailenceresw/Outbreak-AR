@@ -272,6 +272,29 @@ public class LevelFlowManager : GameSystem
         }
     }
 
+    // how far through the level the player is, 0 to 1: kills, time survived, or the boss worn down
+    public float Progress
+    {
+        get
+        {
+            if (Level == null) return 0f;
+            switch (Level.objective)
+            {
+                case LevelObjective.Survive:
+                    return Level.surviveSeconds > 0f ? Mathf.Clamp01(1f - surviveTimeLeft / Level.surviveSeconds) : 0f;
+                case LevelObjective.Boss:
+                    ZombieController boss = Spawner.Boss;
+                    if (Spawner.BossSpawned && boss != null)
+                    {
+                        return 0.4f + 0.6f * Mathf.Clamp01(1f - boss.zombieHealth / Mathf.Max(1f, boss.MaxHealth));
+                    }
+                    return Level.zombieCount > 0 ? 0.4f * Mathf.Clamp01((float)ZombiesKilled / Level.zombieCount) : 0f;
+                default:
+                    return Level.zombieCount > 0 ? Mathf.Clamp01((float)ZombiesKilled / Level.zombieCount) : 0f;
+            }
+        }
+    }
+
     public void TickObjective()
     {
         string objective;

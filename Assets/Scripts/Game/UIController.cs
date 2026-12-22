@@ -546,8 +546,9 @@ public class UIController : GameSystem
             if (text.GetComponentInParent<Button>(true) != null) continue;
             text.color = Color.white;
             text.fontStyle |= FontStyles.Bold;
-            text.text = "Move the phone slowly over the floor,\nthen the walls. Press START when ready.";
+            text.text = "Turn all the way round, slowly: floor, then walls.\nGreen on the ring means that side is mapped.";
         }
+        ScanGuide.Attach(Game.scanPrompt, Game.playerHealthText);
     }
 
     // replace the template's flat ellipse buttons and black bands with the game's style
@@ -678,34 +679,24 @@ public class UIController : GameSystem
         }
     }
 
-    // under the right thumb; the rest of the fight's buttons are in an arc around it
+    // under the right thumb; where every round button sits is in ControlLayout, and the player can move them
     void PlaceShootButton()
     {
         if (Game.shootButton == null) return;
-        PlaceRound((RectTransform)Game.shootButton.transform, 1f, new Vector2(-190f, 215f), 190f);
+        ControlLayout.Place(ControlLayout.Fire, (RectTransform)Game.shootButton.transform);
     }
 
-    // the position is the button's centre, from the bottom corner on that side
-    static void PlaceRound(RectTransform rect, float side, Vector2 centre, float size)
-    {
-        rect.anchorMin = rect.anchorMax = new Vector2(side, 0f);
-        rect.pivot = new Vector2(0.5f, 0.5f);
-        rect.localScale = Vector3.one;
-        rect.sizeDelta = new Vector2(size, size);
-        rect.anchoredPosition = centre;
-    }
-
-    GameObject NewRoundButton(string name, UnityEngine.Events.UnityAction onClick, float side, Vector2 centre, float size)
+    GameObject NewRoundButton(string name, UnityEngine.Events.UnityAction onClick, string layoutKey)
     {
         GameObject button = CloneShootButton(name, onClick, Vector2.zero, Vector2.zero, Vector2.zero, string.Empty, out _);
-        if (button != null) PlaceRound((RectTransform)button.transform, side, centre, size);
+        if (button != null) ControlLayout.Place(layoutKey, (RectTransform)button.transform);
         return button;
     }
 
     // for shooting with the left hand while the right one aims or throws
     void CreateLeftFireButton()
     {
-        leftFireButton = NewRoundButton("LeftFireButton", Weapons.Shoot, 0f, new Vector2(150f, 260f), 140f);
+        leftFireButton = NewRoundButton("LeftFireButton", Weapons.Shoot, ControlLayout.LeftFire);
     }
 
     // beside the gun in the hands, over the health bar
@@ -717,23 +708,23 @@ public class UIController : GameSystem
 
     void CreateGrenadeButton()
     {
-        grenadeButton = NewRoundButton("GrenadeButton", Weapons.ThrowGrenade, 1f, new Vector2(-360f, 270f), 120f);
+        grenadeButton = NewRoundButton("GrenadeButton", Weapons.ThrowGrenade, ControlLayout.Grenade);
     }
 
     // throws a containment trap at the zombie under the crosshair
     void CreateTrapButton()
     {
-        trapButton = NewRoundButton("TrapButton", Capture.ThrowTrap, 1f, new Vector2(-290f, 405f), 110f);
+        trapButton = NewRoundButton("TrapButton", Capture.ThrowTrap, ControlLayout.Trap);
     }
 
     void CreateReloadButton()
     {
-        reloadButton = NewRoundButton("ReloadButton", Weapons.Reload, 1f, new Vector2(-365f, 125f), 110f);
+        reloadButton = NewRoundButton("ReloadButton", Weapons.Reload, ControlLayout.Reload);
     }
 
     void CreateAimButton()
     {
-        aimButton = NewRoundButton("AimButton", Weapons.ToggleAim, 1f, new Vector2(-135f, 400f), 125f);
+        aimButton = NewRoundButton("AimButton", Weapons.ToggleAim, ControlLayout.Aim);
     }
 
     // extra buttons are cloned from the shoot button so they match the scene's style

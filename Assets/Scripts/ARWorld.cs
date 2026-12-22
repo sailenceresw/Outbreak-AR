@@ -23,6 +23,7 @@ public class ARWorld : MonoBehaviour
         }
     }
 
+    public static ARPlaneManager PlaneManager => Instance != null ? Instance.planes : null;
     public static bool HasRealFloor => Instance != null && Instance.hasFloor;
     public static bool OcclusionActive => Instance != null && Instance.occlusion != null && Instance.occlusion.enabled
         && Instance.occlusion.currentEnvironmentDepthMode != EnvironmentDepthMode.Disabled;

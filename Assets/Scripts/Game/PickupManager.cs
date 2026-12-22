@@ -27,6 +27,7 @@ public class PickupManager : GameSystem
         Spawner.ZombieKilled += DropPowerUp;
         Spawner.ZombieKilled += DropSalvage;
         SalvagePickup.Preload();
+        SupplyDrop.Preload();
     }
 
     public void Tick()
@@ -51,23 +52,17 @@ public class PickupManager : GameSystem
 
     GameObject SpawnPickup(GameObject prefab)
     {
-        // place it in front of the player, roughly at floor level, so it's easy to find
-        Vector3 forward = MainCamera.transform.forward;
-        forward.y = 0f;
-        if (forward.sqrMagnitude < 0.01f) forward = Vector3.forward;
-        forward = Quaternion.Euler(0f, Random.Range(-50f, 50f), 0f) * forward.normalized;
-
-        Vector3 position = MainCamera.transform.position + forward * Random.Range(1.5f, 2.5f);
-        position.y = ARWorld.FloorY;
-
-        GameObject pickup = Instantiate(prefab, position, Quaternion.LookRotation(-forward));
+        // in front of the player, standing on floor ARCore has mapped, so it's easy to find and real
+        bool ammo = prefab == Game.ammoPickupPrefab;
+        Vector3 position = SupplyDrop.FindSpot(MainCamera.transform, out Vector3 facing);
+        GameObject pickup = SupplyDrop.Spawn(prefab, ammo, position, facing);
         TimedObjectDestructor destructor = pickup.AddComponent<TimedObjectDestructor>();
         destructor.time = Game.pickupLifetime;
         spawnedPickups.RemoveAll(p => p == null);
         spawnedPickups.Add(pickup);
 
         GameFX.Sparkle(position + Vector3.up * 0.2f, Color.white);
-        ShowMessage(prefab == Game.ammoPickupPrefab ? "Supply drop: ammo crate!" : "Supply drop: med kit!");
+        ShowMessage(ammo ? "Supply drop: ammo crate!" : "Supply drop: med kit!");
         return pickup;
     }
 
@@ -79,7 +74,7 @@ public class PickupManager : GameSystem
         if (!zombie.IsBoss && Random.value < dropChance)
         {
             PowerUpType type = (PowerUpType)Random.Range(0, 4);
-            PowerUpPickup powerUp = PowerUpPickup.Spawn(type, zombie.transform.position + Vector3.up * 0.9f);
+            PowerUpPickup powerUp = PowerUpPickup.Spawn(type, new Vector3(zombie.transform.position.x, ARWorld.FloorY + PowerUpPickup.Hover, zombie.transform.position.z));
             spawnedPickups.Add(powerUp.gameObject);
             ShowMessage(PowerUpPickup.DisplayName(type) + " dropped!");
         }
@@ -185,6 +180,12 @@ public class PickupManager : GameSystem
         if (powerUp != null)
         {
             powerUp.Collect();
+            return true;
+        }
+        StoryItem story = other.GetComponentInParent<StoryItem>();
+        if (story != null)
+        {
+            story.Collect();
             return true;
         }
         SalvagePickup salvage = other.GetComponentInParent<SalvagePickup>();

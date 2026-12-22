@@ -129,7 +129,8 @@ public static class ScreenPreview
         // nothing may change on its own while the pictures are taken
         game.enabled = false;
         // on a slow computer the run outlasts the idle timer, and RESTING would cover the buttons
-        foreach (IdleGuard guard in Object.FindObjectsByType<IdleGuard>(FindObjectsInactive.Include)) guard.enabled = false;
+        // removed, not just switched off: on a slow start it may already be showing RESTING, and removing it takes that down too
+        foreach (IdleGuard guard in Object.FindObjectsByType<IdleGuard>(FindObjectsInactive.Include)) Object.DestroyImmediate(guard);
 
         lens = new GameObject("PreviewCamera").AddComponent<Camera>();
         lens.transform.position = Vector3.up * 1000f;
@@ -207,16 +208,46 @@ public static class ScreenPreview
             dots[i].color = Color.red;
         }
         yield return Capture("12-fight");
-        // salvage the dead dropped, on the floor in front of the player
+
+        // the radio talking during the fight
+        Call(game.Story, "Show", "MIRA", "Are you OK? I heard screaming in your street. Call me back!");
+        for (float end = Time.realtimeSinceStartup + 0.6f; Time.realtimeSinceStartup < end;) yield return null;
+        yield return Capture("12e-radio");
+        Get<CanvasGroup>(game.Story, "fade").alpha = 0f;
+        game.Story.GetType().GetField("showUntil", Hidden).SetValue(game.Story, 0f);
+
+        // things on the floor: the floor is where the AR camera stands, less its height, so the
+        // phone's camera is put by the lens for these, and the lens looks down at the floor ahead
+        Camera phone = Camera.main != null ? Camera.main : lens;
+        Vector3 phoneWas = phone.transform.position;
+        Quaternion lensWas = lens.transform.rotation;
+        phone.transform.position = lens.transform.position;
+        lens.transform.rotation = Quaternion.Euler(34f, lensWas.eulerAngles.y, 0f);
+        Vector3 ahead = Quaternion.Euler(0f, lensWas.eulerAngles.y, 0f) * Vector3.forward;
+        Vector3 right = Quaternion.Euler(0f, lensWas.eulerAngles.y, 0f) * Vector3.right;
+        Vector3 floor = lens.transform.position + Vector3.down * (lens.transform.position.y - ARWorld.FloorY);
+
+        // salvage the dead dropped
         List<GameObject> pieces = new List<GameObject>();
-        Vector3 right = lens.transform.right;
         for (int i = 0; i < Salvage.Types.Length; i++)
         {
-            Vector3 spot = lens.transform.position + lens.transform.forward * (1.7f + 0.2f * (i % 2)) + right * ((i - 1.5f) * 0.42f) + Vector3.down * 0.5f;
+            Vector3 spot = floor + ahead * (1.7f + 0.2f * (i % 2)) + right * ((i - 1.5f) * 0.42f);
             pieces.Add(SalvagePickup.Spawn(Salvage.Types[i], spot).gameObject);
         }
         yield return Capture("12c-salvage");
         foreach (GameObject piece in pieces) Object.Destroy(piece);
+        pieces.Clear();
+
+        // a supply drop of each kind and two story items, standing on the floor
+        pieces.Add(SupplyDrop.Spawn(game.ammoPickupPrefab, true, floor + ahead * 1.9f - right * 0.55f, ahead));
+        pieces.Add(SupplyDrop.Spawn(game.healthPickupPrefab, false, floor + ahead * 1.9f + right * 0.55f, ahead));
+        pieces.Add(StoryItem.Spawn("Keycard", floor + ahead * 1.45f - right * 0.1f, ahead, null).gameObject);
+        pieces.Add(StoryItem.Spawn("Diary", floor + ahead * 2.5f + right * 0.05f, ahead, null).gameObject);
+        for (float end = Time.realtimeSinceStartup + 0.5f; Time.realtimeSinceStartup < end;) yield return null;
+        yield return Capture("12d-drops");
+        foreach (GameObject piece in pieces) Object.Destroy(piece);
+        phone.transform.position = phoneWas;
+        lens.transform.rotation = lensWas;
         // the level 1 scene has its own copy of the FIRE button
         yield return PressButtons(game);
         game.Flow.SetState(GameControllerScript.GameState.Intro);
@@ -241,6 +272,13 @@ public static class ScreenPreview
 
         PauseMenu pause = PauseMenu.Show(canvas, template, "Level 1: First Contact", null, null, null, null);
         yield return Capture("14-pause");
+        // pause > CONTROLS: the fight's buttons, each with a ring to drag
+        pause.gameObject.SetActive(false);
+        ControlsEditor editor = ControlsEditor.Show(canvas, template, null);
+        Call(editor, "Pick", (int?)0);
+        yield return Capture("14b-controls");
+        Call(editor, "Cancel");
+        pause.gameObject.SetActive(true);
         Call(pause, "Resume");
 
         ui.ShowCombatButtons(false);
