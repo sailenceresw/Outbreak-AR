@@ -8,12 +8,20 @@ using UnityEngine;
 public static class BuildAndroid
 {
     const string OutputPath = "Builds/Android/OutbreakAR.apk";
+    const string TestersPath = "Builds/Android/OutbreakAR-testers.apk";
     const string BundlePath = "Builds/Android/OutbreakAR.aab";
 
     [MenuItem("Build/Android APK")]
     public static void Build()
     {
         Run(OutputPath, false);
+    }
+
+    // for testers: pretend ads and a pretend shop, so every offer can be tried. No money moves.
+    [MenuItem("Build/Android APK, test ads and shop")]
+    public static void BuildForTesters()
+    {
+        Run(TestersPath, false, "OUTBREAK_TEST_MONEY");
     }
 
     // the Play Store takes an Android App Bundle, not an APK
@@ -24,7 +32,7 @@ public static class BuildAndroid
         Run(BundlePath, true);
     }
 
-    static void Run(string outputPath, bool appBundle)
+    static void Run(string outputPath, bool appBundle, params string[] defines)
     {
         EditorUserBuildSettings.buildAppBundle = appBundle;
 
@@ -48,6 +56,7 @@ public static class BuildAndroid
             locationPathName = outputPath,
             target = BuildTarget.Android,
             options = BuildOptions.None,
+            extraScriptingDefines = defines,
         };
 
         BuildReport report = BuildPipeline.BuildPlayer(options);

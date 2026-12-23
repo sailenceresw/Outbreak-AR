@@ -11,8 +11,6 @@ public class SpawnManager : GameSystem
 
     // how long a spawn spot is marked before the zombie rises
     const float SpawnWarningSeconds = 1.5f;
-    // quiet time between arrivals, on top of each level's own interval
-    const float CalmFactor = 1.5f;
 
     readonly List<ZombieController> aliveZombies = new List<ZombieController>();
     int zombiesSpawned;
@@ -170,7 +168,7 @@ public class SpawnManager : GameSystem
         if (level.objective == LevelObjective.Hunt) return;
 
         if (Time.time < nextSpawnTime || Time.time < pausedUntil) return;
-        int maxAlive = level.maxAlive + (boss != null && !boss.IsDead ? 1 : 0);
+        int maxAlive = level.maxAlive + Game.Thrill.ExtraAlive + (boss != null && !boss.IsDead ? 1 : 0);
         if (aliveZombies.Count + pendingSpawns >= maxAlive) return;
         if (level.objective != LevelObjective.Survive && zombiesSpawned >= level.zombieCount) return;
 
@@ -179,7 +177,7 @@ public class SpawnManager : GameSystem
         bool inFront = Flow.CurrentLevelIndex < Game.frontSpawnLevels;
         StartCoroutine(SpawnWithWarning(RollZombieType(), ChooseSpawnPoint(inFront)));
         zombiesSpawned++;
-        nextSpawnTime = Time.time + Random.Range(level.spawnInterval.x, level.spawnInterval.y) * CalmFactor;
+        nextSpawnTime = Time.time + Random.Range(level.spawnInterval.x, level.spawnInterval.y) * Game.Thrill.SpawnGap;
     }
 
     // where the camera faces on the floor plane, in radians (matching RingPosition's angle)
@@ -250,6 +248,12 @@ public class SpawnManager : GameSystem
         float roll = Random.value;
         float threshold = level.bruteChance;
         if (roll < threshold) return ZombieType.Brute;
+        threshold += level.riotChance;
+        if (roll < threshold) return ZombieType.Riot;
+        threshold += level.bloaterChance;
+        if (roll < threshold) return ZombieType.Bloater;
+        threshold += level.screamerChance;
+        if (roll < threshold) return ZombieType.Screamer;
         threshold += level.spitterChance;
         if (roll < threshold) return ZombieType.Spitter;
         threshold += level.crawlerChance;
@@ -291,15 +295,42 @@ public class SpawnManager : GameSystem
             else if (type == ZombieType.Brute || type == ZombieType.Boss) model = Game.bruteModel;
         }
         SiteEncounter encounter = Flow.Encounter;
-        zombie.Configure(type, Flow.Level.speedMultiplier, model, encounter == null && LevelCatalog.IsFinalBoss(Flow.CurrentLevelIndex));
+        bool finalBoss = type == ZombieType.Boss && encounter == null && LevelCatalog.IsFinalBoss(Flow.CurrentLevelIndex);
+        if (finalBoss && ZombieController.FinalBossModel != null) model = ZombieController.FinalBossModel;
+        zombie.Configure(type, Flow.Level.speedMultiplier, model, finalBoss);
 
         // rare glowing mutants of the catchable kinds; map sites are where they gather
         float chance = encounter != null ? encounter.mutantChance : Game.mutantChance;
         if (ZombieDex.Get(type).catchable && Random.value < chance) zombie.MakeMutant();
+        // the first one ever met gets a warning and a tip
+        DexEntry entry = ZombieDex.Get(type);
+        if (ZombieDex.Seen(type) == 0 && entry.type == type && entry.tip.Length > 0 && Hud != null)
+        {
+            Hud.ShowBanner("NEW: " + entry.name.ToUpper(), entry.tip, 2.5f);
+        }
         ZombieDex.RecordSeen(type);
 
         aliveZombies.Add(zombie);
         if (countsTowardLevel) zombiesSpawned++;
+        return zombie;
+    }
+
+    // one of the level's own zombies, sooner than it was due and from out of view; its spot is marked like any other
+    public void ComeFromBehind()
+    {
+        if (Flow.Level.objective != LevelObjective.Survive && zombiesSpawned >= Flow.Level.zombieCount) return;
+        StartCoroutine(SpawnWithWarning(ZombieType.Walker, ChooseSpawnPoint(false)));
+        zombiesSpawned++;
+    }
+
+    // someone who turned earlier, walking in with their name over their head
+    public ZombieController SpawnFallen(Fallen fallen)
+    {
+        bool inFront = Flow.CurrentLevelIndex < Game.frontSpawnLevels;
+        ZombieController zombie = SpawnZombie(fallen.gaveIn ? ZombieType.Runner : ZombieType.Walker, ChooseSpawnPoint(inFront), false);
+        if (zombie == null) return null;
+        zombie.MakeFallen(fallen, Game.playerHealthText != null ? Game.playerHealthText.font : null);
+        zombie.Alert();
         return zombie;
     }
 
@@ -314,10 +345,14 @@ public class SpawnManager : GameSystem
         Vector3 position = MainCamera.transform.position + forward.normalized * 5f;
 
         boss = SpawnZombie(ZombieType.Boss, position, false);
+        // a level's own boss (the riot commander) in riot armour
+        LevelDefinition level = Flow.Level;
+        if (boss != null && Flow.Encounter == null && !string.IsNullOrEmpty(level.bossName)) boss.MakeArmouredBoss(level.bossName);
         if (Hud != null)
         {
             Hud.Shake(14f);
-            Hud.ShowBanner(boss != null ? boss.DisplayName : "BOSS", "It's here.", 2f);
+            bool dinesh = Flow.Encounter == null && LevelCatalog.IsFinalBoss(Flow.CurrentLevelIndex);
+            Hud.ShowBanner(boss != null ? boss.DisplayName : "BOSS", dinesh ? "Patient Zero. Let him go." : "It's here.", 2f);
         }
         nextSpawnTime = Time.time + 4f;
     }
@@ -404,6 +439,15 @@ public class SpawnManager : GameSystem
         ZombieKilled?.Invoke(zombie);
     }
 
+    // a boss the player let live stays on his feet, does nothing more, and is gone before the next fight
+    public void SpareBoss()
+    {
+        if (boss == null) return;
+        aliveZombies.Remove(boss);
+        boss.Celebrate();
+        Destroy(boss.gameObject, 3f);
+    }
+
     // whatever is still standing collapses with the level
     public void CollapseAll()
     {
@@ -419,6 +463,15 @@ public class SpawnManager : GameSystem
         foreach (ZombieController zombie in aliveZombies)
         {
             if (zombie != null) zombie.Celebrate();
+        }
+    }
+
+    // the player got up again: back to it
+    public void ResumeAll()
+    {
+        foreach (ZombieController zombie in aliveZombies)
+        {
+            if (zombie != null) zombie.Resume();
         }
     }
 

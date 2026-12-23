@@ -2,9 +2,11 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
-public enum ZombieType { Walker, Runner, Brute, Boss, Spitter, Crawler }
+// only ever add new kinds at the end
+public enum ZombieType { Walker, Runner, Brute, Boss, Spitter, Crawler, Riot, Bloater, Screamer }
 
-public class ZombieController : MonoBehaviour
+// the later kinds (Riot, Bloater, Screamer) are in ZombieKinds.cs
+public partial class ZombieController : MonoBehaviour
 {
     // zombies walk on an imaginary floor this far below the AR camera
     public const float CameraHeightAboveFloor = 1.25f;
@@ -73,6 +75,8 @@ public class ZombieController : MonoBehaviour
     float stunnedUntil;
     // degrees the body leans back after a hit, easing back to upright
     float flinch;
+    // which way the hit turned the body, -1 to 1
+    float flinchTwist;
     Quaternion modelRestRotation = Quaternion.identity;
     int woundCount;
     const int MaxWounds = 6;
@@ -93,6 +97,9 @@ public class ZombieController : MonoBehaviour
     float weavePhase;
     // attack: a short roar and wind-up before the first claw lands
     float attackReadyTime = -1f;
+    const float PauseSeconds = 1.1f;
+    bool hasPaused;
+    float pausedUntil;
     // spitter: keeps its distance and lobs acid
     float nextSpitTime;
     const float SpitterRange = 3.6f;
@@ -185,7 +192,7 @@ public class ZombieController : MonoBehaviour
         if (flinch > 0f && animator != null)
         {
             flinch = Mathf.MoveTowards(flinch, 0f, Time.deltaTime * 60f);
-            animator.transform.localRotation = modelRestRotation * Quaternion.Euler(-flinch, 0f, 0f);
+            animator.transform.localRotation = modelRestRotation * Quaternion.Euler(-flinch, flinch * flinchTwist, 0f);
         }
     }
 
@@ -292,19 +299,62 @@ public class ZombieController : MonoBehaviour
                 baseTint = new Color(0.62f, 0.95f, 0.5f, 1f);
                 nextSpitTime = Time.time + Random.Range(2.5f, 4f);
                 break;
-            case ZombieType.Boss:
-                DisplayName = finalBoss ? "THE ABOMINATION" : "THE BRUTE KING";
+            case ZombieType.Riot:
+                DisplayName = "Riot";
                 moveState = "Z_Walk1_InPlace 0";
-                scale = finalBoss ? 2.3f : 1.8f;
+                scale = 1.05f;
+                speedFactor = 0.8f;
+                MaxHealth = 150f;
+                damagePerSecond = 14f;
+                knockbackDistance = 0.06f;
+                ScoreValue = 275;
+                stepInterval = 0.6f;
+                stepPitch = 0.85f;
+                baseTint = new Color(0.8f, 0.8f, 0.86f, 1f);
+                break;
+            case ZombieType.Bloater:
+                DisplayName = "Bloater";
+                moveState = "Z_Walk1_InPlace 0";
+                scale = 1.12f;
+                speedFactor = 0.7f;
+                animSpeed = 0.85f;
+                MaxHealth = 110f;
+                damagePerSecond = 12f;
+                knockbackDistance = 0.02f;
+                ScoreValue = 250;
+                stepInterval = 0.7f;
+                stepPitch = 0.75f;
+                // jaundiced, stretched skin
+                baseTint = new Color(0.86f, 0.9f, 0.55f, 1f);
+                break;
+            case ZombieType.Screamer:
+                DisplayName = "Screamer";
+                moveState = "Z_Walk_InPlace";
+                speedFactor = 1.05f;
+                MaxHealth = 65f;
+                damagePerSecond = 7f;
+                ScoreValue = 225;
+                stepInterval = 0.45f;
+                stepPitch = 1.1f;
+                // bruised violet around the mouth and throat
+                baseTint = new Color(0.86f, 0.76f, 0.95f, 1f);
+                break;
+            case ZombieType.Boss:
+                // the last one is Dinesh Karki, the story's patient zero, swollen by the fever but still himself
+                bool dinesh = finalBoss && modelPrefab != null && modelPrefab == FinalBossModel;
+                DisplayName = finalBoss ? "DINESH KARKI" : "THE BRUTE KING";
+                moveState = "Z_Walk1_InPlace 0";
+                scale = dinesh ? 1.7f : finalBoss ? 2.3f : 1.8f;
                 speedFactor = 0.6f;
                 animSpeed = 0.65f;
                 MaxHealth = finalBoss ? 1800f : 900f;
                 damagePerSecond = finalBoss ? 35f : 25f;
                 knockbackDistance = 0f;
-                attackRange = finalBoss ? 1.6f : 1.35f;
+                attackRange = dinesh ? 1.35f : finalBoss ? 1.6f : 1.35f;
                 ScoreValue = finalBoss ? 5000 : 2000;
                 riseDuration = 2.5f;
-                baseTint = finalBoss ? new Color(0.75f, 0.35f, 0.35f, 1f) : new Color(0.6f, 0.8f, 0.55f, 1f);
+                // his own pictures are already grey and bloodied
+                baseTint = dinesh ? (Color?)null : finalBoss ? new Color(0.75f, 0.35f, 0.35f, 1f) : new Color(0.6f, 0.8f, 0.55f, 1f);
                 nextSummonTime = Time.time + 10f;
                 stepInterval = 0.9f;
                 stepPitch = 0.55f;
@@ -326,16 +376,35 @@ public class ZombieController : MonoBehaviour
         baseAnimSpeed = animSpeed;
         if (animator != null) animator.speed = animSpeed;
         SetTint(baseTint);
+        DressForType();
     }
 
     // realistic Mixamo characters in Resources/ZombieModels, when they've been added
     static GameObject[] realisticModels;
+
+    static GameObject finalBossModel;
+    static bool finalBossLoaded;
+
+    // Dinesh Karki as a zombie, from Resources/BossModels (made by BossSetup in the editor); null without it
+    public static GameObject FinalBossModel
+    {
+        get
+        {
+            if (!finalBossLoaded)
+            {
+                finalBossModel = Resources.Load<GameObject>("BossModels/Dinesh");
+                finalBossLoaded = true;
+            }
+            return finalBossModel;
+        }
+    }
 
     // loads the models and animations while the menu is up, not when the first zombie rises
     public static void Preload()
     {
         _ = HasMixamoAnimations;
         RealisticModelFor(ZombieType.Walker);
+        _ = FinalBossModel;
     }
 
     public static GameObject RealisticModelFor(ZombieType type)
@@ -352,6 +421,7 @@ public class ZombieController : MonoBehaviour
         {
             case ZombieType.Runner:
             case ZombieType.Spitter:
+            case ZombieType.Screamer:
                 return girl;
             case ZombieType.Walker:
                 return Random.value < 0.5f ? warzombie : girl;
@@ -615,6 +685,19 @@ public class ZombieController : MonoBehaviour
         shape.radius = 0.35f;
     }
 
+    // a survivor who turned, the player's own last self or a friend's: tougher, and named
+    public void MakeFallen(Fallen fallen, TMPro.TMP_FontAsset font)
+    {
+        DisplayName = fallen.name;
+        MaxHealth *= fallen.gaveIn ? 3.5f : 2.5f;
+        zombieHealth = MaxHealth;
+        ScoreValue *= 4;
+        baseTint = new Color(1f, 0.86f, 0.62f, 1f);
+        SetTint(baseTint);
+        float top = bodyCollider != null ? bodyCollider.center.y + bodyCollider.size.y * 0.5f : 1.8f;
+        NameTag.Attach(this, fallen.name, top + 0.18f, font);
+    }
+
     // pinned by a trap: stop moving and attacking until the trap decides
     public void BeginCapture()
     {
@@ -679,6 +762,8 @@ public class ZombieController : MonoBehaviour
         if (animator != null) animator.speed = baseAnimSpeed * slow * (IsEnraged ? 1.4f : 1f);
 
         if (IsBoss) UpdateBoss(game);
+        // a screamer mid-shriek stands its ground
+        if (screaming) return;
         if (!aware && NoticesPlayer())
         {
             Notice();
@@ -686,6 +771,7 @@ public class ZombieController : MonoBehaviour
         }
         if (aware) MoveZombieTowardsCamera(slow);
         else Wander(slow);
+        if (aware && Type == ZombieType.Screamer) UpdateScreamer(game);
 
         // random groans keep the player on edge
         if (Time.time >= nextGroanTime)
@@ -717,10 +803,27 @@ public class ZombieController : MonoBehaviour
         }
     }
 
+    // a ringing noise decoy: zombies within its reach go for it instead of the player
+    static Vector3? lure;
+    static float lureRadius;
+
+    public static void SetLure(Vector3 point, float radius)
+    {
+        lure = point;
+        lureRadius = radius;
+    }
+
+    public static void ClearLure(Vector3 point)
+    {
+        if (lure.HasValue && (lure.Value - point).sqrMagnitude < 0.01f) lure = null;
+    }
+
     // move the zombie towards the camera until it is in attack range, then hurt the player
     public void MoveZombieTowardsCamera(float timeScale = 1f)
     {
-        Vector3 target = FloorPosition(mainCamera.transform.position);
+        bool lured = lure.HasValue && (lure.Value - transform.position).sqrMagnitude < lureRadius * lureRadius;
+        Vector3 goal = lured ? lure.Value : mainCamera.transform.position;
+        Vector3 target = FloorPosition(goal);
         Vector3 position = transform.position;
         position.y = target.y;
 
@@ -736,7 +839,7 @@ public class ZombieController : MonoBehaviour
         }
 
         // spitters stop at range and lob acid instead of closing in
-        if (Type == ZombieType.Spitter && distance <= SpitterRange && distance > attackRange)
+        if (!lured && Type == ZombieType.Spitter && distance <= SpitterRange && distance > attackRange)
         {
             PlayAnim(IdleState);
             if (Time.time >= nextSpitTime && Time.time >= staggerUntil) StartCoroutine(SpitAcid());
@@ -747,7 +850,31 @@ public class ZombieController : MonoBehaviour
 
         if (distance <= attackRange)
         {
+            // The first time it gets to the player it stops, head low, and its breath goes quiet. The whole story
+            // turns on why. It costs the zombie a moment and gives the player one.
+            if (!lured && !hasPaused && !IsBoss && !IsEnraged && Time.time >= rageUntil)
+            {
+                hasPaused = true;
+                pausedUntil = Time.time + PauseSeconds;
+                if (zombieAudioSource != null) zombieAudioSource.Stop();
+                GameControllerScript.Instance?.Living.OnPaused(this);
+            }
+            if (!lured && Time.time < pausedUntil)
+            {
+                PlayAnim(IdleState);
+                transform.position = position;
+                FaceCamera();
+                return;
+            }
+
             PlayAnim(attackState);
+            // clawing at the decoy hurts nobody
+            if (lured)
+            {
+                transform.position = position;
+                FacePoint(goal);
+                return;
+            }
 
             // a roar and a beat before the first claw lands, so the player can react
             if (attackReadyTime < 0f)
@@ -773,14 +900,14 @@ public class ZombieController : MonoBehaviour
             {
                 PlayAnim(moveState);
                 bool raging = IsEnraged || Time.time < rageUntil;
-                float speed = zombieSpeed * timeScale * (raging ? 1.6f : 1f);
+                float speed = zombieSpeed * timeScale * (raging ? 1.6f : 1f) * BarbedWire.SpeedAt(position);
                 position += ApproachDirection(flatOffset, distance) * speed * Time.deltaTime;
                 UpdateFootsteps(timeScale);
             }
         }
 
         transform.position = position;
-        FaceCamera();
+        FacePoint(goal);
     }
 
     // curve in from the side while far away, straighten out for the final lunge; runners weave
@@ -818,8 +945,12 @@ public class ZombieController : MonoBehaviour
 
     void FaceCamera()
     {
-        if (mainCamera == null) return;
-        Vector3 flat = mainCamera.transform.position - transform.position;
+        if (mainCamera != null) FacePoint(mainCamera.transform.position);
+    }
+
+    void FacePoint(Vector3 point)
+    {
+        Vector3 flat = point - transform.position;
         flat.y = 0f;
         if (flat.sqrMagnitude > 0.0001f) transform.rotation = Quaternion.LookRotation(flat);
     }
@@ -848,6 +979,7 @@ public class ZombieController : MonoBehaviour
         if (isDead) return false;
 
         zombieHealth -= damage;
+        if (screaming) screamCut = true;
         StopCoroutine(nameof(HitFlash));
         StartCoroutine(nameof(HitFlash));
 
@@ -873,7 +1005,9 @@ public class ZombieController : MonoBehaviour
         // stagger: small zombies stop and rock back, the big ones barely notice
         float stagger = IsBoss ? 0.04f : Type == ZombieType.Brute ? 0.1f : 0.35f;
         staggerUntil = Mathf.Max(staggerUntil, Time.time + stagger);
-        flinch = Mathf.Max(flinch, IsBoss ? 3f : Type == ZombieType.Brute ? 6f : 10f);
+        flinch = Mathf.Max(flinch, IsBoss ? 4f : Type == ZombieType.Brute ? 9f : 17f);
+        // one shoulder thrown back, never the same twice running
+        flinchTwist = (flinchTwist > 0f ? -1f : 1f) * Random.Range(0.5f, 1.1f);
         // a real hit reaction for the smaller types (crawlers are already on the floor)
         if (!IsBoss && Type != ZombieType.Brute && Type != ZombieType.Crawler)
         {
@@ -905,6 +1039,11 @@ public class ZombieController : MonoBehaviour
         isCelebrating = true;
     }
 
+    public void Resume()
+    {
+        isCelebrating = false;
+    }
+
     // killed by a level event rather than by the player
     public void Collapse()
     {
@@ -927,6 +1066,7 @@ public class ZombieController : MonoBehaviour
         bool hitFromFront = Vector3.Dot(transform.forward, hitDirection) < 0f;
         PlayAnim(hitFromFront ? DieBackState : DieForwardState);
 
+        if (Type == ZombieType.Bloater) Burst();
         if (IsBoss) GameFX.Dust(transform.position, 3f);
         GameFX.BloodPool(transform.position, transform.localScale.x);
 

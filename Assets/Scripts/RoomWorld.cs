@@ -4,27 +4,22 @@ using UnityEngine.XR.ARFoundation;
 using UnityEngine.XR.ARSubsystems;
 
 // Turns the scanned room into the outbreak: cracked, bloody concrete over the real floor, ruined brick
-// over the walls and rusted metal over tables, each at its real size and place. Real furniture the
-// phone can measure still shows in front. The phone only finds large flat surfaces, so what it
-// doesn't find stays as the camera sees it.
+// all round the room, from the wall distances RoomScan measures, and rusted metal over tables, each at
+// its real size and place. Real furniture the phone can measure still shows in front.
 public class RoomWorld : MonoBehaviour
 {
     const float RefreshSeconds = 0.5f;
     const float WallHeight = 2.4f;
-    const float MinWallWidth = 0.6f;
     const float MinTableArea = 0.12f;
     // the floor is drawn around the player and fades out, past the part that has been scanned
     const float FloorRadius = 5f;
     const float FloorSolidRadius = 3.2f;
-
-    enum Kind { Wall, Table }
 
     class Surface
     {
         public GameObject holder;
         public MeshFilter filter;
         public MeshRenderer renderer;
-        public Kind kind;
         public Vector2 size;
         public Vector3 center;
     }
@@ -32,6 +27,8 @@ public class RoomWorld : MonoBehaviour
     ARPlaneManager planes;
     Camera arCamera;
     GameObject floor;
+    MeshFilter walls;
+    int wallsVersion = -1;
     Transform root;
     Material wallMaterial;
     Material tableMaterial;
@@ -57,11 +54,18 @@ public class RoomWorld : MonoBehaviour
         arCamera = camera;
         root = new GameObject("RoomWorld").transform;
         planes = FindAnyObjectByType<ARPlaneManager>();
-        // the scenes only ask for level surfaces; walls are needed here
+        // the scenes only ask for level surfaces; walls ARCore can track help RoomScan
         if (planes != null) planes.requestedDetectionMode = PlaneDetectionMode.Horizontal | PlaneDetectionMode.Vertical;
 
         wallMaterial = NewMaterial(shader, "Room/Wall", 0.2f);
         tableMaterial = NewMaterial(shader, "Room/Metal", 0.07f);
+
+        GameObject wallRing = new GameObject("RuinedWalls");
+        wallRing.transform.SetParent(root, false);
+        walls = wallRing.AddComponent<MeshFilter>();
+        walls.mesh = new Mesh();
+        SetUpRenderer(wallRing.AddComponent<MeshRenderer>(), wallMaterial);
+        LoadProps();
 
         floor = new GameObject("RuinedFloor");
         floor.transform.SetParent(root, false);
@@ -73,6 +77,8 @@ public class RoomWorld : MonoBehaviour
     static Material NewMaterial(Shader shader, string texture, float bias)
     {
         Material material = new Material(shader) { mainTexture = Resources.Load<Texture2D>(texture) };
+        Texture2D bumps = Resources.Load<Texture2D>(texture + "_normal");
+        if (bumps != null) material.SetTexture("_BumpMap", bumps);
         material.SetFloat("_Bias", bias);
         return material;
     }
@@ -89,10 +95,14 @@ public class RoomWorld : MonoBehaviour
         if (root != null) Destroy(root.gameObject);
     }
 
+    // the screen pictures draw a fight without starting one
+    public static bool ShowForPreview;
+
     void Update()
     {
         GameControllerScript game = GameControllerScript.Instance;
-        bool show = GameSettings.RuinedRoom && game != null && game.Flow != null && game.State != GameControllerScript.GameState.Intro;
+        bool show = GameSettings.RuinedRoom && game != null && game.Flow != null
+            && (game.State != GameControllerScript.GameState.Intro || ShowForPreview);
         if (show != visible) SetVisible(show);
         if (!visible) return;
 
@@ -100,6 +110,12 @@ public class RoomWorld : MonoBehaviour
         if (Time.unscaledTime < nextRefresh) return;
         nextRefresh = Time.unscaledTime + RefreshSeconds;
         RefreshSurfaces();
+        if (RoomScan.Version != wallsVersion && ARWorld.HasRealFloor)
+        {
+            wallsVersion = RoomScan.Version;
+            BuildWalls(walls.sharedMesh);
+            PlaceProps();
+        }
     }
 
     void SetVisible(bool show)
@@ -154,10 +170,200 @@ public class RoomWorld : MonoBehaviour
                 AddQuad(triangles, ref t, a, b, a + segments, b + segments);
             }
         }
-        return NewMesh(vertices, uvs, colors, triangles);
+        return NewMesh(vertices, uvs, colors, triangles, Vector3.up);
     }
 
-    // ---------- Walls and tables ----------
+    // ---------- Walls ----------
+
+    const int WallRows = 6;
+    // metres of wall one copy of the texture covers
+    const float WallTile = 1.4f;
+
+    static readonly float[] smoothed = new float[RoomScan.Bins];
+    static readonly List<Vector3> wallVertices = new List<Vector3>();
+    static readonly List<Vector3> wallNormals = new List<Vector3>();
+    static readonly List<Vector2> wallUVs = new List<Vector2>();
+    static readonly List<Color> wallColors = new List<Color>();
+    static readonly List<int> wallTriangles = new List<int>();
+
+    // one strip all round the room: each direction RoomScan knows becomes a stretch of wall at its
+    // distance, joined to its neighbours, from the floor to ceiling height. It fades out at the top and
+    // where the next direction isn't known yet.
+    static void BuildWalls(Mesh mesh)
+    {
+        const int bins = RoomScan.Bins;
+        for (int i = 0; i < bins; i++) smoothed[i] = Smoothed(i);
+        wallVertices.Clear();
+        wallNormals.Clear();
+        wallUVs.Clear();
+        wallColors.Clear();
+        wallTriangles.Clear();
+
+        Vector3 centre = RoomScan.Centre;
+        float floorY = ARWorld.FloorY, top = floorY + WallHeight, run = 0f;
+        for (int i = 0; i < bins; i++)
+        {
+            float here = smoothed[i];
+            if (here < 0f) continue;
+            float before = smoothed[RoomScan.Wrap(i - 1)], after = smoothed[RoomScan.Wrap(i + 1)];
+            Vector3 start = centre + Edge(i) * (before > 0f ? (here + before) / 2f : here);
+            Vector3 end = centre + Edge(i + 1) * (after > 0f ? (here + after) / 2f : here);
+            start.y = end.y = 0f;
+            Vector3 along = end - start;
+            float width = along.magnitude;
+            if (width < 0.001f) continue;
+            Vector3 normal = Vector3.Cross(along, Vector3.up).normalized;
+            Vector3 toCentre = centre - start;
+            toCentre.y = 0f;
+            if (Vector3.Dot(normal, toCentre) < 0f) normal = -normal;
+
+            int first = wallVertices.Count;
+            for (int y = 0; y <= WallRows; y++)
+            {
+                float height = Mathf.Lerp(floorY, top, (float)y / WallRows);
+                for (int x = 0; x <= 1; x++)
+                {
+                    Vector3 position = x == 0 ? start : end;
+                    position.y = height;
+                    wallVertices.Add(position);
+                    wallNormals.Add(normal);
+                    wallUVs.Add(new Vector2(run + x * width, height - floorY) / WallTile);
+                    bool open = y == WallRows || (x == 0 && before < 0f) || (x == 1 && after < 0f);
+                    wallColors.Add(new Color(1f, 1f, 1f, open ? 0f : 1f));
+                }
+            }
+            for (int y = 0; y < WallRows; y++)
+            {
+                int a = first + y * 2;
+                wallTriangles.Add(a);
+                wallTriangles.Add(a + 2);
+                wallTriangles.Add(a + 1);
+                wallTriangles.Add(a + 1);
+                wallTriangles.Add(a + 2);
+                wallTriangles.Add(a + 3);
+            }
+            run += width;
+        }
+
+        mesh.Clear();
+        mesh.SetVertices(wallVertices);
+        mesh.SetNormals(wallNormals);
+        mesh.SetUVs(0, wallUVs);
+        mesh.SetColors(wallColors);
+        mesh.SetTriangles(wallTriangles, 0);
+        mesh.RecalculateBounds();
+        if (wallVertices.Count > 0) mesh.RecalculateTangents();
+    }
+
+    // one odd reading shouldn't make a dent: the middle of a direction and its two neighbours
+    static float Smoothed(int bin)
+    {
+        float here = RoomScan.Distance(bin);
+        if (here < 0f) return -1f;
+        float a = RoomScan.Distance(bin - 1), b = RoomScan.Distance(bin + 1);
+        if (a < 0f || b < 0f) return here;
+        return Mathf.Max(Mathf.Min(a, b), Mathf.Min(Mathf.Max(a, b), here));
+    }
+
+    // the line between direction bin - 1 and bin
+    static Vector3 Edge(int bin)
+    {
+        float yaw = bin * RoomScan.BinAngle * Mathf.Deg2Rad;
+        return new Vector3(Mathf.Sin(yaw), 0f, Mathf.Cos(yaw));
+    }
+
+    // ---------- Things on the walls ----------
+
+    // made in Blender by Tools~/Blender/walls.py; each sits at its own height above the floor
+    static readonly string[] PropNames = { "Pipes", "BoardedWindow", "Poster", "Vent" };
+    static readonly float[] PropHeights = { 1.3f, 0.85f, 1.1f, 0.3f };
+    // one slot every 45 degrees; two of the eight stay bare so the room doesn't look decorated
+    const int PropSlots = 8;
+    static readonly int[] SlotProp = { 0, 2, -1, 1, 3, -1, 0, -1 };
+    // the models face -Y in Blender, which arrives in Unity facing this way round
+    static readonly Quaternion PropFront = Quaternion.identity;
+    const float PropInset = 0.03f;
+
+    GameObject[] propModels;
+    Material[] propMaterials;
+    readonly Transform[] props = new Transform[PropSlots];
+
+    void LoadProps()
+    {
+        Shader shader = Resources.Load<Shader>("Shaders/RoomProp");
+        propModels = new GameObject[PropNames.Length];
+        propMaterials = new Material[PropNames.Length];
+        for (int i = 0; i < PropNames.Length; i++)
+        {
+            propModels[i] = Resources.Load<GameObject>("WallProps/" + PropNames[i]);
+            if (propModels[i] == null || shader == null) continue;
+            Renderer model = propModels[i].GetComponentInChildren<Renderer>();
+            Texture texture = model != null && model.sharedMaterial != null ? model.sharedMaterial.mainTexture : null;
+            propMaterials[i] = new Material(shader) { mainTexture = texture };
+        }
+    }
+
+    void PlaceProps()
+    {
+        const int bins = RoomScan.Bins, step = bins / PropSlots;
+        Vector3 centre = RoomScan.Centre;
+        for (int slot = 0; slot < PropSlots; slot++)
+        {
+            int kind = SlotProp[slot];
+            if (kind < 0 || propModels[kind] == null) continue;
+            int bin = slot * step + step / 2;
+            // only on a stretch of wall known on both sides, so it isn't hanging past the end of one
+            float here = smoothed[bin], left = smoothed[RoomScan.Wrap(bin - 2)], right = smoothed[RoomScan.Wrap(bin + 2)];
+            bool known = here > 0f && left > 0f && right > 0f;
+            if (!known)
+            {
+                if (props[slot] != null) props[slot].gameObject.SetActive(false);
+                continue;
+            }
+
+            Vector3 a = centre + RoomScan.Direction(bin - 2) * left, b = centre + RoomScan.Direction(bin + 2) * right;
+            Vector3 along = b - a;
+            along.y = 0f;
+            Vector3 inward = Vector3.Cross(along, Vector3.up).normalized;
+            Vector3 point = centre + RoomScan.Direction(bin) * here;
+            Vector3 toCentre = centre - point;
+            toCentre.y = 0f;
+            if (Vector3.Dot(inward, toCentre) < 0f) inward = -inward;
+            point.y = ARWorld.FloorY + PropHeights[kind];
+            Quaternion facing = Quaternion.LookRotation(inward) * PropFront;
+
+            if (props[slot] == null)
+            {
+                GameObject prop = Instantiate(propModels[kind], root);
+                foreach (Renderer r in prop.GetComponentsInChildren<Renderer>())
+                {
+                    r.sharedMaterial = propMaterials[kind];
+                    r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                    r.receiveShadows = false;
+                }
+                props[slot] = prop.transform;
+            }
+            props[slot].gameObject.SetActive(true);
+            // its back against the wall: half its depth out from it, and a little more
+            point += inward * (PropInset + HalfDepth(props[slot], facing, inward));
+            props[slot].SetPositionAndRotation(point, facing);
+        }
+    }
+
+    // how far a model reaches out from its middle in one direction, from its mesh's own box
+    static float HalfDepth(Transform prop, Quaternion facing, Vector3 direction)
+    {
+        MeshFilter mesh = prop.GetComponentInChildren<MeshFilter>();
+        if (mesh == null || mesh.sharedMesh == null) return 0.05f;
+        Transform part = mesh.transform;
+        Quaternion partRotation = facing * Quaternion.Inverse(prop.rotation) * part.rotation;
+        Vector3 local = Quaternion.Inverse(partRotation) * direction;
+        Vector3 extents = Vector3.Scale(mesh.sharedMesh.bounds.extents, part.lossyScale);
+        Vector3 offset = Vector3.Scale(mesh.sharedMesh.bounds.center, part.lossyScale);
+        return Mathf.Abs(local.x) * extents.x + Mathf.Abs(local.y) * extents.y + Mathf.Abs(local.z) * extents.z - Vector3.Dot(local, offset);
+    }
+
+    // ---------- Tables ----------
 
     void RefreshSurfaces()
     {
@@ -166,8 +372,7 @@ public class RoomWorld : MonoBehaviour
         foreach (ARPlane plane in planes.trackables)
         {
             if (plane.subsumedBy != null || plane.trackingState != TrackingState.Tracking) continue;
-            if (plane.alignment == PlaneAlignment.Vertical) UpdateSurface(plane, Kind.Wall);
-            else if (IsTable(plane)) UpdateSurface(plane, Kind.Table);
+            if (IsTable(plane)) UpdateSurface(plane);
         }
 
         gone.Clear();
@@ -186,22 +391,22 @@ public class RoomWorld : MonoBehaviour
         return plane.center.y - ARWorld.FloorY > 0.25f && plane.size.x * plane.size.y >= MinTableArea;
     }
 
-    void UpdateSurface(ARPlane plane, Kind kind)
+    void UpdateSurface(ARPlane plane)
     {
         surfaces.TryGetValue(plane.trackableId, out Surface surface);
-        if (surface != null && surface.kind == kind)
+        if (surface != null)
         {
             seen.Add(plane.trackableId);
             // rebuild only once the phone's idea of the surface has moved on
             if ((surface.size - plane.size).sqrMagnitude < 0.0025f && (surface.center - plane.center).sqrMagnitude < 0.0009f) return;
         }
 
-        Mesh mesh = kind == Kind.Wall ? WallMesh(plane) : TableMesh(plane);
+        Mesh mesh = TableMesh(plane);
         if (mesh == null) return;
 
         if (surface == null)
         {
-            surface = new Surface { holder = new GameObject(kind.ToString()) };
+            surface = new Surface { holder = new GameObject("Table") };
             surface.holder.transform.SetParent(root, false);
             surface.filter = surface.holder.AddComponent<MeshFilter>();
             surface.renderer = surface.holder.AddComponent<MeshRenderer>();
@@ -211,65 +416,11 @@ public class RoomWorld : MonoBehaviour
         {
             Destroy(surface.filter.sharedMesh);
         }
-        surface.kind = kind;
         surface.size = plane.size;
         surface.center = plane.center;
         surface.filter.sharedMesh = mesh;
-        SetUpRenderer(surface.renderer, kind == Kind.Wall ? wallMaterial : tableMaterial);
+        SetUpRenderer(surface.renderer, tableMaterial);
         seen.Add(plane.trackableId);
-    }
-
-    // as wide as the phone has seen, but always from the floor up to ceiling height: the phone rarely
-    // catches a whole plain wall
-    static Mesh WallMesh(ARPlane plane)
-    {
-        if (!ARWorld.HasRealFloor || plane.boundary.Length < 3) return null;
-        Vector3 normal = plane.normal;
-        normal.y = 0f;
-        if (normal.sqrMagnitude < 0.01f) return null;
-        Vector3 along = Vector3.Cross(Vector3.up, normal.normalized);
-
-        Vector3 center = plane.center;
-        float left = float.MaxValue, right = float.MinValue, top = ARWorld.FloorY + WallHeight;
-        foreach (Vector2 point in plane.boundary)
-        {
-            Vector3 world = plane.transform.TransformPoint(new Vector3(point.x, 0f, point.y));
-            float offset = Vector3.Dot(world - center, along);
-            left = Mathf.Min(left, offset);
-            right = Mathf.Max(right, offset);
-            top = Mathf.Max(top, world.y);
-        }
-        if (right - left < MinWallWidth) return null;
-
-        const int columns = 10, rows = 8;
-        Vector3[] vertices = new Vector3[(columns + 1) * (rows + 1)];
-        Vector2[] uvs = new Vector2[vertices.Length];
-        Color[] colors = new Color[vertices.Length];
-        int[] triangles = new int[columns * rows * 6];
-        for (int y = 0, i = 0; y <= rows; y++)
-        {
-            float height = Mathf.Lerp(ARWorld.FloorY, top, (float)y / rows);
-            for (int x = 0; x <= columns; x++, i++)
-            {
-                float offset = Mathf.Lerp(left, right, (float)x / columns);
-                Vector3 position = center + along * offset;
-                position.y = height;
-                vertices[i] = position;
-                uvs[i] = new Vector2(offset, height - ARWorld.FloorY) / 1.4f;
-                // soft at the sides and top, where the scan ran out
-                bool edge = x == 0 || x == columns || y == rows;
-                colors[i] = new Color(1f, 1f, 1f, edge ? 0f : 1f);
-            }
-        }
-        for (int y = 0, t = 0; y < rows; y++)
-        {
-            for (int x = 0; x < columns; x++)
-            {
-                int a = y * (columns + 1) + x;
-                AddQuad(triangles, ref t, a, a + 1, a + columns + 1, a + columns + 2);
-            }
-        }
-        return NewMesh(vertices, uvs, colors, triangles);
     }
 
     // the exact outline the phone traced; plane outlines are always convex, so a fan fills them
@@ -294,7 +445,7 @@ public class RoomWorld : MonoBehaviour
             triangles[i * 3 + 1] = i + 1;
             triangles[i * 3 + 2] = (i + 1) % count + 1;
         }
-        return NewMesh(vertices, uvs, colors, triangles);
+        return NewMesh(vertices, uvs, colors, triangles, Vector3.up);
     }
 
     // ---------- Mesh helpers ----------
@@ -309,10 +460,14 @@ public class RoomWorld : MonoBehaviour
         triangles[t++] = d;
     }
 
-    static Mesh NewMesh(Vector3[] vertices, Vector2[] uvs, Color[] colors, int[] triangles)
+    // flat surfaces: one normal for all, and tangents for the bumps
+    static Mesh NewMesh(Vector3[] vertices, Vector2[] uvs, Color[] colors, int[] triangles, Vector3 normal)
     {
-        Mesh mesh = new Mesh { vertices = vertices, uv = uvs, colors = colors, triangles = triangles };
+        Vector3[] normals = new Vector3[vertices.Length];
+        for (int i = 0; i < normals.Length; i++) normals[i] = normal;
+        Mesh mesh = new Mesh { vertices = vertices, normals = normals, uv = uvs, colors = colors, triangles = triangles };
         mesh.RecalculateBounds();
+        mesh.RecalculateTangents();
         return mesh;
     }
 }

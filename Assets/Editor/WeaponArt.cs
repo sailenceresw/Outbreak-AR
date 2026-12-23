@@ -94,6 +94,8 @@ public static class WeaponArt
         Directory.CreateDirectory(IconFolder);
         foreach (WeaponId id in System.Enum.GetValues(typeof(WeaponId)))
         {
+            // Blender draws these itself (Tools~/Blender/guns.py)
+            if (WeaponModels.FromBlender(id)) continue;
             GameObject variant = null;
             GameObject model;
             if (id == WeaponId.Pistol)

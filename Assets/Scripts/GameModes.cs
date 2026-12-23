@@ -38,6 +38,10 @@ public static class GameModes
         level.bruteChance = wave >= 3 ? Mathf.Min(0.04f + wave * 0.015f, 0.2f) : 0f;
         level.spitterChance = wave >= 2 ? Mathf.Min(0.05f + wave * 0.015f, 0.18f) : 0f;
         level.crawlerChance = wave >= 2 ? 0.1f : 0f;
+        level.bloaterChance = wave >= 3 ? 0.06f : 0f;
+        level.screamerChance = wave >= 5 ? 0.05f : 0f;
+        level.riotChance = wave >= 6 ? Mathf.Min(0.04f + wave * 0.008f, 0.12f) : 0f;
+        level.FitChances();
         level.hordeEvents = wave >= 4;
         float interval = Mathf.Max(2.6f - wave * 0.12f, 0.9f);
         level.spawnInterval = new Vector2(interval * 0.7f, interval * 1.3f);

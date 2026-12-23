@@ -55,7 +55,8 @@ public class IdleGuard : MonoBehaviour
 
         float idle = Time.unscaledTime - lastActiveTime;
         if (idle > PauseAfterSeconds && game.IsPlaying && !PauseMenu.IsOpen) game.UI.OpenPauseMenu();
-        if (idle > RestAfterSeconds) Rest();
+        // the first night asks the player to hold still
+        if (idle > RestAfterSeconds && !game.Night.Running) Rest();
     }
 
     void Rest()
@@ -132,6 +133,8 @@ public class IdleGuard : MonoBehaviour
         Canvas canvas = overlay.GetComponent<Canvas>();
         canvas.renderMode = RenderMode.ScreenSpaceOverlay;
         canvas.sortingOrder = 1000;
+        // TextMesh Pro reads each letter's size from these; the scene's canvas passes them too
+        canvas.additionalShaderChannels = AdditionalCanvasShaderChannels.TexCoord1 | AdditionalCanvasShaderChannels.Normal | AdditionalCanvasShaderChannels.Tangent;
         CanvasScaler scaler = overlay.GetComponent<CanvasScaler>();
         ScreenLayout.Apply(scaler);
 

@@ -12,17 +12,8 @@ public class DexMenu : MonoBehaviour
 
     public static DexMenu Show(Canvas canvas, TMP_Text template, Action onClosed)
     {
-        GameObject panel = new GameObject("DexMenu", typeof(RectTransform));
-        RectTransform root = panel.GetComponent<RectTransform>();
-        root.SetParent(canvas.transform, false);
-        Stretch(root, Vector2.zero, Vector2.one);
-        root.SetAsLastSibling();
-
-        Image dim = panel.AddComponent<Image>();
-        dim.sprite = GameFX.WhiteSprite;
-        dim.color = new Color(0.02f, 0.02f, 0.03f, 1f);
-
-        DexMenu menu = panel.AddComponent<DexMenu>();
+        RectTransform root = UIKit.Screen(canvas, "DexMenu");
+        DexMenu menu = root.gameObject.AddComponent<DexMenu>();
         menu.template = template;
         menu.onClosed = onClosed;
         menu.Build(root);
@@ -36,94 +27,59 @@ public class DexMenu : MonoBehaviour
 
     void Build(RectTransform root)
     {
-        TMP_Text title = NewText(root, "ZOMBIE-DEX", 40f, FontStyles.Bold, new Vector2(0f, 0.9f), new Vector2(1f, 0.98f));
-        title.characterSpacing = 8f;
-        title.color = new Color(0.4f, 0.95f, 1f);
-
-        NewText(root, ZombieDex.SpeciesCaught + " / " + ZombieDex.CatchableSpecies + " kinds caught     " +
-            "<color=#66E6FF>" + Inventory.Count(ItemId.Trap) + " traps</color>", 22f, FontStyles.Normal,
-            new Vector2(0f, 0.845f), new Vector2(1f, 0.9f));
+        RectTransform body = UIKit.Header(root, template, "ZOMBIE-DEX", Close, out TMP_Text status);
+        status.text = ZombieDex.SpeciesCaught + " of " + ZombieDex.CatchableSpecies + " kinds caught    <color=#78C2F2>" + Inventory.Count(ItemId.Trap) + " traps</color>";
 
         DexEntry[] entries = ZombieDex.Entries;
         const int columns = 3;
         int rows = Mathf.CeilToInt(entries.Length / (float)columns);
-        for (int i = 0; i < entries.Length; i++)
-        {
-            int column = i % columns;
-            int row = i / columns;
-            float top = 0.84f - row * (0.7f / rows);
-            float bottom = top - 0.7f / rows + 0.01f;
-            AddCard(root, entries[i], new Vector2(0.04f + column * 0.31f, bottom), new Vector2(0.34f + column * 0.31f, top - 0.01f));
-        }
-
-        Button close = UIStyle.NewButton(root, template, "CLOSE", UIStyle.Blood, 24f, Close);
-        UIStyle.AddIcon(close, "Back");
-        Stretch((RectTransform)close.transform, new Vector2(0.4f, 0.03f), new Vector2(0.6f, 0.125f));
+        for (int i = 0; i < entries.Length; i++) AddCard(body, entries[i], i, columns, rows);
     }
 
-    void AddCard(RectTransform root, DexEntry entry, Vector2 min, Vector2 max)
+    void AddCard(RectTransform body, DexEntry entry, int index, int columns, int rows)
     {
-        GameObject card = new GameObject(entry.name, typeof(RectTransform));
-        RectTransform rect = card.GetComponent<RectTransform>();
-        rect.SetParent(root, false);
-        Stretch(rect, min, max);
-
         int seen = ZombieDex.Seen(entry.type);
         int caught = ZombieDex.Caught(entry.type);
         int mutants = ZombieDex.MutantsCaught(entry.type);
         Color rarityColor = ZombieDex.RarityColor(entry.rarity);
         bool known = seen > 0 || caught > 0;
 
-        UIStyle.AddPanel(card, known ? new Color(0.09f, 0.11f, 0.12f, 0.96f) : new Color(0.05f, 0.05f, 0.06f, 0.96f));
+        RectTransform card = UIKit.Card(body, entry.name, Vector2.zero, Vector2.one, known ? UIStyle.PanelLight : UIStyle.Panel, UIStyle.Line);
+        UIKit.PlaceInGrid(card, index, columns, rows);
 
-        // coloured stripe along the top shows the rarity
-        GameObject stripe = new GameObject("Rarity", typeof(RectTransform));
-        RectTransform stripeRect = stripe.GetComponent<RectTransform>();
-        stripeRect.SetParent(rect, false);
-        Stretch(stripeRect, new Vector2(0.06f, 0.9f), new Vector2(0.94f, 0.93f));
-        Image stripeImage = stripe.AddComponent<Image>();
-        stripeImage.sprite = GameFX.WhiteSprite;
-        stripeImage.color = known ? rarityColor : new Color(0.25f, 0.25f, 0.25f);
-        stripeImage.raycastTarget = false;
+        // the portrait fills the left side, cropped by the card: the zombie itself once seen, a black silhouette
+        // until then; a caught mutant swaps in its purple portrait
+        RectTransform frame = UIKit.Rect(card, "Portrait", Vector2.zero, new Vector2(0.38f, 1f));
+        frame.offsetMin = new Vector2(3f, 3f);
+        frame.offsetMax = new Vector2(0f, -3f);
+        UIKit.Fill(frame.gameObject, known ? new Color(rarityColor.r, rarityColor.g, rarityColor.b, 0.1f) : new Color(1f, 1f, 1f, 0.03f)).raycastTarget = false;
+        frame.gameObject.AddComponent<RectMask2D>();
+        // the pictures have a wide empty border, so they're drawn larger than the frame
+        UIKit.Picture(frame, Portrait(entry.type, mutants > 0), new Vector2(-0.5f, -0.2f), new Vector2(1.5f, 1.2f),
+            known ? Color.white : new Color(0f, 0f, 0f, 0.9f));
+        // a stripe down the edge of the picture shows the rarity
+        RectTransform stripe = UIKit.Rect(card, "Rarity", new Vector2(0.38f, 0f), new Vector2(0.38f, 1f));
+        stripe.offsetMin = new Vector2(0f, 3f);
+        stripe.offsetMax = new Vector2(5f, -3f);
+        UIKit.Fill(stripe.gameObject, known ? rarityColor : UIStyle.Track).raycastTarget = false;
 
-        TMP_Text name = NewText(rect, known ? entry.name.ToUpper() : "???", 26f, FontStyles.Bold, new Vector2(0.05f, 0.74f), new Vector2(0.95f, 0.88f));
-        name.enableAutoSizing = true;
-        name.fontSizeMin = 16f;
-        name.fontSizeMax = 26f;
+        const float left = 0.43f;
+        TMP_Text name = UIKit.Heading(card, template, known ? entry.name.ToUpper() : "UNKNOWN", 34f, TextAlignmentOptions.MidlineLeft, new Vector2(left, 0.73f), new Vector2(0.97f, 0.96f));
+        name.textWrappingMode = TextWrappingModes.NoWrap;
+        UIKit.AutoSize(name, 18f);
+        if (!known) name.color = UIStyle.Dim;
 
-        // the portrait on the left: the zombie itself once seen, a black silhouette until then;
-        // a caught mutant swaps in its purple portrait
-        Sprite portrait = Portrait(entry.type, mutants > 0);
-        if (portrait != null)
-        {
-            GameObject picture = new GameObject("Portrait", typeof(RectTransform));
-            RectTransform pictureRect = picture.GetComponent<RectTransform>();
-            pictureRect.SetParent(rect, false);
-            Stretch(pictureRect, new Vector2(0.02f, 0.03f), new Vector2(0.46f, 0.74f));
-            Image image = picture.AddComponent<Image>();
-            image.sprite = portrait;
-            image.preserveAspect = true;
-            image.raycastTarget = false;
-            image.color = known ? Color.white : new Color(0f, 0f, 0f, 0.92f);
-        }
+        string rarity = "<color=#" + ColorUtility.ToHtmlStringRGB(Color.Lerp(rarityColor, UIStyle.Bone, known ? 0.15f : 0.4f)) + ">" + entry.rarity + "</color>";
+        string count = !known ? string.Empty
+            : !entry.catchable ? "    can't be trapped"
+            : "    caught " + caught + (mutants > 0 ? "    <color=#C99BFF>" + mutants + (mutants == 1 ? " mutant" : " mutants") + "</color>" : string.Empty);
+        TMP_Text stats = UIKit.Text(card, template, rarity + count, 23f, TextAlignmentOptions.MidlineLeft, new Vector2(left, 0.56f), new Vector2(0.97f, 0.73f));
+        stats.textWrappingMode = TextWrappingModes.NoWrap;
+        UIKit.AutoSize(stats, 14f);
 
-        TMP_Text rarity = NewText(rect, entry.rarity.ToString().ToUpper(), 16f, FontStyles.Bold, new Vector2(0.48f, 0.6f), new Vector2(0.97f, 0.72f));
-        rarity.color = known ? rarityColor : new Color(0.4f, 0.4f, 0.4f);
-        rarity.characterSpacing = 4f;
-
-        string stats = !entry.catchable ? (known ? "<color=#FFB040>Can't be trapped</color>" : string.Empty)
-            : "Caught  <b>" + caught + "</b>" + (mutants > 0 ? "\n<color=#C080FF>Mutant  x" + mutants + "</color>" : "\n<color=#555555>Mutant not found</color>");
-        TMP_Text statsText = NewText(rect, stats, 18f, FontStyles.Normal, new Vector2(0.48f, 0.36f), new Vector2(0.97f, 0.6f));
-        statsText.enableAutoSizing = true;
-        statsText.fontSizeMin = 12f;
-        statsText.fontSizeMax = 18f;
-
-        TMP_Text description = NewText(rect, known ? entry.description : "Not encountered yet.", 15f, FontStyles.Normal,
-            new Vector2(0.48f, 0.04f), new Vector2(0.97f, 0.36f));
-        description.color = new Color(1f, 1f, 1f, 0.6f);
-        description.enableAutoSizing = true;
-        description.fontSizeMin = 10f;
-        description.fontSizeMax = 15f;
+        TMP_Text description = UIKit.Text(card, template, known ? entry.description : "Not met yet.", 23f, TextAlignmentOptions.TopLeft, new Vector2(left, 0.06f), new Vector2(0.97f, 0.53f));
+        description.color = UIStyle.Dim;
+        UIKit.AutoSize(description, 14f);
     }
 
     // rendered from the 3D models in the editor (Tools > Outbreak > Render Dex Portraits)
@@ -139,31 +95,5 @@ public class DexMenu : MonoBehaviour
         Action closed = onClosed;
         Destroy(gameObject);
         closed?.Invoke();
-    }
-
-    TMP_Text NewText(RectTransform parent, string value, float size, FontStyles style, Vector2 min, Vector2 max)
-    {
-        TMP_Text text = Instantiate(template, parent, false);
-        text.name = "Label";
-        foreach (Transform child in text.transform) Destroy(child.gameObject);
-        Stretch(text.rectTransform, min, max);
-        text.rectTransform.pivot = new Vector2(0.5f, 0.5f);
-        text.text = value;
-        text.fontSize = size;
-        text.enableAutoSizing = false;
-        text.fontStyle = style;
-        text.alignment = TextAlignmentOptions.Center;
-        text.color = Color.white;
-        text.richText = true;
-        text.raycastTarget = false;
-        text.textWrappingMode = TextWrappingModes.Normal;
-        return text;
-    }
-
-    static void Stretch(RectTransform rect, Vector2 min, Vector2 max)
-    {
-        rect.anchorMin = min;
-        rect.anchorMax = max;
-        rect.offsetMin = rect.offsetMax = Vector2.zero;
     }
 }

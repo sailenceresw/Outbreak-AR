@@ -30,6 +30,14 @@ public class UIController : GameSystem
     GameObject trapButton;
     TMP_Text trapCount;
     CanvasGroup trapFade;
+    // sets down the chosen gadget; its small arrow picks the next one
+    GameObject gadgetButton;
+    TMP_Text gadgetCount;
+    TMP_Text gadgetLabel;
+    Image gadgetIcon;
+    CanvasGroup gadgetFade;
+    ItemId shownGadget = (ItemId)(-1);
+    int shownGadgetCount = -1;
     GameObject missionsButton;
     TMP_Text missionsButtonLabel;
     // pause during fights, home after a run
@@ -78,15 +86,16 @@ public class UIController : GameSystem
     // the fight's buttons go away when a run ends
     void OnStateChanged(GameState state)
     {
-        if (state != GameState.Won && state != GameState.Lost) return;
+        if (state != GameState.Won && state != GameState.Lost && state != GameState.Turned) return;
         SetActiveSafe(Game.shootButton, false);
         SetActiveSafe(leftFireButton, false);
         SetActiveSafe(swapButton, false);
         SetActiveSafe(grenadeButton, false);
         SetActiveSafe(trapButton, false);
+        SetActiveSafe(gadgetButton, false);
         SetActiveSafe(reloadButton, false);
         SetActiveSafe(aimButton, false);
-        if (state == GameState.Lost) SetActiveSafe(Game.gun, false);
+        if (state == GameState.Lost || state == GameState.Turned) SetActiveSafe(Game.gun, false);
     }
 
     // ---------- Setup ----------
@@ -96,11 +105,14 @@ public class UIController : GameSystem
     {
         Canvas scene = SceneCanvas;
         if (scene != null) ScreenLayout.Apply(scene.rootCanvas.GetComponent<CanvasScaler>());
+        // before anything is copied from it, so every label in the game gets the same font
+        UIStyle.ApplyFont(Game.playerHealthText);
         PlaceShootButton();
         CreateSwapButton();
         CreateLeftFireButton();
         CreateGrenadeButton();
         CreateTrapButton();
+        CreateGadgetButton();
         CreateReloadButton();
         CreateAimButton();
         CreateMissionsButton();
@@ -161,6 +173,7 @@ public class UIController : GameSystem
         if (Hud != null) Hud.SetTwoGuns(heavyUnlocked);
         SetActiveSafe(grenadeButton, true);
         SetActiveSafe(trapButton, true);
+        SetActiveSafe(gadgetButton, true);
         SetActiveSafe(reloadButton, true);
         SetActiveSafe(aimButton, true);
     }
@@ -175,8 +188,8 @@ public class UIController : GameSystem
 
         SetActiveSafe(leftFireButton, Game.shootButton != null && Game.shootButton.activeSelf);
 
-        // the HUD belongs to fights; the home and scan screens stay clean
-        if (Hud != null) Hud.SetVisible(state != GameState.Intro && state != GameState.Scanning);
+        // the HUD belongs to fights; the home and scan screens stay clean, and a zombie has no use for it
+        if (Hud != null) Hud.SetVisible(state != GameState.Intro && state != GameState.Scanning && state != GameState.Turned && state != GameState.Night);
 
         // the home screen has its own missions button; this one is for the end-of-run screens
         bool runOver = state == GameState.Lost || state == GameState.Won;
@@ -234,12 +247,14 @@ public class UIController : GameSystem
         {
             bool bossAlive = Spawner.BossAlive;
             bool hordeActive = Spawner.HordeActive;
-            float targetPitch = state == GameState.Lost ? 0.6f
+            float targetPitch = state == GameState.Lost || state == GameState.Turned ? 0.6f
                 : bossAlive ? 1.12f
-                : hordeActive ? 1.06f
+                : Game.Thrill.Rushing ? 1.14f
+                : hordeActive || Game.Thrill.Peaking ? 1.06f
                 : Pickups.CryoActive ? 0.85f
                 : 1f;
-            float targetVolume = state == GameState.Lost ? baseMusicVolume * 0.5f
+            float targetVolume = state == GameState.Night ? 0f
+                : state == GameState.Lost || state == GameState.Turned ? baseMusicVolume * 0.5f
                 : bossAlive || hordeActive ? Mathf.Min(baseMusicVolume * 1.3f, 1f)
                 : baseMusicVolume;
             // people are talking
@@ -310,7 +325,7 @@ public class UIController : GameSystem
             {
                 shownOtherWeapon = other;
                 shownOtherRounds = otherRounds;
-                swapButtonLabel.text = other.name.ToUpper() + "\n<size=150%>" + otherRounds + "</size>";
+                swapButtonLabel.text = ShortGunName(other) + "\n<size=150%>" + otherRounds + "</size>";
             }
         }
         if (reloadRing != null && reloadButton.activeSelf)
@@ -334,6 +349,20 @@ public class UIController : GameSystem
                 shownGrenades = grenades;
                 grenadeCount.text = grenades.ToString();
                 grenadeFade.alpha = grenades > 0 ? 1f : 0.5f;
+            }
+        }
+        if (gadgetCount != null && gadgetButton.activeSelf)
+        {
+            ItemId gadget = Game.Gadgets.Selected;
+            int held = Inventory.Count(gadget);
+            if (gadget != shownGadget || held != shownGadgetCount)
+            {
+                shownGadget = gadget;
+                shownGadgetCount = held;
+                gadgetCount.text = held.ToString();
+                gadgetFade.alpha = held > 0 ? 1f : 0.5f;
+                if (gadgetLabel != null) gadgetLabel.text = GadgetSystem.ShortName(gadget);
+                if (gadgetIcon != null) gadgetIcon.sprite = UIStyle.Icon(gadget.ToString());
             }
         }
         if (trapCount != null && trapButton.activeSelf)
@@ -432,7 +461,7 @@ public class UIController : GameSystem
             homeScreen = HomeScreen.Show(canvas.rootCanvas, Game.playerHealthText,
                 () => Flow.ChooseLevel(GameProgress.UnlockedLevel), OpenMap, ShowLevelPicker,
                 Progression.OpenMissionBoard, OpenShop, OpenDex,
-                () => Scenes.StartEncounter(GameModes.Endless()), () => Scenes.StartEncounter(GameModes.Hunt()));
+                () => Scenes.StartEncounter(GameModes.Endless()), () => Scenes.StartEncounter(GameModes.Hunt()), OpenStore, Game.Night.Choose);
         }
         homeScreen.SetVisible(true);
     }
@@ -468,7 +497,10 @@ public class UIController : GameSystem
         DexMenu.Show(canvas.rootCanvas, Game.playerHealthText, null);
     }
 
-    void OpenShop()
+    void OpenShop() => OpenShop(false);
+    void OpenStore() => OpenShop(true);
+
+    void OpenShop(bool store)
     {
         Canvas canvas = SceneCanvas;
         if (canvas == null) return;
@@ -476,7 +508,7 @@ public class UIController : GameSystem
         {
             Weapons.LoadEquipped();
             RefreshHomeScreen();
-        });
+        }, store);
     }
 
     public void OpenPauseMenu()
@@ -497,7 +529,8 @@ public class UIController : GameSystem
         TMP_FontAsset font = playerHealthText.font;
         foreach (TMP_Text text in playerHealthText.canvas.rootCanvas.GetComponentsInChildren<TMP_Text>(true))
         {
-            if (text.font != font) text.font = font;
+            // titles keep their own
+            if (!UIStyle.IsGameFont(text.font)) text.font = font;
         }
     }
 
@@ -522,11 +555,17 @@ public class UIController : GameSystem
     {
         RectTransform parent = CanvasRoot();
         if (parent == null) return;
-        Button button = UIStyle.NewButton(parent, Game.playerHealthText, "HOME", UIStyle.Blood, 28f, Scenes.GoHome);
+        Button button = UIStyle.NewButton(parent, Game.playerHealthText, "HOME", UIStyle.Steel, 30f, () =>
+        {
+            // leaving the scan screen isn't the end of a fight
+            if (Flow.State == GameState.Scanning) Scenes.GoHome();
+            else Earning.Between(Scenes.GoHome);
+        });
         RectTransform rect = (RectTransform)button.transform;
         rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0f);
-        rect.sizeDelta = new Vector2(300f, 90f);
-        rect.anchoredPosition = new Vector2(-400f, 40f);
+        // HOME, the share button and MISSIONS fit side by side even on a 4:3 tablet
+        rect.sizeDelta = new Vector2(260f, 90f);
+        rect.anchoredPosition = new Vector2(-360f, 40f);
         homeButton = button.gameObject;
         homeButton.SetActive(false);
     }
@@ -546,21 +585,23 @@ public class UIController : GameSystem
             if (text.GetComponentInParent<Button>(true) != null) continue;
             text.color = Color.white;
             text.fontStyle |= FontStyles.Bold;
-            text.text = "Move the phone slowly over the floor,\nthen the walls. Press START when ready.";
+            text.text = "Turn all the way round, slowly: floor, then walls.\nGreen on the ring means that side is mapped.";
         }
+        ScanGuide.Attach(Game.scanPrompt, Game.playerHealthText);
     }
 
     // replace the template's flat ellipse buttons and black bands with the game's style
     void StyleSceneButtons()
     {
         StyleFightButtons();
-        StyleButtonObject(missionsButton, UIStyle.Gold);
+        StyleButtonObject(missionsButton, UIStyle.Steel);
         StyleScanText();
 
         foreach (GameObject prompt in new[] { Game.greetingPrompt, Game.scanPrompt, Game.youLostPrompt, Game.youWonPrompt })
         {
             if (prompt == null) continue;
-            foreach (Button button in prompt.GetComponentsInChildren<Button>(true)) UIStyle.StyleButton(button, UIStyle.Toxic);
+            // START, RESTART: the one thing to do on these screens
+            foreach (Button button in prompt.GetComponentsInChildren<Button>(true)) UIStyle.Primary(button, UIStyle.Blood);
             foreach (Image image in prompt.GetComponentsInChildren<Image>(true))
             {
                 // dark backing panels, not the buttons we just styled
@@ -579,17 +620,18 @@ public class UIController : GameSystem
     // round and see-through, so the fight shows between the thumbs
     void StyleFightButtons()
     {
-        Color cyan = new Color(0.3f, 0.9f, 1f);
+        Color cyan = UIStyle.XP;
         StyleRound(Game.shootButton, UIStyle.Blood, "Ammo", "FIRE");
         StyleRound(leftFireButton, UIStyle.Blood, "Ammo", "FIRE");
         StyleRound(aimButton, UIStyle.Gold, "Fire", "AIM");
         StyleRound(reloadButton, Color.white, "Swap", "RELOAD");
         StyleRound(grenadeButton, UIStyle.Toxic, "Grenade", "GRENADE");
         StyleRound(trapButton, cyan, "Trap", "TRAP");
+        StyleRound(gadgetButton, UIStyle.Gold, Game.Gadgets.Selected.ToString(), GadgetSystem.ShortName(Game.Gadgets.Selected));
         if (Game.shootButton != null)
         {
             TMP_Text label = Game.shootButton.GetComponentInChildren<TMP_Text>(true);
-            if (label != null) label.fontSize = 24f;
+            if (label != null) label.fontSize = 28f;
         }
         if (aimButton != null)
         {
@@ -606,6 +648,15 @@ public class UIController : GameSystem
             trapCount = UIStyle.AddCount(trapButton.GetComponent<Button>(), cyan);
             trapFade = trapButton.AddComponent<CanvasGroup>();
         }
+        if (gadgetButton != null)
+        {
+            gadgetCount = UIStyle.AddCount(gadgetButton.GetComponent<Button>(), UIStyle.Gold);
+            gadgetFade = gadgetButton.AddComponent<CanvasGroup>();
+            gadgetLabel = gadgetButton.GetComponentInChildren<TMP_Text>(true);
+            Transform icon = gadgetButton.transform.Find("Icon");
+            gadgetIcon = icon != null ? icon.GetComponent<Image>() : null;
+            AddGadgetCycle(gadgetButton.transform);
+        }
         if (reloadButton != null)
         {
             // fills around the button while the gun reloads
@@ -621,18 +672,22 @@ public class UIController : GameSystem
         if (swapButton != null)
         {
             UIStyle.StyleButton(swapButton.GetComponent<Button>(), UIStyle.Steel);
-            swapButton.GetComponent<Image>().color = new Color(0.05f, 0.06f, 0.06f, 0.6f);
+            swapButton.GetComponent<Image>().color = new Color(UIStyle.Ink.r, UIStyle.Ink.g, UIStyle.Ink.b, 0.6f);
         }
         if (swapButtonLabel != null)
         {
             swapButtonLabel.enableAutoSizing = false;
-            swapButtonLabel.fontSize = 13f;
+            swapButtonLabel.font = Game.playerHealthText != null ? Game.playerHealthText.font : swapButtonLabel.font;
+            swapButtonLabel.fontSize = 19f;
             swapButtonLabel.characterSpacing = 0f;
             swapButtonLabel.alignment = TextAlignmentOptions.Center;
             swapButtonLabel.textWrappingMode = TextWrappingModes.NoWrap;
             swapButtonLabel.overflowMode = TextOverflowModes.Truncate;
         }
     }
+
+    // "Pump Shotgun" is too long for the small box: its last word is enough beside the full name in the gun box
+    static string ShortGunName(WeaponDefinition weapon) => weapon.name.Substring(weapon.name.LastIndexOf(' ') + 1);
 
     static void StyleRound(GameObject target, Color accent, string icon, string label)
     {
@@ -670,7 +725,7 @@ public class UIController : GameSystem
     void CreateMissionsButton()
     {
         missionsButton = CloneShootButton("MissionsButton", Progression.OpenMissionBoard, new Vector2(0.5f, 0f),
-            new Vector2(400f, 40f), new Vector2(300f, 90f), "MISSIONS", out missionsButtonLabel);
+            new Vector2(360f, 40f), new Vector2(260f, 90f), "MISSIONS", out missionsButtonLabel);
         if (missionsButton != null)
         {
             Image background = missionsButton.GetComponent<Image>();
@@ -678,34 +733,24 @@ public class UIController : GameSystem
         }
     }
 
-    // under the right thumb; the rest of the fight's buttons are in an arc around it
+    // under the right thumb; where every round button sits is in ControlLayout, and the player can move them
     void PlaceShootButton()
     {
         if (Game.shootButton == null) return;
-        PlaceRound((RectTransform)Game.shootButton.transform, 1f, new Vector2(-190f, 215f), 190f);
+        ControlLayout.Place(ControlLayout.Fire, (RectTransform)Game.shootButton.transform);
     }
 
-    // the position is the button's centre, from the bottom corner on that side
-    static void PlaceRound(RectTransform rect, float side, Vector2 centre, float size)
-    {
-        rect.anchorMin = rect.anchorMax = new Vector2(side, 0f);
-        rect.pivot = new Vector2(0.5f, 0.5f);
-        rect.localScale = Vector3.one;
-        rect.sizeDelta = new Vector2(size, size);
-        rect.anchoredPosition = centre;
-    }
-
-    GameObject NewRoundButton(string name, UnityEngine.Events.UnityAction onClick, float side, Vector2 centre, float size)
+    GameObject NewRoundButton(string name, UnityEngine.Events.UnityAction onClick, string layoutKey)
     {
         GameObject button = CloneShootButton(name, onClick, Vector2.zero, Vector2.zero, Vector2.zero, string.Empty, out _);
-        if (button != null) PlaceRound((RectTransform)button.transform, side, centre, size);
+        if (button != null) ControlLayout.Place(layoutKey, (RectTransform)button.transform);
         return button;
     }
 
     // for shooting with the left hand while the right one aims or throws
     void CreateLeftFireButton()
     {
-        leftFireButton = NewRoundButton("LeftFireButton", Weapons.Shoot, 0f, new Vector2(150f, 260f), 140f);
+        leftFireButton = NewRoundButton("LeftFireButton", Weapons.Shoot, ControlLayout.LeftFire);
     }
 
     // beside the gun in the hands, over the health bar
@@ -717,23 +762,58 @@ public class UIController : GameSystem
 
     void CreateGrenadeButton()
     {
-        grenadeButton = NewRoundButton("GrenadeButton", Weapons.ThrowGrenade, 1f, new Vector2(-360f, 270f), 120f);
+        grenadeButton = NewRoundButton("GrenadeButton", Weapons.ThrowGrenade, ControlLayout.Grenade);
     }
 
     // throws a containment trap at the zombie under the crosshair
     void CreateTrapButton()
     {
-        trapButton = NewRoundButton("TrapButton", Capture.ThrowTrap, 1f, new Vector2(-290f, 405f), 110f);
+        trapButton = NewRoundButton("TrapButton", Capture.ThrowTrap, ControlLayout.Trap);
+    }
+
+    // the turret, mine, decoy or wire the player has chosen
+    void CreateGadgetButton()
+    {
+        gadgetButton = NewRoundButton("GadgetButton", Game.Gadgets.Deploy, ControlLayout.Gadget);
+    }
+
+    // a small arrow on the gadget button's top-left edge (the count sits top-right) that moves on to the next gadget
+    void AddGadgetCycle(Transform button)
+    {
+        GameObject cycle = new GameObject("NextGadget", typeof(RectTransform));
+        RectTransform rect = cycle.GetComponent<RectTransform>();
+        rect.SetParent(button, false);
+        rect.anchorMin = new Vector2(-0.12f, 0.72f);
+        rect.anchorMax = new Vector2(0.28f, 1.12f);
+        rect.offsetMin = rect.offsetMax = Vector2.zero;
+        Image background = cycle.AddComponent<Image>();
+        background.sprite = UIStyle.Circle;
+        background.color = new Color(0.2f, 0.15f, 0.03f, 0.9f);
+        Button press = cycle.AddComponent<Button>();
+        press.targetGraphic = background;
+        press.onClick.AddListener(() => { Game.Gadgets.Cycle(); shownGadget = (ItemId)(-1); });
+
+        GameObject arrow = new GameObject("Arrow", typeof(RectTransform));
+        RectTransform arrowRect = arrow.GetComponent<RectTransform>();
+        arrowRect.SetParent(rect, false);
+        arrowRect.anchorMin = new Vector2(0.2f, 0.2f);
+        arrowRect.anchorMax = new Vector2(0.8f, 0.8f);
+        arrowRect.offsetMin = arrowRect.offsetMax = Vector2.zero;
+        Image arrowImage = arrow.AddComponent<Image>();
+        arrowImage.sprite = UIStyle.Icon("Swap");
+        arrowImage.preserveAspect = true;
+        arrowImage.raycastTarget = false;
+        arrowImage.color = UIStyle.Gold;
     }
 
     void CreateReloadButton()
     {
-        reloadButton = NewRoundButton("ReloadButton", Weapons.Reload, 1f, new Vector2(-365f, 125f), 110f);
+        reloadButton = NewRoundButton("ReloadButton", Weapons.Reload, ControlLayout.Reload);
     }
 
     void CreateAimButton()
     {
-        aimButton = NewRoundButton("AimButton", Weapons.ToggleAim, 1f, new Vector2(-135f, 400f), 125f);
+        aimButton = NewRoundButton("AimButton", Weapons.ToggleAim, ControlLayout.Aim);
     }
 
     // extra buttons are cloned from the shoot button so they match the scene's style

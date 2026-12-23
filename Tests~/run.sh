@@ -8,7 +8,11 @@ out="$(mktemp -d)"
 
 sources=("$tests/UnityStubs.cs" "$tests/TestRunner.cs" "$tests/LevelCatalogTests.cs" "$tests/GameProgressTests.cs"
          "$tests/RunPerksTests.cs" "$tests/StoryScriptTests.cs" "$root/Assets/Scripts/LevelCatalog.cs" "$root/Assets/Scripts/StoryScript.cs" "$root/Assets/Scripts/RunPerks.cs"
-         "$root/Assets/Scripts/Arsenal.cs" "$root/Assets/Scripts/Game/Magazine.cs")
+         "$root/Assets/Scripts/Arsenal.cs" "$root/Assets/Scripts/Game/Magazine.cs"
+         "$tests/SalvageTests.cs" "$root/Assets/Scripts/Salvage.cs" "$root/Assets/Scripts/Inventory.cs"
+         "$tests/FightLinesTests.cs" "$root/Assets/Scripts/FightLines.cs"
+         "$tests/GunMotionTests.cs" "$root/Assets/Scripts/Game/GunMotion.cs"
+         "$tests/StoryChoicesTests.cs" "$root/Assets/Scripts/StoryChoices.cs" "$tests/LiveLinesTests.cs" "$root/Assets/Scripts/LiveLines.cs" "$tests/HoldTests.cs" "$root/Assets/Scripts/HoldAngle.cs" "$tests/StalkerTests.cs" "$root/Assets/Scripts/Night/StalkerMind.cs" "$tests/ThrillTests.cs" "$root/Assets/Scripts/Game/Thrill.cs" "$root/Assets/Scripts/LevelStars.cs" "$tests/MoneyTests.cs" "$root/Assets/Scripts/Money/Products.cs" "$root/Assets/Scripts/Money/AdRules.cs" "$root/Assets/Scripts/GunFinish.cs" "$tests/InfectionTests.cs" "$root/Assets/Scripts/Game/Infection.cs" "$root/Assets/Scripts/FallenSelf.cs")
 # challenge codes arrive with the share feature; test them once the script exists
 if [ -f "$root/Assets/Scripts/ShareChallenge.cs" ]; then
   sources+=("$tests/ShareChallengeTests.cs" "$root/Assets/Scripts/ShareChallenge.cs")

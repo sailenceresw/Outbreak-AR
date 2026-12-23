@@ -3,20 +3,27 @@ using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
 
-// Title screen shown over the camera: survivor card plus Play, Levels, Missions, Shop and Settings.
+// Title screen over the burning street: the horde and the title on the left, the next level and PLAY under the
+// right thumb with the other modes above it, and a dock of menus along the bottom left.
 public class HomeScreen : MonoBehaviour
 {
     TMP_Text template;
-    TMP_Text levelText;
-    TMP_Text detailText;
-    TMP_Text playLabel;
-    TMP_Text missionsLabel;
-    TMP_Text dexLabel;
-    TMP_Text mapLabel;
-    TMP_Text endlessLabel;
-    Image avatarImage;
+    TMP_Text nameText;
+    TMP_Text rankText;
+    TMP_Text pointsText;
+    TMP_Text chapterText;
+    TMP_Text nextText;
+    TMP_Text storyText;
+    TMP_Text endlessNote;
+    TMP_Text dexNote;
+    TMP_Text missionsBadge;
+    RectTransform avatarFrame;
+    Action onStore, onNight;
+    TMP_Text supplyText;
+    GameObject proButton, crateBadge;
     Image xpFill;
     RectTransform root;
+    RectTransform page;
     GameObject settingsPanel;
 
     const float IdleAfterSeconds = 2f;
@@ -31,6 +38,8 @@ public class HomeScreen : MonoBehaviour
     {
         if (Input.touchCount > 0 || Input.GetMouseButton(0)) lastTouchTime = Time.unscaledTime;
         GameSettings.SetMenuIdle(Time.unscaledTime - lastTouchTime > IdleAfterSeconds);
+        // the phone's back button closes the settings like BACK does
+        if (settingsPanel != null && PauseMenu.BackPressed()) Destroy(settingsPanel);
     }
 
     void OnDisable()
@@ -39,7 +48,7 @@ public class HomeScreen : MonoBehaviour
     }
 
     public static HomeScreen Show(Canvas canvas, TMP_Text template, Action onPlay, Action onMap,
-        Action onLevels, Action onMissions, Action onShop, Action onDex, Action onEndless, Action onHunt)
+        Action onLevels, Action onMissions, Action onShop, Action onDex, Action onEndless, Action onHunt, Action onStore = null, Action onNight = null)
     {
         GameObject panel = new GameObject("HomeScreen", typeof(RectTransform));
         RectTransform rect = panel.GetComponent<RectTransform>();
@@ -50,144 +59,284 @@ public class HomeScreen : MonoBehaviour
         HomeScreen home = panel.AddComponent<HomeScreen>();
         home.template = template;
         home.root = rect;
+        home.onStore = onStore;
+        home.onNight = onNight;
         home.Build(onPlay, onMap, onLevels, onMissions, onShop, onDex, onEndless, onHunt);
         home.Refresh();
         return home;
     }
 
+    // where the picture ends and the menu begins, as a fraction of the width
+    const float Split = 0.6f;
+    const float Edge = ScreenLayout.SideMargin, Bottom = 30f;
+
     void Build(Action onPlay, Action onMap, Action onLevels, Action onMissions, Action onShop, Action onDex, Action onEndless, Action onHunt)
     {
-        // darken the camera behind the menu so it reads, but keep the room visible
-        RawImage shade = NewShade(new Vector2(0f, 0f), new Vector2(1f, 1f), new Color(0f, 0f, 0f, 0.55f));
+        BuildPicture();
+
+        // everything above the picture rises into place together
+        page = UIKit.Rect(root, "Page", Vector2.zero, Vector2.one);
+        TMP_Text title = UIKit.Heading(page, template, "OUTBREAK", 128f, TextAlignmentOptions.TopLeft, new Vector2(0f, 1f), new Vector2(Split, 1f));
+        title.rectTransform.offsetMin = new Vector2(Edge, -190f);
+        title.rectTransform.offsetMax = new Vector2(0f, -10f);
+        UIKit.AutoSize(title, 60f);
+        title.textWrappingMode = TextWrappingModes.NoWrap;
+        title.color = new Color(0.93f, 0.17f, 0.11f);
+        title.characterSpacing = 1f;
+        StyleLogo(title);
+        TMP_Text subtitle = UIKit.Text(page, template, "The dead are in your room.", 30f, TextAlignmentOptions.TopLeft, new Vector2(0f, 1f), new Vector2(Split, 1f));
+        subtitle.rectTransform.offsetMin = new Vector2(Edge + 4f, -232f);
+        subtitle.rectTransform.offsetMax = new Vector2(0f, -194f);
+
+        BuildProfile();
+        BuildSupply();
+        BuildNextLevel(onPlay, onMap, onEndless, onHunt);
+        BuildDock(onLevels, onMissions, onShop, onDex);
+        UIEnter.Play(gameObject, page);
+    }
+
+    // a burning street at night (rendered in Blender by Tools~/Blender/backdrop.py) with the horde walking at the
+    // player; without the street the camera shows through, darkened so the menu reads
+    void BuildPicture()
+    {
+        bool backdrop = UIStyle.AddBackdrop(root, 1f) != null;
+        RawImage shade = NewShade(Vector2.zero, Vector2.one, new Color(0f, 0f, 0f, backdrop ? 0.5f : 0.55f), backdrop ? 0.05f : 0.35f);
         shade.raycastTarget = true;
 
-        // key art: a horde rendered from the game's zombies, rising behind the menu
+        // key art rendered from the game's zombies, close enough that the dock covers their knees
         Sprite hordeArt = Resources.Load<Sprite>("Art/HomeHorde");
         if (hordeArt != null)
         {
-            GameObject art = new GameObject("KeyArt", typeof(RectTransform));
-            RectTransform artRect = art.GetComponent<RectTransform>();
-            artRect.SetParent(root, false);
-            Stretch(artRect, new Vector2(-0.02f, 0f), new Vector2(0.5f, 0.66f));
-            Image artImage = art.AddComponent<Image>();
-            artImage.sprite = hordeArt;
-            artImage.preserveAspect = true;
-            artImage.raycastTarget = false;
-            artImage.color = new Color(1f, 1f, 1f, 0.85f);
+            Image art = UIKit.Picture(root, hordeArt, new Vector2(0f, 1f), new Vector2(0f, 1f), new Color(1f, 0.93f, 0.86f, 1f));
+            art.name = "KeyArt";
+            RectTransform rect = art.rectTransform;
+            rect.pivot = new Vector2(0f, 1f);
+            rect.sizeDelta = new Vector2(850f, 850f * hordeArt.rect.height / hordeArt.rect.width);
+            rect.anchoredPosition = new Vector2(0f, 64f);
         }
-
-        // logo: a faint biohazard emblem behind the title, which glows blood red over a dark outline
-        Sprite emblem = UIStyle.Icon("Outbreak");
-        if (emblem != null)
-        {
-            GameObject mark = new GameObject("Emblem", typeof(RectTransform));
-            RectTransform markRect = mark.GetComponent<RectTransform>();
-            markRect.SetParent(root, false);
-            Stretch(markRect, new Vector2(0.1f, 0.66f), new Vector2(0.4f, 0.98f));
-            Image markImage = mark.AddComponent<Image>();
-            markImage.sprite = emblem;
-            markImage.preserveAspect = true;
-            markImage.raycastTarget = false;
-            markImage.color = new Color(0.75f, 0.1f, 0.08f, 0.22f);
-        }
-
-        TMP_Text title = NewText(root, "OUTBREAK", 76f, FontStyles.Bold, new Vector2(0.02f, 0.76f), new Vector2(0.48f, 0.93f));
-        title.color = UIStyle.Blood;
-        title.characterSpacing = 12f;
-        StyleLogo(title);
-        TMP_Text subtitle = NewText(root, "A R   Z O M B I E   S U R V I V A L", 20f, FontStyles.Bold, new Vector2(0.02f, 0.69f), new Vector2(0.48f, 0.76f));
-        subtitle.color = new Color(1f, 1f, 1f, 0.75f);
-
-        // survivor card
-        GameObject card = new GameObject("SurvivorCard", typeof(RectTransform));
-        RectTransform cardRect = card.GetComponent<RectTransform>();
-        cardRect.SetParent(root, false);
-        Stretch(cardRect, new Vector2(0.05f, 0.44f), new Vector2(0.45f, 0.66f));
-        Image cardImage = UIStyle.AddPanel(card, UIStyle.Panel);
-
-        // tapping the card opens the full profile
-        Button cardButton = card.AddComponent<Button>();
-        cardButton.targetGraphic = cardImage;
-        cardButton.onClick.AddListener(OpenProfile);
-
-        RectTransform avatarRect = NewRectIn(cardRect, "Avatar", new Vector2(0.03f, 0.12f), new Vector2(0.19f, 0.88f));
-        avatarImage = avatarRect.gameObject.AddComponent<Image>();
-        avatarImage.preserveAspect = true;
-        avatarImage.raycastTarget = false;
-
-        levelText = NewText(cardRect, string.Empty, 28f, FontStyles.Bold, new Vector2(0.2f, 0.6f), new Vector2(0.97f, 0.92f));
-        GameObject bar = new GameObject("XPBar", typeof(RectTransform));
-        RectTransform barRect = bar.GetComponent<RectTransform>();
-        barRect.SetParent(cardRect, false);
-        Stretch(barRect, new Vector2(0.22f, 0.44f), new Vector2(0.95f, 0.54f));
-        Image track = bar.AddComponent<Image>();
-        track.sprite = GameFX.WhiteSprite;
-        track.color = new Color(1f, 1f, 1f, 0.12f);
-        GameObject fill = new GameObject("Fill", typeof(RectTransform));
-        RectTransform fillRect = fill.GetComponent<RectTransform>();
-        fillRect.SetParent(barRect, false);
-        Stretch(fillRect, Vector2.zero, Vector2.one);
-        xpFill = fill.AddComponent<Image>();
-        xpFill.sprite = GameFX.WhiteSprite;
-        xpFill.type = Image.Type.Filled;
-        xpFill.fillMethod = Image.FillMethod.Horizontal;
-        xpFill.color = UIStyle.XP;
-        detailText = NewText(cardRect, string.Empty, 19f, FontStyles.Normal, new Vector2(0.2f, 0.06f), new Vector2(0.97f, 0.4f));
-
-        // the two ways to play first and largest, then a grid of the rest
-        Button play = AddButton("PLAY", UIStyle.Blood, 40f, 0.74f, 0.95f, onPlay, icon: "Play");
-        playLabel = play.GetComponentInChildren<TMP_Text>();
-        Button map = AddButton("WORLD MAP", UIStyle.Toxic, 30f, 0.565f, 0.72f, onMap, icon: "Map");
-        mapLabel = map.GetComponentInChildren<TMP_Text>();
-        endlessLabel = AddButton("ENDLESS", new Color(0.95f, 0.35f, 0.15f), 22f, 0.435f, 0.545f, onEndless, 0.51f, 0.725f, "Shockwave").GetComponentInChildren<TMP_Text>();
-        AddButton("HUNT", new Color(0.85f, 0.2f, 0.2f), 22f, 0.435f, 0.545f, onHunt, 0.735f, 0.95f, "Radar");
-        AddButton("LEVELS", UIStyle.Steel, 22f, 0.305f, 0.415f, onLevels, 0.51f, 0.725f, "Levels");
-        missionsLabel = AddButton("MISSIONS", UIStyle.Gold, 22f, 0.305f, 0.415f, onMissions, 0.735f, 0.95f, "Missions").GetComponentInChildren<TMP_Text>();
-        AddButton("SHOP", UIStyle.Gold, 22f, 0.175f, 0.285f, onShop, 0.51f, 0.725f, "Shop");
-        dexLabel = AddButton("ZOMBIE-DEX", new Color(0.3f, 0.9f, 1f), 22f, 0.175f, 0.285f, onDex, 0.735f, 0.95f, "Dex").GetComponentInChildren<TMP_Text>();
-        AddButton("STORY", UIStyle.Blood, 20f, 0.05f, 0.155f, OpenStory, 0.51f, 0.725f, "Missions");
-        AddButton("SETTINGS", UIStyle.Steel, 20f, 0.05f, 0.155f, ShowSettings, 0.735f, 0.95f, "Settings");
-
-        TMP_Text hint = NewText(root, "Find a clear floor space. Zombies will rise from it.", 18f, FontStyles.Normal, new Vector2(0.05f, 0.03f), new Vector2(0.45f, 0.1f));
-        hint.color = new Color(1f, 1f, 1f, 0.55f);
+        // dark on the right for the menu, along the bottom for the dock and a little behind the title
+        NewFade(new Vector2(0.3f, 0f), Vector2.one, 0.93f, false);
+        NewFade(Vector2.zero, new Vector2(1f, 0.42f), 0.95f, true);
     }
 
-    // a dark outline and a soft red glow underneath, on this text's own material copy
+    // top right: who's playing, how far they are, and what they can spend; opens the profile
+    void BuildProfile()
+    {
+        RectTransform card = UIKit.Card(page, "SurvivorCard", new Vector2(Split, 1f), Vector2.one, UIStyle.Panel, UIStyle.Line);
+        card.offsetMin = new Vector2(0f, -130f);
+        card.offsetMax = new Vector2(-Edge - 104f, -26f);
+        Image face = card.GetComponent<Image>();
+        face.raycastTarget = true;
+        Button open = card.gameObject.AddComponent<Button>();
+        open.targetGraphic = face;
+        open.onClick.AddListener(OpenProfile);
+        card.gameObject.AddComponent<UIPress>();
+
+        avatarFrame = UIKit.Rect(card, "Avatar", new Vector2(0.035f, 0.12f), new Vector2(0.205f, 0.88f));
+        nameText = UIKit.Heading(card, template, string.Empty, 32f, TextAlignmentOptions.MidlineLeft, new Vector2(0.24f, 0.5f), new Vector2(0.7f, 0.95f));
+        nameText.textWrappingMode = TextWrappingModes.NoWrap;
+        UIKit.AutoSize(nameText, 20f);
+        rankText = UIKit.Text(card, template, string.Empty, 22f, TextAlignmentOptions.MidlineLeft, new Vector2(0.24f, 0.22f), new Vector2(0.62f, 0.52f));
+        rankText.textWrappingMode = TextWrappingModes.NoWrap;
+        UIKit.AutoSize(rankText, 13f);
+        rankText.color = UIStyle.Dim;
+        xpFill = UIKit.Bar(card, new Vector2(0.24f, 0.12f), new Vector2(0.96f, 0.19f), UIStyle.XP);
+        pointsText = UIKit.Text(card, template, string.Empty, 30f, TextAlignmentOptions.MidlineRight, new Vector2(0.64f, 0.24f), new Vector2(0.96f, 0.95f));
+        pointsText.textWrappingMode = TextWrappingModes.NoWrap;
+        UIKit.AutoSize(pointsText, 16f);
+        pointsText.lineSpacing = -14f;
+
+        Button settings = NewButton(page, string.Empty, UIStyle.Steel, ShowSettings, "Settings");
+        RectTransform rect = (RectTransform)settings.transform;
+        rect.anchorMin = rect.anchorMax = rect.pivot = Vector2.one;
+        rect.sizeDelta = new Vector2(90f, 104f);
+        rect.anchoredPosition = new Vector2(-Edge, -26f);
+    }
+
+    // left of the profile: what the player can spend, a + for more, and PRO while they don't have it
+    void BuildSupply()
+    {
+        // on a squarer screen the title needs the whole row, so these go under it
+        bool wide = root.rect.width > 1400f;
+        RectTransform row = UIKit.Rect(page, "Supply", new Vector2(wide ? Split : 0f, 1f), new Vector2(wide ? Split : 0f, 1f));
+        row.pivot = new Vector2(wide ? 1f : 0f, 1f);
+        row.sizeDelta = new Vector2(400f, 64f);
+        row.anchoredPosition = wide ? new Vector2(-24f, -26f) : new Vector2(Edge, -252f);
+
+        RectTransform chip = UIKit.Card(row, "Chip", new Vector2(wide ? 0.32f : 0f, 0f), new Vector2(wide ? 1f : 0.68f, 1f), UIStyle.Panel, UIStyle.Gold);
+        UIKit.Picture(chip, UIStyle.Icon("Cache"), new Vector2(0.06f, 0.18f), new Vector2(0.24f, 0.82f), UIStyle.Gold);
+        supplyText = UIKit.Heading(chip, template, string.Empty, 32f, TextAlignmentOptions.Midline, new Vector2(0.24f, 0f), new Vector2(0.76f, 1f));
+        supplyText.textWrappingMode = TextWrappingModes.NoWrap;
+        UIKit.AutoSize(supplyText, 18f);
+        if (Earning.HasAnything && onStore != null)
+        {
+            Button more = NewButton(chip, "+", UIStyle.Gold, onStore, null);
+            UIStyle.Primary(more, UIStyle.Gold);
+            more.GetComponentInChildren<TMP_Text>().fontSize = 40f;
+            UIKit.Stretch((RectTransform)more.transform, new Vector2(0.77f, 0f), Vector2.one);
+        }
+        if (!Earning.HasShop || onStore == null) return;
+        Button pro = NewButton(row, "PRO", UIStyle.Gold, onStore, null);
+        pro.GetComponentInChildren<TMP_Text>().fontSize = 30f;
+        UIStyle.AddSheen(pro);
+        UIKit.Stretch((RectTransform)pro.transform, new Vector2(wide ? 0f : 0.72f, 0f), new Vector2(wide ? 0.28f : 1f, 1f));
+        proButton = pro.gameObject;
+    }
+
+    // right: the briefing for the next level, the other ways to play, and PLAY under the thumb
+    void BuildNextLevel(Action onPlay, Action onMap, Action onEndless, Action onHunt)
+    {
+        chapterText = SideText(26f, 610f, 576f, false);
+        chapterText.color = UIStyle.Gold;
+        nextText = SideText(70f, 578f, 486f, true);
+        nextText.textWrappingMode = TextWrappingModes.NoWrap;
+        UIKit.AutoSize(nextText, 32f);
+        storyText = SideText(25f, 482f, 392f, false);
+        UIKit.AutoSize(storyText, 18f);
+        storyText.color = UIStyle.Dim;
+
+        RectTransform modes = UIKit.Rect(page, "Modes", new Vector2(Split, 0f), new Vector2(1f, 0f));
+        modes.offsetMin = new Vector2(0f, Bottom + 150f + 16f);
+        modes.offsetMax = new Vector2(-Edge, Bottom + 150f + 16f + 172f);
+        AddMode(modes, 0, "NIGHT 1", NightOne.Done ? Instinct.Name(NightOne.Nature) : "No gun. Your room", "Home", UIStyle.Blood, onNight);
+        AddMode(modes, 1, "MAP", "Walk to outbreaks", "Map", UIStyle.Toxic, onMap);
+        endlessNote = AddMode(modes, 2, "ENDLESS", string.Empty, "Shockwave", UIStyle.Gold, onEndless);
+        AddMode(modes, 3, "HUNT", "Find the hidden", "Radar", UIStyle.XP, onHunt);
+
+        Button play = NewButton(page, "PLAY", UIStyle.Blood, onPlay, "Play");
+        play.GetComponentInChildren<TMP_Text>().fontSize = 66f;
+        UIStyle.Primary(play, UIStyle.Blood);
+        UIStyle.AddSheen(play);
+        RectTransform rect = (RectTransform)play.transform;
+        rect.anchorMin = new Vector2(Split, 0f);
+        rect.anchorMax = new Vector2(1f, 0f);
+        rect.offsetMin = new Vector2(0f, Bottom);
+        rect.offsetMax = new Vector2(-Edge, Bottom + 150f);
+    }
+
+    // a line of the briefing, between two heights above the bottom edge
+    TMP_Text SideText(float size, float top, float bottom, bool heading)
+    {
+        Vector2 min = new Vector2(Split, 0f), max = new Vector2(1f, 0f);
+        TMP_Text text = heading
+            ? UIKit.Heading(page, template, string.Empty, size, TextAlignmentOptions.TopLeft, min, max)
+            : UIKit.Text(page, template, string.Empty, size, TextAlignmentOptions.TopLeft, min, max);
+        text.rectTransform.offsetMin = new Vector2(2f, bottom);
+        text.rectTransform.offsetMax = new Vector2(-Edge, top);
+        return text;
+    }
+
+    TMP_Text AddMode(RectTransform row, int index, string label, string note, string icon, Color accent, Action onClick)
+    {
+        Button button = NewButton(row, string.Empty, accent, onClick, null);
+        button.name = label;
+        UIKit.PlaceInGrid((RectTransform)button.transform, index, 4, 1, 1f, 12f);
+        UIKit.Picture(button.transform, UIStyle.Icon(icon), new Vector2(0.1f, 0.46f), new Vector2(0.9f, 0.9f), accent);
+        TMP_Text name = UIKit.Heading((RectTransform)button.transform, template, label, 26f, TextAlignmentOptions.Center, new Vector2(0.04f, 0.23f), new Vector2(0.96f, 0.46f));
+        name.textWrappingMode = TextWrappingModes.NoWrap;
+        UIKit.AutoSize(name, 15f);
+        TMP_Text detail = UIKit.Text((RectTransform)button.transform, template, note, 21f, TextAlignmentOptions.Center, new Vector2(0.04f, 0.06f), new Vector2(0.96f, 0.24f));
+        detail.textWrappingMode = TextWrappingModes.NoWrap;
+        UIKit.AutoSize(detail, 13f);
+        detail.color = UIStyle.Dim;
+        // on a tablet the tiles are too narrow for a second line anyone could read
+        detail.gameObject.SetActive(root.rect.width > 1400f);
+        return detail;
+    }
+
+    // bottom left: every other menu in one strip
+    void BuildDock(Action onLevels, Action onMissions, Action onShop, Action onDex)
+    {
+        RectTransform dock = UIKit.Card(page, "Dock", Vector2.zero, new Vector2(Split - 0.03f, 0f), UIStyle.Panel, UIStyle.Line);
+        dock.offsetMin = new Vector2(Edge, Bottom);
+        dock.offsetMax = new Vector2(0f, Bottom + 150f);
+        AddTab(dock, 0, "LEVELS", "Levels", onLevels);
+        AddTab(dock, 1, "STORY", "Story", OpenStory);
+        RectTransform missions = AddTab(dock, 2, "MISSIONS", "Missions", onMissions);
+        RectTransform shop = AddTab(dock, 3, "SHOP", "Shop", onShop);
+        dexNote = AddTab(dock, 4, "ZOMBIES", "Dex", onDex).GetComponentInChildren<TMP_Text>();
+
+        // how many finished missions are waiting to be claimed
+        RectTransform badge = UIKit.Rect(missions, "Badge", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f));
+        badge.sizeDelta = new Vector2(36f, 36f);
+        badge.anchoredPosition = new Vector2(40f, -30f);
+        Image disc = badge.gameObject.AddComponent<Image>();
+        disc.sprite = UIStyle.Circle;
+        disc.color = UIStyle.Gold;
+        disc.raycastTarget = false;
+        missionsBadge = UIKit.Heading(badge, template, string.Empty, 22f, TextAlignmentOptions.Center, Vector2.zero, Vector2.one);
+        missionsBadge.color = UIStyle.Ink;
+
+        // a free crate is waiting in the store
+        RectTransform free = UIKit.Card(shop, "Free", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), UIStyle.Toxic, Color.clear);
+        free.sizeDelta = new Vector2(66f, 32f);
+        free.anchoredPosition = new Vector2(48f, -26f);
+        UIKit.Heading(free, template, "FREE", 20f, TextAlignmentOptions.Center, Vector2.zero, Vector2.one).color = UIStyle.Ink;
+        crateBadge = free.gameObject;
+    }
+
+    const int Tabs = 5;
+
+    RectTransform AddTab(RectTransform dock, int index, string label, string icon, Action onClick)
+    {
+        RectTransform tab = UIKit.Rect(dock, label, new Vector2(index / (float)Tabs, 0f), new Vector2((index + 1f) / Tabs, 1f));
+        // clear, but it takes the press for the whole cell
+        Image face = UIKit.Fill(tab.gameObject, Color.clear);
+        Button button = tab.gameObject.AddComponent<Button>();
+        button.targetGraphic = face;
+        button.onClick.AddListener(() =>
+        {
+            GameAudio.Play(GameAudio.Pickup, 0.5f, 0.9f);
+            onClick?.Invoke();
+        });
+        tab.gameObject.AddComponent<UIPress>();
+
+        UIKit.Picture(tab, UIStyle.Icon(icon), new Vector2(0.2f, 0.42f), new Vector2(0.8f, 0.86f), UIStyle.Bone);
+        TMP_Text name = UIKit.Heading(tab, template, label, 24f, TextAlignmentOptions.Center, new Vector2(0.04f, 0.1f), new Vector2(0.96f, 0.38f));
+        name.textWrappingMode = TextWrappingModes.NoWrap;
+        UIKit.AutoSize(name, 14f);
+        if (index > 0)
+        {
+            RectTransform line = UIKit.Rect(dock, "Line", new Vector2(index / (float)Tabs, 0.2f), new Vector2(index / (float)Tabs, 0.8f));
+            line.sizeDelta = new Vector2(2f, 0f);
+            UIKit.Fill(line.gameObject, UIStyle.Line).raycastTarget = false;
+        }
+        return tab;
+    }
+
+    // a dark outline, so the red holds against the fire
     static void StyleLogo(TMP_Text title)
     {
-        Material material = title.fontMaterial;
-        title.outlineWidth = 0.18f;
-        title.outlineColor = new Color32(10, 0, 0, 255);
-        if (material.HasProperty(ShaderUtilities.ID_UnderlayColor))
-        {
-            material.EnableKeyword(ShaderUtilities.Keyword_Underlay);
-            material.SetColor(ShaderUtilities.ID_UnderlayColor, new Color(1f, 0.05f, 0.02f, 0.75f));
-            material.SetFloat(ShaderUtilities.ID_UnderlaySoftness, 0.85f);
-            material.SetFloat(ShaderUtilities.ID_UnderlayDilate, 0.4f);
-        }
+        title.outlineWidth = 0.12f;
+        title.outlineColor = new Color32(12, 2, 0, 255);
     }
 
     public void Refresh()
     {
         int level = PlayerProfile.Level;
-        levelText.text = PlayerProfile.Name.ToUpper() + "  <color=#5AB4FF>LV " + level + "</color>  <size=60%><color=#FFC832>" +
-            PlayerProfile.Title(level).ToUpper() + "</color></size>";
-        Sprite avatar = Resources.Load<Sprite>(PlayerProfile.Avatar);
-        avatarImage.sprite = avatar != null ? avatar : Resources.Load<Sprite>("WeaponIcons/Pistol");
+        nameText.text = PlayerProfile.Name.ToUpper();
+        rankText.text = "<color=#78C2F2>Level " + level + "</color>  " + PlayerProfile.Title(level);
+        foreach (Transform child in avatarFrame) Destroy(child.gameObject);
+        UIKit.Avatar(avatarFrame, ProfileMenu.AvatarPath(PlayerProfile.Avatar), Vector2.zero, Vector2.one);
         xpFill.fillAmount = PlayerProfile.LevelProgress;
         int streak = PlayerProfile.Streak;
-        detailText.text = "<color=#FFC832>" + PlayerProfile.SupplyPoints.ToString("N0") + " SP</color>     " +
-            "Streak " + streak + (streak == 1 ? " day" : " days") + "     Best " + GameProgress.HighScore.ToString("N0");
+        pointsText.text = Products.HasPro ? "<color=#FFB540>PRO</color>" : streak > 0 ? "<size=80%><color=#B0A99D>Day " + streak + "</color></size>" : string.Empty;
+        supplyText.text = PlayerProfile.SupplyPoints.ToString("N0");
+        if (proButton != null) proButton.SetActive(!Products.HasPro);
+        crateBadge.SetActive(Earning.RewardReady && AdRules.CratesLeft(DateTime.Now) > 0);
 
         int next = GameProgress.UnlockedLevel;
-        playLabel.text = "PLAY\n<size=45%><color=#DDDDDD>Level " + (next + 1) + ": " + LevelCatalog.Get(next).title + "</color></size>";
+        LevelDefinition definition = LevelCatalog.Get(next);
+        chapterText.text = "Level " + (next + 1) + "   <color=#B0A99D>" + definition.chapter + "</color>";
+        nextText.text = definition.title.ToUpper();
+        storyText.text = definition.story;
 
         int ready = MissionSystem.UnclaimedCount;
-        missionsLabel.text = ready > 0 ? "MISSIONS  (" + ready + ")" : "MISSIONS";
-        dexLabel.text = "ZOMBIE-DEX  <size=80%>" + ZombieDex.SpeciesCaught + "/" + ZombieDex.CatchableSpecies + "</size>";
-        mapLabel.text = "WORLD MAP\n<size=50%><color=#DDDDDD>Walk to outbreak sites and caches</color></size>";
+        missionsBadge.text = ready.ToString();
+        missionsBadge.transform.parent.gameObject.SetActive(ready > 0);
+        dexNote.text = "ZOMBIES <color=#B0A99D>" + ZombieDex.SpeciesCaught + "/" + ZombieDex.CatchableSpecies + "</color>";
         int bestWave = EndlessScores.BestWave;
-        endlessLabel.text = bestWave > 0 ? "ENDLESS  <size=70%><color=#FFC832>W" + bestWave + "</color></size>" : "ENDLESS";
+        endlessNote.text = bestWave > 0 ? "Best: wave " + bestWave : "How long can you last?";
     }
 
     void OpenProfile()
@@ -199,16 +348,9 @@ public class HomeScreen : MonoBehaviour
 
     void OpenStory()
     {
-        StoryPlayer.ShowJournal(template);
-    }
-
-    RectTransform NewRectIn(RectTransform parent, string name, Vector2 min, Vector2 max)
-    {
-        GameObject go = new GameObject(name, typeof(RectTransform));
-        RectTransform rect = go.GetComponent<RectTransform>();
-        rect.SetParent(parent, false);
-        Stretch(rect, min, max);
-        return rect;
+        GameAudio.Play(GameAudio.Pickup, 0.5f, 0.9f);
+        Canvas canvas = GetComponentInParent<Canvas>();
+        if (canvas != null) StoryBoard.Show(canvas.rootCanvas, template);
     }
 
     public void SetVisible(bool visible)
@@ -226,114 +368,98 @@ public class HomeScreen : MonoBehaviour
     void ShowSettings()
     {
         if (settingsPanel != null) Destroy(settingsPanel);
-        settingsPanel = new GameObject("Settings", typeof(RectTransform));
-        RectTransform panel = settingsPanel.GetComponent<RectTransform>();
-        panel.SetParent(root, false);
-        Stretch(panel, Vector2.zero, Vector2.one);
-        Image dim = settingsPanel.AddComponent<Image>();
-        dim.sprite = GameFX.WhiteSprite;
-        dim.color = new Color(0f, 0f, 0f, 0.8f);
+        RectTransform panel = UIKit.Screen(GetComponentInParent<Canvas>().rootCanvas, "Settings");
+        settingsPanel = panel.gameObject;
+        RectTransform cardRect = UIKit.Header(panel, template, "SETTINGS", () => Destroy(settingsPanel), out _);
 
-        GameObject card = new GameObject("Card", typeof(RectTransform));
-        RectTransform cardRect = card.GetComponent<RectTransform>();
-        cardRect.SetParent(panel, false);
-        Stretch(cardRect, new Vector2(0.18f, 0.07f), new Vector2(0.82f, 0.93f));
-        UIStyle.AddPanel(card, UIStyle.Panel);
-
-        TMP_Text title = NewText(cardRect, "SETTINGS", 36f, FontStyles.Bold, new Vector2(0f, 0.85f), new Vector2(1f, 0.97f));
-        title.characterSpacing = 8f;
-
-        Button sound = null, vibration = null, graphics = null, reset = null;
-        bool confirmReset = false;
-        sound = CardButton(cardRect, SoundLabel(), UIStyle.XP, 0, 0.65f, () =>
+        SettingRows rows = new SettingRows(cardRect, template, 5);
+        rows.Switch("Sound", "Sound", "Music, zombies and guns", () => GameSettings.Sound, on => GameSettings.Sound = on);
+        rows.Switch("Vibration", "Vibration", "Felt when you're hit", () => GameSettings.Vibration, on =>
         {
-            GameSettings.Sound = !GameSettings.Sound;
-            sound.GetComponentInChildren<TMP_Text>().text = SoundLabel();
-        });
-        UIStyle.AddIcon(sound, "Sound");
-        graphics = CardButton(cardRect, GraphicsLabel(), UIStyle.XP, 1, 0.65f, () =>
-        {
-            GameSettings.Quality = GameSettings.HighQuality ? GraphicsQuality.Low : GraphicsQuality.High;
-            graphics.GetComponentInChildren<TMP_Text>().text = GraphicsLabel();
-        });
-        UIStyle.AddIcon(graphics, "Graphics");
-        Button room = null;
-        room = CardButton(cardRect, RoomLabel(), UIStyle.XP, 0, 0.45f, () =>
-        {
-            GameSettings.RuinedRoom = !GameSettings.RuinedRoom;
-            room.GetComponentInChildren<TMP_Text>().text = RoomLabel();
-        });
-        UIStyle.AddIcon(room, "Home");
-        vibration = CardButton(cardRect, VibrationLabel(), UIStyle.XP, 1, 0.45f, () =>
-        {
-            GameSettings.Vibration = !GameSettings.Vibration;
-            vibration.GetComponentInChildren<TMP_Text>().text = VibrationLabel();
+            GameSettings.Vibration = on;
 #if UNITY_ANDROID || UNITY_IOS
-            if (GameSettings.Vibration) Handheld.Vibrate();
+            if (on) Handheld.Vibrate();
 #endif
         });
-        UIStyle.AddIcon(vibration, "Vibration");
-        Button tutorial = null;
-        tutorial = CardButton(cardRect, TutorialCoach.Done ? "REPLAY TUTORIAL" : "TUTORIAL: ON", UIStyle.Gold, 0, 0.25f, () =>
+        rows.Switch("Graphics", "High graphics", "Sharper, and warms the phone more", () => GameSettings.HighQuality,
+            on => GameSettings.Quality = on ? GraphicsQuality.High : GraphicsQuality.Low);
+        rows.Switch("Walk", "Smooth camera", "60 fps view if your phone has it. Next fight", () => GameSettings.SmoothCamera, on => GameSettings.SmoothCamera = on);
+        rows.Switch("Profile", "Relaxed hold", "Tilt the phone down, the view stays level", () => GameSettings.RelaxedHold, on => GameSettings.RelaxedHold = on);
+        rows.Switch("Home", "Ruined room", "Your room drawn as ruins", () => GameSettings.RuinedRoom, on => GameSettings.RuinedRoom = on);
+        // the tips run again on the next fight on level 1
+        rows.Switch("Tutorial", "Tutorial", "Tips on level 1", () => !TutorialCoach.Done, on => TutorialCoach.Done = !on);
+        if (Earning.HasShop)
         {
-            // the tips run again on the next fight on level 1
-            TutorialCoach.Done = false;
-            tutorial.GetComponentInChildren<TMP_Text>().text = "TUTORIAL: ON  <size=70%>(play level 1)</size>";
-        });
-        UIStyle.AddIcon(tutorial, "Missions");
-        reset = CardButton(cardRect, "RESET PROGRESS", UIStyle.Blood, 1, 0.25f, () =>
+            rows.Action("Shop", "Restore purchases", "After a new phone or a reinstall", "RESTORE", UIStyle.Steel, note =>
+            {
+                note("Looking...");
+                MoneyServices.Purchases.Restore(worked =>
+                {
+                    if (note != null) note(worked ? "Done. Anything you own is back" : "The shop couldn't be reached");
+                    Refresh();
+                });
+            });
+        }
+        if (MoneyServices.Ads != null && MoneyServices.Ads.HasPrivacyChoices)
+            rows.Action("Profile", "Ad choices", "What ads may use about you", "CHANGE", UIStyle.Steel, _ => MoneyServices.Ads.ShowPrivacyChoices());
+        bool sure = false;
+        rows.Action("Outbreak", "Reset progress", "Erases this phone's save. Purchases stay", "ERASE", UIStyle.Blood, note =>
         {
             // two taps so it can't happen by accident
-            if (!confirmReset)
+            if (!sure)
             {
-                confirmReset = true;
-                reset.GetComponentInChildren<TMP_Text>().text = "TAP AGAIN TO ERASE ALL";
+                sure = true;
+                note("<color=#FF6A55>Tap again to erase everything</color>");
                 return;
             }
-            PlayerPrefs.DeleteAll();
-            PlayerPrefs.Save();
+            Products.KeepThrough(PlayerPrefs.DeleteAll);
             GameSettings.Apply();
             Refresh();
             Destroy(settingsPanel);
         });
-        CardButton(cardRect, "CLOSE", UIStyle.Steel, 2, 0.05f, () => Destroy(settingsPanel));
-    }
-
-    static string SoundLabel() => "SOUND:  " + (GameSettings.Sound ? "ON" : "OFF");
-    static string RoomLabel() => "MY ROOM:  " + (GameSettings.RuinedRoom ? "RUINED" : "REAL");
-    static string GraphicsLabel() => GameSettings.HighQuality
-        ? "GRAPHICS:  HIGH  <size=70%>(sharper)</size>"
-        : "GRAPHICS:  LOW  <size=70%>(smoother)</size>";
-    static string VibrationLabel() => "VIBRATION:  " + (GameSettings.Vibration ? "ON" : "OFF");
-
-    // columns 0 and 1 share a row; 2 sits alone in the middle
-    Button CardButton(RectTransform card, string label, Color accent, int column, float bottom, Action onClick)
-    {
-        Button button = UIStyle.NewButton(card, template, label, accent, 22f, onClick);
-        Stretch((RectTransform)button.transform, new Vector2(column == 2 ? 0.3f : 0.04f + column * 0.47f, bottom), new Vector2(column == 2 ? 0.7f : 0.49f + column * 0.47f, bottom + 0.17f));
-        button.GetComponentInChildren<TMP_Text>().richText = true;
-        return button;
     }
 
     // ---------- Builders ----------
 
-    Button AddButton(string label, Color accent, float size, float bottom, float top, Action onClick,
-        float left = 0.51f, float right = 0.95f, string icon = null)
+    Button NewButton(RectTransform parent, string label, Color accent, Action onClick, string icon)
     {
-        Button button = UIStyle.NewButton(root, template, label, accent, size, () =>
+        Button button = UIStyle.NewButton(parent, template, label, accent, 24f, () =>
         {
             GameAudio.Play(GameAudio.Pickup, 0.5f, 0.9f);
             onClick?.Invoke();
         });
-        Stretch((RectTransform)button.transform, new Vector2(left, bottom), new Vector2(right, top));
-        TMP_Text text = button.GetComponentInChildren<TMP_Text>();
-        text.richText = true;
-        text.textWrappingMode = TextWrappingModes.Normal;
         if (icon != null) UIStyle.AddIcon(button, icon);
         return button;
     }
 
-    RawImage NewShade(Vector2 min, Vector2 max, Color color)
+    static Texture2D acrossTexture, upTexture;
+
+    // darkness coming in from clear: from the left edge of the box to the right, or from its top to the bottom
+    void NewFade(Vector2 min, Vector2 max, float strength, bool down)
+    {
+        Texture2D texture = down ? upTexture : acrossTexture;
+        if (texture == null)
+        {
+            texture = new Texture2D(down ? 1 : 64, down ? 64 : 1, TextureFormat.RGBA32, false);
+            texture.wrapMode = TextureWrapMode.Clamp;
+            Color ink = UIStyle.Ink;
+            for (int i = 0; i < 64; i++)
+            {
+                // pixels run from the bottom up
+                float t = Mathf.Clamp01((down ? 63 - i : i) / 46f);
+                texture.SetPixel(down ? 0 : i, down ? i : 0, new Color(ink.r, ink.g, ink.b, t * t * (3f - 2f * t)));
+            }
+            texture.Apply();
+            if (down) upTexture = texture;
+            else acrossTexture = texture;
+        }
+        RawImage image = UIKit.Rect(root, "Fade", min, max).gameObject.AddComponent<RawImage>();
+        image.texture = texture;
+        image.color = new Color(1f, 1f, 1f, strength);
+        image.raycastTarget = false;
+    }
+
+    RawImage NewShade(Vector2 min, Vector2 max, Color color, float flatDim)
     {
         GameObject go = new GameObject("Shade", typeof(RectTransform));
         RectTransform rect = go.GetComponent<RectTransform>();
@@ -347,28 +473,9 @@ public class HomeScreen : MonoBehaviour
         flat.rectTransform.SetParent(rect, false);
         Stretch(flat.rectTransform, Vector2.zero, Vector2.one);
         flat.sprite = GameFX.WhiteSprite;
-        flat.color = new Color(0f, 0f, 0f, 0.35f);
+        flat.color = new Color(0f, 0f, 0f, flatDim);
         flat.raycastTarget = false;
         return image;
-    }
-
-    TMP_Text NewText(RectTransform parent, string value, float size, FontStyles style, Vector2 min, Vector2 max)
-    {
-        TMP_Text text = Instantiate(template, parent, false);
-        text.name = "Label";
-        foreach (Transform child in text.transform) Destroy(child.gameObject);
-        Stretch(text.rectTransform, min, max);
-        text.rectTransform.pivot = new Vector2(0.5f, 0.5f);
-        text.text = value;
-        text.fontSize = size;
-        text.enableAutoSizing = false;
-        text.fontStyle = style;
-        text.alignment = TextAlignmentOptions.Center;
-        text.color = Color.white;
-        text.richText = true;
-        text.raycastTarget = false;
-        text.textWrappingMode = TextWrappingModes.Normal;
-        return text;
     }
 
     static void Stretch(RectTransform rect, Vector2 min, Vector2 max)

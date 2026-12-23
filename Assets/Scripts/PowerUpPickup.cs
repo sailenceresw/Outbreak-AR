@@ -36,9 +36,12 @@ public class PowerUpPickup : MonoBehaviour
         }
     }
 
+    // the orbs hover at knee height over the floor, glowing, so they read as power, not as things lying around
+    public const float Hover = 0.45f;
+
     public static PowerUpPickup Spawn(PowerUpType type, Vector3 position)
     {
-        GameObject orb = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        GameObject orb = GameFX.Solid(GameObject.CreatePrimitive(PrimitiveType.Sphere));
         orb.name = "PowerUp " + type;
         orb.transform.position = position;
         orb.transform.localScale = Vector3.one * 0.22f;
@@ -70,6 +73,7 @@ public class PowerUpPickup : MonoBehaviour
     void Update()
     {
         float age = Time.time - spawnTime;
+        basePosition.y = Mathf.MoveTowards(basePosition.y, ARWorld.FloorY + Hover, 2.5f * Time.deltaTime);
         transform.position = basePosition + Vector3.up * (Mathf.Sin(age * 3f) * 0.06f);
         transform.Rotate(0f, 90f * Time.deltaTime, 0f, Space.World);
 

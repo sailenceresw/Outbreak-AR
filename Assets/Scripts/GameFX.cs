@@ -3,7 +3,7 @@ using UnityEngine;
 // Particle effects and textures built at runtime from one shared particle material.
 public static class GameFX
 {
-    static Material particleMaterial;
+    static Material particleMaterial, solidMaterial;
     static Texture2D whiteTexture, ringTexture, arrowTexture, vignetteTexture, topShadeTexture;
     static Texture2D[] splatTextures;
     static Sprite whiteSprite, ringSprite, arrowSprite;
@@ -15,6 +15,46 @@ public static class GameFX
             if (particleMaterial == null) particleMaterial = Resources.Load<Material>("FX/FX_Particle");
             return particleMaterial;
         }
+    }
+
+    // a shape made with CreatePrimitive gets Unity's built-in default material, which has no shader in a
+    // URP phone build and draws bright pink; this gives it a plain URP Lit one (colour it with _BaseColor)
+    public static GameObject Solid(GameObject shape)
+    {
+        if (solidMaterial == null) solidMaterial = Resources.Load<Material>("FX/FX_Solid");
+        Renderer renderer = shape.GetComponent<Renderer>();
+        if (renderer != null && solidMaterial != null) renderer.sharedMaterial = solidMaterial;
+        return shape;
+    }
+
+    static readonly System.Collections.Generic.Dictionary<string, GameObject> models = new System.Collections.Generic.Dictionary<string, GameObject>();
+
+    // a Blender model from Resources/FX/Models (Tools~/Blender/fx.py), or from another Resources folder when
+    // the name has one ("ZombieGear/RiotVest"), under a plain parent with the model's middle at the parent's
+    // origin, so it spins about its middle; null when the model is missing
+    public static GameObject NewModel(string name)
+    {
+        if (!models.TryGetValue(name, out GameObject prefab))
+        {
+            prefab = Resources.Load<GameObject>(name.Contains("/") ? name : "FX/Models/" + name);
+            models[name] = prefab;
+        }
+        if (prefab == null) return null;
+
+        GameObject root = new GameObject(prefab.name);
+        GameObject shape = Object.Instantiate(prefab, root.transform, false);
+        foreach (Collider collider in shape.GetComponentsInChildren<Collider>()) Object.Destroy(collider);
+        Bounds bounds = new Bounds();
+        bool first = true;
+        foreach (Renderer renderer in shape.GetComponentsInChildren<Renderer>())
+        {
+            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            if (first) bounds = renderer.bounds;
+            else bounds.Encapsulate(renderer.bounds);
+            first = false;
+        }
+        shape.transform.localPosition -= bounds.center;
+        return root;
     }
 
     // ---------- Effects ----------
@@ -88,7 +128,15 @@ public static class GameFX
 
     public static void Sparkle(Vector3 position, Color color)
     {
-        Burst(position, Vector3.up, color, 25, 1.8f, 0.05f, 0.6f, -0.2f, 180f);
+        KeepSmall(Burst(position, Vector3.up, color, 25, 1.8f, 0.05f, 0.6f, -0.2f, 180f));
+    }
+
+    // glows and sparkles often sit on the floor right by the phone; a speck that passes a few
+    // centimetres from the lens would otherwise fill a big patch of the screen as a flat disc
+    static ParticleSystem KeepSmall(ParticleSystem system)
+    {
+        system.GetComponent<ParticleSystemRenderer>().maxParticleSize = 0.025f;
+        return system;
     }
 
     public static void Shockwave(Vector3 position, Color color)
@@ -154,21 +202,29 @@ public static class GameFX
     // brass casing flicked out of the right side of the gun
     public static void ShellCasing(Vector3 position, Vector3 right, Vector3 up, bool shotgun)
     {
-        GameObject casing = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+        // a fired brass casing or a red shotgun shell, modelled in Blender; a plain cylinder if it's missing
+        GameObject casing = NewModel(shotgun ? "ShotgunShell" : "Casing");
+        bool model = casing != null;
+        if (!model)
+        {
+            casing = Solid(GameObject.CreatePrimitive(PrimitiveType.Cylinder));
+            Object.Destroy(casing.GetComponent<Collider>());
+            casing.transform.localScale = shotgun ? new Vector3(0.02f, 0.03f, 0.02f) : new Vector3(0.009f, 0.012f, 0.009f);
+        }
         casing.name = "FX Casing";
-        Object.Destroy(casing.GetComponent<Collider>());
         casing.transform.position = position;
-        casing.transform.localScale = shotgun ? new Vector3(0.02f, 0.03f, 0.02f) : new Vector3(0.009f, 0.012f, 0.009f);
         casing.transform.rotation = Random.rotation;
 
-        Renderer renderer = casing.GetComponent<Renderer>();
-        renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         MaterialPropertyBlock block = new MaterialPropertyBlock();
-        Color brass = shotgun ? new Color(0.7f, 0.12f, 0.1f) : new Color(0.85f, 0.65f, 0.25f);
-        block.SetColor("_BaseColor", brass);
-        block.SetFloat("_Metallic", 0.9f);
-        block.SetFloat("_Smoothness", 0.7f);
-        renderer.SetPropertyBlock(block);
+        if (!model) block.SetColor("_BaseColor", shotgun ? new Color(0.7f, 0.12f, 0.1f) : new Color(0.85f, 0.65f, 0.25f));
+        // brass shines; the shell is mostly plastic
+        block.SetFloat("_Metallic", shotgun ? 0.25f : 0.9f);
+        block.SetFloat("_Smoothness", shotgun ? 0.45f : 0.7f);
+        foreach (Renderer renderer in casing.GetComponentsInChildren<Renderer>())
+        {
+            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            renderer.SetPropertyBlock(block);
+        }
 
         Rigidbody body = casing.AddComponent<Rigidbody>();
         body.mass = 0.01f;
@@ -256,6 +312,7 @@ public static class GameFX
         shape.shapeType = ParticleSystemShapeType.Sphere;
         shape.radius = 0.15f;
 
+        KeepSmall(system);
         system.Play();
         return system;
     }
@@ -295,6 +352,8 @@ public static class GameFX
 
         ParticleSystemRenderer renderer = holder.GetComponent<ParticleSystemRenderer>();
         if (ParticleMaterial != null) renderer.sharedMaterial = ParticleMaterial;
+        // no single speck bigger than a tenth of the screen, however close it drifts
+        renderer.maxParticleSize = 0.1f;
 
         return system;
     }

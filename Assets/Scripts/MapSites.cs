@@ -150,6 +150,8 @@ public static class MapSites
         double roll = random.NextDouble();
         if (roll < 0.35 * multiplier) { Inventory.Add(ItemId.GrenadePack, 1); loot.Add("Grenade Pack"); }
         else if (roll < 0.55 * multiplier) { Inventory.Add(ItemId.AmmoCache, 1); loot.Add("Ammo Cache"); }
+        else if (roll < 0.65 * multiplier) { Inventory.Add(ItemId.Mine, 1); loot.Add("Proximity Mine"); }
+        else if (roll < 0.72 * multiplier) { Inventory.Add(ItemId.BarbedWire, 1); loot.Add("Barbed Wire"); }
         if (random.NextDouble() < 0.08 * multiplier) { Inventory.Add(ItemId.Adrenaline, 1); loot.Add("Adrenaline Shot"); }
 
         // rare park caches can hold a gun the player doesn't own yet

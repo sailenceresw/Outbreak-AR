@@ -11,7 +11,31 @@ public static class GameAudio
     static readonly System.Random noiseRandom = new System.Random(1234);
 
     static AudioClip heartbeat, hitMarker, killMarker, dryFire, pickup, powerUp, siren, fanfare, impact, explosion, throwWhoosh;
-    static AudioClip footstep, ambience, spit, acidSplash;
+    static AudioClip footstep, ambience, spit, acidSplash, radio, twang, shriek, ring, knock, breath, glass;
+
+    // knuckles on a wooden door: a dull body and a short, dry tap
+    public static AudioClip Knock => knock != null ? knock : knock = Build("Knock", 0.28f, t =>
+        Mathf.Sin(TwoPi * 165f * t) * Mathf.Exp(-t * 34f) + Mathf.Sin(TwoPi * 92f * t) * Mathf.Exp(-t * 22f) * 0.8f
+        + Noise() * 0.5f * Mathf.Exp(-t * 190f));
+
+    // in, held, and out again through something wet; loops without a seam because it starts and ends in silence
+    public static AudioClip Breath => breath != null ? breath : breath = Build("Breath", 3.4f, t =>
+    {
+        float inward = t < 1.3f ? Mathf.Sin(Mathf.PI * t / 1.3f) : 0f;
+        float outward = t > 1.6f ? Mathf.Sin(Mathf.PI * (t - 1.6f) / 1.8f) : 0f;
+        float rattle = 0.65f + 0.35f * Mathf.Sin(TwoPi * 23f * t);
+        return Noise() * (inward * 0.45f + outward * rattle) + Mathf.Sin(TwoPi * 71f * t) * outward * rattle * 0.5f;
+    });
+
+    // a glass breaking in another room
+    public static AudioClip Glass => glass != null ? glass : glass = Build("Glass", 0.9f, t =>
+        Noise() * Mathf.Exp(-t * 26f) + (Mathf.Sin(TwoPi * 3150f * t) + Mathf.Sin(TwoPi * 4270f * t) + Mathf.Sin(TwoPi * 5390f * t)) * 0.22f * Mathf.Exp(-t * 9f)
+        + (t > 0.18f ? Noise() * 0.35f * Mathf.Exp(-(t - 0.18f) * 30f) : 0f));
+
+    // a radio opening: a short burst of static and a click-beep
+    public static AudioClip Radio => radio != null ? radio : radio = Build("Radio", 0.32f, t =>
+        Noise() * 0.3f * Mathf.Exp(-t * 10f) * (t < 0.24f ? 1f : 0f)
+        + Mathf.Sin(TwoPi * 1250f * t) * 0.35f * (t > 0.02f && t < 0.085f ? 1f : 0f));
 
     public static AudioClip Heartbeat => heartbeat != null ? heartbeat : heartbeat = Build("Heartbeat", 0.55f, t =>
         Thump(t) + 0.7f * Thump(t - 0.2f));
@@ -85,6 +109,30 @@ public static class GameAudio
         Noise() * Mathf.Exp(-t * 14f) * (0.6f + 0.4f * Mathf.Sin(TwoPi * 30f * t))
         + Mathf.Sin(TwoPi * (300f - 400f * t) * t) * Mathf.Exp(-t * 10f) * 0.5f);
 
+    // a crossbow loosing: the string's snap, a low wooden thrum, and the bolt's hiss away
+    public static AudioClip Twang => twang != null ? twang : twang = Build("Twang", 0.5f, t =>
+        Noise() * Mathf.Exp(-t * 90f) * 0.8f
+        + Mathf.Sin(TwoPi * 110f * t + Mathf.Sin(TwoPi * 7f * t) * 0.6f) * Mathf.Exp(-t * 9f) * 0.7f
+        + Mathf.Sin(TwoPi * 330f * t) * Mathf.Exp(-t * 16f) * 0.25f
+        + Noise() * Mathf.Exp(-t * 12f) * 0.25f * Mathf.Clamp01(t * 30f));
+
+    // a screamer's shriek: a wavering high cry over a raw, breathy rasp
+    public static AudioClip Shriek => shriek != null ? shriek : shriek = Build("Shriek", 1.3f, t =>
+    {
+        float envelope = Mathf.Clamp01(t * 10f) * Mathf.Clamp01((1.3f - t) * 3f);
+        float pitch = 820f + 140f * t + 60f * Mathf.Sin(TwoPi * 6.5f * t);
+        float cry = Mathf.Sin(TwoPi * pitch * t) + 0.45f * Mathf.Sin(TwoPi * pitch * 2.01f * t);
+        return (cry * 0.55f + Noise() * 0.5f) * envelope;
+    });
+
+    // an old alarm clock's bell: a hammer rattling between two bells
+    public static AudioClip Ring => ring != null ? ring : ring = Build("Ring", 0.6f, t =>
+    {
+        float hammer = Mathf.Sin(TwoPi * 26f * t) > 0f ? 1f : 0.25f;
+        float bell = Mathf.Sin(TwoPi * 2300f * t) + 0.6f * Mathf.Sin(TwoPi * 3170f * t) + 0.3f * Mathf.Sin(TwoPi * 4600f * t);
+        return bell * hammer * Mathf.Clamp01(t * 40f) * Mathf.Clamp01((0.6f - t) * 10f) * 0.5f;
+    });
+
     // acid sizzle on impact
     public static AudioClip AcidSplash => acidSplash != null ? acidSplash : acidSplash = Build("AcidSplash", 0.7f, t =>
         Noise() * Mathf.Exp(-t * 5f) * (0.5f + 0.5f * Mathf.Abs(Mathf.Sin(TwoPi * 90f * t)))
@@ -96,7 +144,7 @@ public static class GameAudio
         Func<AudioClip>[] clips =
         {
             () => Footstep, () => HitMarker, () => KillMarker, () => DryFire, () => Impact, () => Explosion, () => Throw,
-            () => Heartbeat, () => Pickup, () => PowerUp, () => Siren, () => Fanfare, () => Spit, () => AcidSplash,
+            () => Heartbeat, () => Pickup, () => PowerUp, () => Siren, () => Fanfare, () => Spit, () => AcidSplash, () => Twang, () => Shriek, () => Ring, () => Knock, () => Breath, () => Glass,
         };
         foreach (Func<AudioClip> clip in clips)
         {

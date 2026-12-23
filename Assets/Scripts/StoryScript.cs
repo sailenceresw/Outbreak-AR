@@ -37,8 +37,8 @@ public class StoryScene
 // this only stages them. A voice whose owner isn't in the cast is heard over the radio.
 public static class StoryScript
 {
-    public const string Mira = "Mira", Suraj = "Suraj", Asha = "Asha", Dinesh = "Dinesh";
-    public static readonly string[] Characters = { Mira, Suraj, Asha, Dinesh };
+    public const string Mira = "Mira", Suraj = "Suraj", Asha = "Asha", Dinesh = "Dinesh", Kamala = "Kamala";
+    public static readonly string[] Characters = { Mira, Suraj, Asha, Dinesh, Kamala };
 
     struct Staging
     {
@@ -86,6 +86,11 @@ public static class StoryScript
         { new Staging(StoryPlace.RadioRoom, Mira), new Staging(StoryPlace.RadioRoom, Asha, Mira).Sad() },
         { new Staging(StoryPlace.Street).Rush(), new Staging(StoryPlace.Street, Dinesh) },
         { new Staging(StoryPlace.Street, Dinesh), new Staging(StoryPlace.RadioRoom, Asha) },
+        // Chapter 6
+        { new Staging(StoryPlace.RadioRoom, Asha), new Staging(StoryPlace.RadioRoom, Suraj, Asha) },
+        { new Staging(StoryPlace.Street).Panic(), new Staging(StoryPlace.RadioRoom, Suraj) },
+        { new Staging(StoryPlace.Corridor, Mira).Panic(), new Staging(StoryPlace.RadioRoom, Asha) },
+        { new Staging(StoryPlace.Helicopter, Asha, Mira), new Staging(StoryPlace.Roof, Asha).Dawn() },
     };
 
     public static int Count => Stagings.GetLength(0);
@@ -99,10 +104,26 @@ public static class StoryScript
         return string.IsNullOrEmpty(outro) ? null : Build(level, 1, outro);
     }
 
-    // after the last level: everyone who made it, on the school roof at sunrise
+    // after Dinesh's level: everyone who made it, on the school roof at sunrise. Its recordings are 211 to 213.
     public static StoryScene Ending()
     {
-        return Stage(new Staging(StoryPlace.Roof, Mira, Suraj, Asha).Dawn(), LevelCatalog.Ending, (Count + 1).ToString("00"));
+        return Stage(new Staging(StoryPlace.Roof, Mira, Suraj, Asha).Dawn(), LevelCatalog.Ending, (LevelCatalog.DineshLevel + 2).ToString("00"));
+    }
+
+    // after the last level: the three of them in the quiet radio room (recordings 251 to 253)
+    public static StoryScene FinalEnding()
+    {
+        return Stage(new Staging(StoryPlace.RadioRoom, Mira, Suraj, Asha), LevelCatalog.FinalEnding, (LevelCatalog.Count + 1).ToString("00"));
+    }
+
+    // a scene outside the levels' own: the choices, their answers and the endings. Its recordings would be the
+    // id and the line's number: "knock1"
+    public static StoryScene Custom(StoryPlace place, string id, string text, bool sad, bool dawn, params string[] cast)
+    {
+        Staging staging = new Staging(place, cast);
+        if (sad) staging = staging.Sad();
+        if (dawn) staging = staging.Dawn();
+        return Stage(staging, text, id);
     }
 
     static StoryScene Build(int level, int half, string text)

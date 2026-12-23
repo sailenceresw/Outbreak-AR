@@ -6,7 +6,7 @@ using TMPro;
 // and keeps the methods that scene buttons and other scripts call, forwarding them to the right part.
 public class GameControllerScript : MonoBehaviour
 {
-    public enum GameState { Intro, Scanning, LevelIntro, Playing, LevelComplete, Won, Lost }
+    public enum GameState { Intro, Scanning, LevelIntro, Playing, LevelComplete, Won, Lost, Turned, Night }
 
     public static GameControllerScript Instance { get; private set; }
 
@@ -86,9 +86,15 @@ public class GameControllerScript : MonoBehaviour
     public PlayerHealth Player { get; private set; }
     public WeaponSystem Weapons { get; private set; }
     public CaptureSystem Capture { get; private set; }
+    public GadgetSystem Gadgets { get; private set; }
     public UIController UI { get; private set; }
     public TutorialCoach Coach { get; private set; }
     public HuntSystem Hunt { get; private set; }
+    public FightStory Story { get; private set; }
+    public InfectionSystem Infection { get; private set; }
+    public ThrillSystem Thrill { get; private set; }
+    public LivingStory Living { get; private set; }
+    public NightOne Night { get; private set; }
 
     public GameState State => Flow.State;
     public bool IsPlaying => Flow.IsPlaying;
@@ -114,13 +120,19 @@ public class GameControllerScript : MonoBehaviour
         Player = gameObject.AddComponent<PlayerHealth>();
         Weapons = gameObject.AddComponent<WeaponSystem>();
         Capture = gameObject.AddComponent<CaptureSystem>();
+        Gadgets = gameObject.AddComponent<GadgetSystem>();
         UI = gameObject.AddComponent<UIController>();
         Coach = gameObject.AddComponent<TutorialCoach>();
         Hunt = gameObject.AddComponent<HuntSystem>();
+        Story = gameObject.AddComponent<FightStory>();
+        Infection = gameObject.AddComponent<InfectionSystem>();
+        Thrill = gameObject.AddComponent<ThrillSystem>();
+        Living = gameObject.AddComponent<LivingStory>();
+        Night = gameObject.AddComponent<NightOne>();
 
         // bound in this order, which is also the order their event handlers run in
         // (a kill updates the score and combo before any power-up drops)
-        foreach (GameSystem system in new GameSystem[] { Scenes, Progression, Flow, Spawner, Pickups, Player, Weapons, Capture, UI, Coach, Hunt })
+        foreach (GameSystem system in new GameSystem[] { Scenes, Progression, Flow, Spawner, Pickups, Player, Weapons, Capture, Gadgets, UI, Coach, Hunt, Story, Infection, Thrill, Living, Night })
         {
             system.Bind(this);
         }
@@ -140,6 +152,7 @@ public class GameControllerScript : MonoBehaviour
         int streakBonus = Progression.BeginSession();
         GameSettings.Apply();
         Time.timeScale = 1f;
+        GameProgress.OpenNewChapter(LifetimeStats.Get(Stat.CampaignWins) > 0);
         Weapons.LoadEquipped();
         UI.StartAmbience();
 
@@ -150,12 +163,16 @@ public class GameControllerScript : MonoBehaviour
         // real floor height and depth occlusion first, so everything placed on the floor uses it
         ARWorld.Attach(MainCamera);
         ARLighting.Attach(MainCamera, ZombieController.CameraHeightAboveFloor);
+        SmoothCamera.Attach(MainCamera);
+        RelaxedHold.Attach(this, MainCamera);
         PostFX.Create(MainCamera);
         // the scanned floor, walls and tables become part of the outbreak
+        RoomScan.Attach(MainCamera);
         RoomWorld.Attach(MainCamera);
         UI.FinishSetup(skipGreeting);
         IdleGuard.Attach(this);
 
+        Earning.Begin();
         Progression.RefreshXP();
         UI.RefreshHud();
         Progression.ShowStreakBonus(streakBonus);
@@ -186,11 +203,17 @@ public class GameControllerScript : MonoBehaviour
         if (Flow.IsPlaying)
         {
             LifetimeStats.AddPlayTime(Time.unscaledDeltaTime);
+            Thrill.Tick();
             Spawner.Tick();
             Pickups.Tick();
             Weapons.TickReserveAmmo();
             Weapons.TickReload();
             Hunt.Tick();
+            Infection.Tick();
+        }
+        // the bite can end the fight, and then the level can't be won in the same frame
+        if (Flow.IsPlaying)
+        {
             Flow.TickObjective();
         }
         Weapons.UpdateAim();
@@ -200,7 +223,7 @@ public class GameControllerScript : MonoBehaviour
         Weapons.TickAutoFire();
         UI.Tick();
 
-        Weapons.UpdateGunSway();
+        Weapons.UpdateGunMotion();
         UI.UpdateTension();
         UI.RefreshHud();
     }
@@ -224,7 +247,7 @@ public class GameControllerScript : MonoBehaviour
     {
         if (Flow.State == GameState.Lost)
         {
-            Flow.RetryLevel();
+            Earning.Between(Flow.RetryLevel);
             return;
         }
         Scenes.RestartCampaign();
@@ -249,6 +272,7 @@ public class GameControllerScript : MonoBehaviour
     public void AddHealth(float amount) => Player.AddHealth(amount);
 
     public void ActivatePowerUp(PowerUpType type) => Pickups.ActivatePowerUp(type);
+    public void CollectSalvage(SalvageType type) => Pickups.CollectSalvage(type);
 
     // ---------- Other entry points ----------
 
