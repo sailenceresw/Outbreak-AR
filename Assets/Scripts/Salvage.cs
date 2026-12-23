@@ -35,6 +35,10 @@ public static class Salvage
         new Recipe { result = ItemId.AmmoCache, scrap = 3 },
         new Recipe { result = ItemId.GrenadePack, scrap = 1, chemicals = 2 },
         new Recipe { result = ItemId.Adrenaline, cloth = 2, chemicals = 2, wire = 1 },
+        new Recipe { result = ItemId.Turret, scrap = 4, wire = 2 },
+        new Recipe { result = ItemId.Mine, scrap = 2, chemicals = 2 },
+        new Recipe { result = ItemId.Decoy, scrap = 1, chemicals = 1, wire = 1 },
+        new Recipe { result = ItemId.BarbedWire, scrap = 1, wire = 3 },
     };
 
     // the HUD and workbench ask often, so the keys are built once

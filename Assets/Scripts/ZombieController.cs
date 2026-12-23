@@ -785,10 +785,27 @@ public partial class ZombieController : MonoBehaviour
         }
     }
 
+    // a ringing noise decoy: zombies within its reach go for it instead of the player
+    static Vector3? lure;
+    static float lureRadius;
+
+    public static void SetLure(Vector3 point, float radius)
+    {
+        lure = point;
+        lureRadius = radius;
+    }
+
+    public static void ClearLure(Vector3 point)
+    {
+        if (lure.HasValue && (lure.Value - point).sqrMagnitude < 0.01f) lure = null;
+    }
+
     // move the zombie towards the camera until it is in attack range, then hurt the player
     public void MoveZombieTowardsCamera(float timeScale = 1f)
     {
-        Vector3 target = FloorPosition(mainCamera.transform.position);
+        bool lured = lure.HasValue && (lure.Value - transform.position).sqrMagnitude < lureRadius * lureRadius;
+        Vector3 goal = lured ? lure.Value : mainCamera.transform.position;
+        Vector3 target = FloorPosition(goal);
         Vector3 position = transform.position;
         position.y = target.y;
 
@@ -804,7 +821,7 @@ public partial class ZombieController : MonoBehaviour
         }
 
         // spitters stop at range and lob acid instead of closing in
-        if (Type == ZombieType.Spitter && distance <= SpitterRange && distance > attackRange)
+        if (!lured && Type == ZombieType.Spitter && distance <= SpitterRange && distance > attackRange)
         {
             PlayAnim(IdleState);
             if (Time.time >= nextSpitTime && Time.time >= staggerUntil) StartCoroutine(SpitAcid());
@@ -816,6 +833,13 @@ public partial class ZombieController : MonoBehaviour
         if (distance <= attackRange)
         {
             PlayAnim(attackState);
+            // clawing at the decoy hurts nobody
+            if (lured)
+            {
+                transform.position = position;
+                FacePoint(goal);
+                return;
+            }
 
             // a roar and a beat before the first claw lands, so the player can react
             if (attackReadyTime < 0f)
@@ -841,14 +865,14 @@ public partial class ZombieController : MonoBehaviour
             {
                 PlayAnim(moveState);
                 bool raging = IsEnraged || Time.time < rageUntil;
-                float speed = zombieSpeed * timeScale * (raging ? 1.6f : 1f);
+                float speed = zombieSpeed * timeScale * (raging ? 1.6f : 1f) * BarbedWire.SpeedAt(position);
                 position += ApproachDirection(flatOffset, distance) * speed * Time.deltaTime;
                 UpdateFootsteps(timeScale);
             }
         }
 
         transform.position = position;
-        FaceCamera();
+        FacePoint(goal);
     }
 
     // curve in from the side while far away, straighten out for the final lunge; runners weave
@@ -886,8 +910,12 @@ public partial class ZombieController : MonoBehaviour
 
     void FaceCamera()
     {
-        if (mainCamera == null) return;
-        Vector3 flat = mainCamera.transform.position - transform.position;
+        if (mainCamera != null) FacePoint(mainCamera.transform.position);
+    }
+
+    void FacePoint(Vector3 point)
+    {
+        Vector3 flat = point - transform.position;
         flat.y = 0f;
         if (flat.sqrMagnitude > 0.0001f) transform.rotation = Quaternion.LookRotation(flat);
     }

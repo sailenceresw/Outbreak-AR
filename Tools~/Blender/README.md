@@ -12,6 +12,7 @@ is one set of models:
 | `walls.py` | Pipes, BoardedWindow, Poster, Vent (fixed to the ruined room's walls) | `Assets/Resources/WallProps/` |
 | `fx.py` | Casing, ShotgunShell, Grenade, Trap (spent shells, the thrown grenade and capture trap) | `Assets/Resources/FX/Models/` |
 | `guns.py` | Sniper, Crossbow, with side views for the shop (`<name>_side.png` becomes `Resources/WeaponIcons/<name>.png`) | `Assets/Resources/Weapons/` |
+| `gadgets.py` | TurretBase, TurretHead, Mine, Decoy, Wire (the gadgets set down in a fight) | `Assets/Resources/Gadgets/` |
 | `zombie_gear.py` | RiotHelmet, RiotVest, BloaterSac (worn by the Riot and Bloater zombies) | `Assets/Resources/ZombieGear/` |
 
 Run one with:

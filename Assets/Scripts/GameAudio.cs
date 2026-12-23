@@ -11,7 +11,7 @@ public static class GameAudio
     static readonly System.Random noiseRandom = new System.Random(1234);
 
     static AudioClip heartbeat, hitMarker, killMarker, dryFire, pickup, powerUp, siren, fanfare, impact, explosion, throwWhoosh;
-    static AudioClip footstep, ambience, spit, acidSplash, radio, twang, shriek;
+    static AudioClip footstep, ambience, spit, acidSplash, radio, twang, shriek, ring;
 
     // a radio opening: a short burst of static and a click-beep
     public static AudioClip Radio => radio != null ? radio : radio = Build("Radio", 0.32f, t =>
@@ -106,6 +106,14 @@ public static class GameAudio
         return (cry * 0.55f + Noise() * 0.5f) * envelope;
     });
 
+    // an old alarm clock's bell: a hammer rattling between two bells
+    public static AudioClip Ring => ring != null ? ring : ring = Build("Ring", 0.6f, t =>
+    {
+        float hammer = Mathf.Sin(TwoPi * 26f * t) > 0f ? 1f : 0.25f;
+        float bell = Mathf.Sin(TwoPi * 2300f * t) + 0.6f * Mathf.Sin(TwoPi * 3170f * t) + 0.3f * Mathf.Sin(TwoPi * 4600f * t);
+        return bell * hammer * Mathf.Clamp01(t * 40f) * Mathf.Clamp01((0.6f - t) * 10f) * 0.5f;
+    });
+
     // acid sizzle on impact
     public static AudioClip AcidSplash => acidSplash != null ? acidSplash : acidSplash = Build("AcidSplash", 0.7f, t =>
         Noise() * Mathf.Exp(-t * 5f) * (0.5f + 0.5f * Mathf.Abs(Mathf.Sin(TwoPi * 90f * t)))
@@ -117,7 +125,7 @@ public static class GameAudio
         Func<AudioClip>[] clips =
         {
             () => Footstep, () => HitMarker, () => KillMarker, () => DryFire, () => Impact, () => Explosion, () => Throw,
-            () => Heartbeat, () => Pickup, () => PowerUp, () => Siren, () => Fanfare, () => Spit, () => AcidSplash, () => Twang, () => Shriek,
+            () => Heartbeat, () => Pickup, () => PowerUp, () => Siren, () => Fanfare, () => Spit, () => AcidSplash, () => Twang, () => Shriek, () => Ring,
         };
         foreach (Func<AudioClip> clip in clips)
         {

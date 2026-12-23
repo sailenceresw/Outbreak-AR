@@ -30,6 +30,14 @@ public class UIController : GameSystem
     GameObject trapButton;
     TMP_Text trapCount;
     CanvasGroup trapFade;
+    // sets down the chosen gadget; its small arrow picks the next one
+    GameObject gadgetButton;
+    TMP_Text gadgetCount;
+    TMP_Text gadgetLabel;
+    Image gadgetIcon;
+    CanvasGroup gadgetFade;
+    ItemId shownGadget = (ItemId)(-1);
+    int shownGadgetCount = -1;
     GameObject missionsButton;
     TMP_Text missionsButtonLabel;
     // pause during fights, home after a run
@@ -84,6 +92,7 @@ public class UIController : GameSystem
         SetActiveSafe(swapButton, false);
         SetActiveSafe(grenadeButton, false);
         SetActiveSafe(trapButton, false);
+        SetActiveSafe(gadgetButton, false);
         SetActiveSafe(reloadButton, false);
         SetActiveSafe(aimButton, false);
         if (state == GameState.Lost) SetActiveSafe(Game.gun, false);
@@ -101,6 +110,7 @@ public class UIController : GameSystem
         CreateLeftFireButton();
         CreateGrenadeButton();
         CreateTrapButton();
+        CreateGadgetButton();
         CreateReloadButton();
         CreateAimButton();
         CreateMissionsButton();
@@ -161,6 +171,7 @@ public class UIController : GameSystem
         if (Hud != null) Hud.SetTwoGuns(heavyUnlocked);
         SetActiveSafe(grenadeButton, true);
         SetActiveSafe(trapButton, true);
+        SetActiveSafe(gadgetButton, true);
         SetActiveSafe(reloadButton, true);
         SetActiveSafe(aimButton, true);
     }
@@ -334,6 +345,20 @@ public class UIController : GameSystem
                 shownGrenades = grenades;
                 grenadeCount.text = grenades.ToString();
                 grenadeFade.alpha = grenades > 0 ? 1f : 0.5f;
+            }
+        }
+        if (gadgetCount != null && gadgetButton.activeSelf)
+        {
+            ItemId gadget = Game.Gadgets.Selected;
+            int held = Inventory.Count(gadget);
+            if (gadget != shownGadget || held != shownGadgetCount)
+            {
+                shownGadget = gadget;
+                shownGadgetCount = held;
+                gadgetCount.text = held.ToString();
+                gadgetFade.alpha = held > 0 ? 1f : 0.5f;
+                if (gadgetLabel != null) gadgetLabel.text = GadgetSystem.ShortName(gadget);
+                if (gadgetIcon != null) gadgetIcon.sprite = UIStyle.Icon(gadget.ToString());
             }
         }
         if (trapCount != null && trapButton.activeSelf)
@@ -587,6 +612,7 @@ public class UIController : GameSystem
         StyleRound(reloadButton, Color.white, "Swap", "RELOAD");
         StyleRound(grenadeButton, UIStyle.Toxic, "Grenade", "GRENADE");
         StyleRound(trapButton, cyan, "Trap", "TRAP");
+        StyleRound(gadgetButton, UIStyle.Gold, Game.Gadgets.Selected.ToString(), GadgetSystem.ShortName(Game.Gadgets.Selected));
         if (Game.shootButton != null)
         {
             TMP_Text label = Game.shootButton.GetComponentInChildren<TMP_Text>(true);
@@ -606,6 +632,15 @@ public class UIController : GameSystem
         {
             trapCount = UIStyle.AddCount(trapButton.GetComponent<Button>(), cyan);
             trapFade = trapButton.AddComponent<CanvasGroup>();
+        }
+        if (gadgetButton != null)
+        {
+            gadgetCount = UIStyle.AddCount(gadgetButton.GetComponent<Button>(), UIStyle.Gold);
+            gadgetFade = gadgetButton.AddComponent<CanvasGroup>();
+            gadgetLabel = gadgetButton.GetComponentInChildren<TMP_Text>(true);
+            Transform icon = gadgetButton.transform.Find("Icon");
+            gadgetIcon = icon != null ? icon.GetComponent<Image>() : null;
+            AddGadgetCycle(gadgetButton.transform);
         }
         if (reloadButton != null)
         {
@@ -715,6 +750,41 @@ public class UIController : GameSystem
     void CreateTrapButton()
     {
         trapButton = NewRoundButton("TrapButton", Capture.ThrowTrap, ControlLayout.Trap);
+    }
+
+    // the turret, mine, decoy or wire the player has chosen
+    void CreateGadgetButton()
+    {
+        gadgetButton = NewRoundButton("GadgetButton", Game.Gadgets.Deploy, ControlLayout.Gadget);
+    }
+
+    // a small arrow on the gadget button's top-left edge (the count sits top-right) that moves on to the next gadget
+    void AddGadgetCycle(Transform button)
+    {
+        GameObject cycle = new GameObject("NextGadget", typeof(RectTransform));
+        RectTransform rect = cycle.GetComponent<RectTransform>();
+        rect.SetParent(button, false);
+        rect.anchorMin = new Vector2(-0.12f, 0.72f);
+        rect.anchorMax = new Vector2(0.28f, 1.12f);
+        rect.offsetMin = rect.offsetMax = Vector2.zero;
+        Image background = cycle.AddComponent<Image>();
+        background.sprite = UIStyle.Circle;
+        background.color = new Color(0.2f, 0.15f, 0.03f, 0.9f);
+        Button press = cycle.AddComponent<Button>();
+        press.targetGraphic = background;
+        press.onClick.AddListener(() => { Game.Gadgets.Cycle(); shownGadget = (ItemId)(-1); });
+
+        GameObject arrow = new GameObject("Arrow", typeof(RectTransform));
+        RectTransform arrowRect = arrow.GetComponent<RectTransform>();
+        arrowRect.SetParent(rect, false);
+        arrowRect.anchorMin = new Vector2(0.2f, 0.2f);
+        arrowRect.anchorMax = new Vector2(0.8f, 0.8f);
+        arrowRect.offsetMin = arrowRect.offsetMax = Vector2.zero;
+        Image arrowImage = arrow.AddComponent<Image>();
+        arrowImage.sprite = UIStyle.Icon("Swap");
+        arrowImage.preserveAspect = true;
+        arrowImage.raycastTarget = false;
+        arrowImage.color = UIStyle.Gold;
     }
 
     void CreateReloadButton()

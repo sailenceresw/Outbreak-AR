@@ -22,6 +22,7 @@ public enum Stat
     CampaignWins,
     HuntsCompleted,
     ChallengesSent,
+    GadgetsUsed,
 }
 
 // Lifetime totals for the profile screen and achievements, saved on the device.

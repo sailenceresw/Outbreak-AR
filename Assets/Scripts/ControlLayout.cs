@@ -25,14 +25,15 @@ public static class ControlLayout
         }
     }
 
-    public const string Fire = "Fire", LeftFire = "LeftFire", Aim = "Aim", Reload = "Reload", Grenade = "Grenade", Trap = "Trap";
-    public static readonly string[] Keys = { Fire, LeftFire, Aim, Reload, Grenade, Trap };
+    public const string Fire = "Fire", LeftFire = "LeftFire", Aim = "Aim", Reload = "Reload", Grenade = "Grenade", Trap = "Trap", Gadget = "Gadget";
+    public static readonly string[] Keys = { Fire, LeftFire, Aim, Reload, Grenade, Trap, Gadget };
     public const float MinSize = 80f, MaxSize = 240f;
 
     static readonly Dictionary<string, RectTransform> buttons = new Dictionary<string, RectTransform>();
 
     // The default spreads the work over both thumbs. Right thumb: FIRE at rest, AIM straight above it,
-    // RELOAD and GRENADE a short slide to the left. Left thumb: a second FIRE and the TRAP above it.
+    // RELOAD and GRENADE a short slide to the left. Left thumb: a second FIRE, the TRAP above it and the GADGET
+    // beside the trap.
     public static Slot Default(string key)
     {
         switch (key)
@@ -43,6 +44,7 @@ public static class ControlLayout
             case Grenade: return new Slot(1f, -400f, 330f, 115f);
             case LeftFire: return new Slot(0f, 170f, 250f, 150f);
             case Trap: return new Slot(0f, 165f, 450f, 110f);
+            case Gadget: return new Slot(0f, 330f, 390f, 105f);
             default: return new Slot(1f, -200f, 220f, 120f);
         }
     }

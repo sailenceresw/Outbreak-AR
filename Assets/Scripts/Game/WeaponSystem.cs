@@ -645,6 +645,12 @@ public class WeaponSystem : GameSystem
         return floor + flatForward * distance;
     }
 
+    // the gunshot every gun plays, pitched per gun; the sentry turret borrows it
+    public AudioClip GunshotClip => gunAudioSource != null ? gunAudioSource.clip : null;
+
+    // a grenade-sized blast that isn't a thrown grenade (mines, the decoy)
+    public void Explode(Vector3 center) => ExplodeGrenade(center);
+
     void ExplodeGrenade(Vector3 center)
     {
         GameFX.Explosion(center);
