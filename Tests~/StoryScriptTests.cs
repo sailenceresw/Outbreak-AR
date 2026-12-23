@@ -12,6 +12,7 @@ public static class StoryScriptTests
             if (closing != null) yield return closing;
         }
         yield return StoryScript.Ending();
+        yield return StoryScript.FinalEnding();
     }
 
     public static void TestEveryLevelIsStaged()
@@ -28,6 +29,8 @@ public static class StoryScriptTests
                 Assert.True(!string.IsNullOrEmpty(line.voice) && voices.Add(line.voice), "recording name missing or used twice: " + line.voice);
         }
         Assert.True(voices.Contains("01a1") && voices.Contains("20b1") && voices.Contains("213"), "recordings are not named by level, half and line");
+        // the first story's ending keeps the names of its recordings however many levels follow
+        Assert.True(StoryScript.Ending().lines[0].voice == "211", "the first ending's recordings must stay 211 to 213");
     }
 
     public static void TestEverySceneHasLinesAndKnownPeople()

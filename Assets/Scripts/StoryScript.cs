@@ -86,6 +86,11 @@ public static class StoryScript
         { new Staging(StoryPlace.RadioRoom, Mira), new Staging(StoryPlace.RadioRoom, Asha, Mira).Sad() },
         { new Staging(StoryPlace.Street).Rush(), new Staging(StoryPlace.Street, Dinesh) },
         { new Staging(StoryPlace.Street, Dinesh), new Staging(StoryPlace.RadioRoom, Asha) },
+        // Chapter 6
+        { new Staging(StoryPlace.RadioRoom, Asha), new Staging(StoryPlace.RadioRoom, Suraj, Asha) },
+        { new Staging(StoryPlace.Street).Panic(), new Staging(StoryPlace.RadioRoom, Suraj) },
+        { new Staging(StoryPlace.Corridor, Mira).Panic(), new Staging(StoryPlace.RadioRoom, Asha) },
+        { new Staging(StoryPlace.Helicopter, Asha, Mira), new Staging(StoryPlace.Roof, Asha).Dawn() },
     };
 
     public static int Count => Stagings.GetLength(0);
@@ -99,10 +104,16 @@ public static class StoryScript
         return string.IsNullOrEmpty(outro) ? null : Build(level, 1, outro);
     }
 
-    // after the last level: everyone who made it, on the school roof at sunrise
+    // after Dinesh's level: everyone who made it, on the school roof at sunrise. Its recordings are 211 to 213.
     public static StoryScene Ending()
     {
-        return Stage(new Staging(StoryPlace.Roof, Mira, Suraj, Asha).Dawn(), LevelCatalog.Ending, (Count + 1).ToString("00"));
+        return Stage(new Staging(StoryPlace.Roof, Mira, Suraj, Asha).Dawn(), LevelCatalog.Ending, (LevelCatalog.DineshLevel + 2).ToString("00"));
+    }
+
+    // after the last level: the three of them in the quiet radio room (recordings 251 to 253)
+    public static StoryScene FinalEnding()
+    {
+        return Stage(new Staging(StoryPlace.RadioRoom, Mira, Suraj, Asha), LevelCatalog.FinalEnding, (LevelCatalog.Count + 1).ToString("00"));
     }
 
     static StoryScene Build(int level, int half, string text)

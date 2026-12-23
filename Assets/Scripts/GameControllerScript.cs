@@ -144,6 +144,7 @@ public class GameControllerScript : MonoBehaviour
         int streakBonus = Progression.BeginSession();
         GameSettings.Apply();
         Time.timeScale = 1f;
+        GameProgress.OpenNewChapter(LifetimeStats.Get(Stat.CampaignWins) > 0);
         Weapons.LoadEquipped();
         UI.StartAmbience();
 

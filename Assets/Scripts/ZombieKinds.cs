@@ -105,6 +105,17 @@ public partial class ZombieController
 
     // ---------- Riot ----------
 
+    // a boss in riot gear with a much stronger vest (Chapter 6's commander); call right after Configure
+    public void MakeArmouredBoss(string name)
+    {
+        DisplayName = name;
+        GameObject[] gear = Dress(ZombieType.Riot, transform);
+        vest = gear.Length > 1 ? gear[1] : null;
+        armourLeft = VestStrength * 3f;
+        baseTint = new Color(0.78f, 0.8f, 0.9f, 1f);
+        SetTint(baseTint);
+    }
+
     // how much of a gun's hit the vest takes; headshots go through the cracked visor
     public float SoakShot(float damage, bool headshot)
     {

@@ -42,18 +42,37 @@ public static class LevelCatalogTests
         for (int i = 0; i < LevelCatalog.Count; i++)
         {
             LevelDefinition l = LevelCatalog.Get(i);
-            float sum = l.runnerChance + l.bruteChance + l.spitterChance + l.crawlerChance;
+            float sum = l.runnerChance + l.bruteChance + l.spitterChance + l.crawlerChance
+                + l.riotChance + l.bloaterChance + l.screamerChance;
             Assert.True(sum <= 1.0001f, "level " + (i + 1) + " spawn chances add up to " + sum);
         }
     }
 
-    public static void TestCampaignEndsOnTheFinalBoss()
+    public static void TestCampaignEndsOnABoss()
     {
         int last = LevelCatalog.Count - 1;
         Assert.Equal(LevelObjective.Boss, LevelCatalog.Get(last).objective, "last level must be the boss fight");
-        Assert.True(LevelCatalog.IsFinalBoss(last), "last level must be flagged as the final boss");
-        for (int i = 0; i < last; i++)
-            Assert.True(!LevelCatalog.IsFinalBoss(i), "only the last level spawns Dinesh, not level " + (i + 1));
+    }
+
+    // Dinesh is the boss of one level only, and the first story's ending plays after it
+    public static void TestDineshIsOneBossLevel()
+    {
+        Assert.Equal(LevelObjective.Boss, LevelCatalog.Get(LevelCatalog.DineshLevel).objective, "Dinesh's level must be a boss fight");
+        for (int i = 0; i < LevelCatalog.Count; i++)
+            Assert.Equal(i == LevelCatalog.DineshLevel, LevelCatalog.IsFinalBoss(i), "only Dinesh's level spawns Dinesh, checked level " + (i + 1));
+    }
+
+    // a boss level with its own boss says what to do about it
+    public static void TestNamedBossesHaveAGoal()
+    {
+        for (int i = 0; i < LevelCatalog.Count; i++)
+        {
+            LevelDefinition l = LevelCatalog.Get(i);
+            if (string.IsNullOrEmpty(l.bossName)) continue;
+            Assert.Equal(LevelObjective.Boss, l.objective, "level " + (i + 1) + " names a boss but isn't a boss fight");
+            Assert.True(!string.IsNullOrEmpty(l.bossGoal), "level " + (i + 1) + " names a boss with no goal");
+            Assert.True(i != LevelCatalog.DineshLevel, "Dinesh's level can't have another boss");
+        }
     }
 
     // chapters must come in order, or the HUD and scene loading show the wrong chapter

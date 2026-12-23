@@ -262,6 +262,7 @@ public class LevelFlowManager : GameSystem
                 return "Survive for " + Mathf.RoundToInt(Level.surviveSeconds) + " seconds";
             case LevelObjective.Boss:
                 if (Encounter != null) return "Destroy the nest's guardian";
+                if (!string.IsNullOrEmpty(Level.bossGoal)) return Level.bossGoal;
                 return LevelCatalog.IsFinalBoss(CurrentLevelIndex) ? "Put Dinesh Karki to rest" : "Defeat the Brute King";
             case LevelObjective.Endless:
                 return "Survive as many waves as you can";
@@ -418,6 +419,11 @@ public class LevelFlowManager : GameSystem
         yield return PlayStory(StoryScript.Closing(CurrentLevelIndex), Level.title, "CONTINUE");
 
         int next = CurrentLevelIndex + 1;
+        // the first story ends with Dinesh, then Chapter 6 picks up its last line
+        if (CurrentLevelIndex == LevelCatalog.DineshLevel && next < LevelCatalog.Count)
+        {
+            yield return PlayStory(StoryScript.Ending(), "The antidote is real", "CONTINUE");
+        }
         if (next < LevelCatalog.Count) yield return ChoosePerk();
         // the last chapter scene plays on through every remaining level of the campaign
         bool lastScene = !Scenes.HasNextChapterScene;
@@ -514,11 +520,11 @@ public class LevelFlowManager : GameSystem
         SetState(GameState.Won);
         LifetimeStats.Add(Stat.CampaignWins);
         bool newHighScore = GameProgress.SubmitHighScore(Score);
-        yield return PlayStory(StoryScript.Ending(), "The antidote is real", "CONTINUE");
+        yield return PlayStory(StoryScript.FinalEnding(), "The trials are over", "CONTINUE");
         if (Hud != null)
         {
             Hud.SetCrosshairVisible(false);
-            Hud.ShowBanner("THE ANTIDOTE IS REAL",
+            Hud.ShowBanner("THE TRIALS ARE OVER",
                 "Final score  " + Score.ToString("N0") +
                 (newHighScore ? "\n<color=#FFC832>NEW HIGH SCORE!</color>" : "\nBest  " + GameProgress.HighScore.ToString("N0")) +
                 "\n<color=#BBBBBB>" + RunKills + " kills   " + AccuracyPercent() + "% accuracy</color>", 0f);

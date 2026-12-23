@@ -20,6 +20,16 @@ public static class GameProgressTests
         Assert.Equal(0, GameProgress.UnlockedLevel, "can't unlock a level that doesn't exist");
     }
 
+    // finished the first story before Chapter 6 came out: its first level opens
+    public static void TestNewChapterOpensForThoseWhoBeatDinesh()
+    {
+        GameProgress.Unlock(LevelCatalog.DineshLevel);
+        GameProgress.OpenNewChapter(false);
+        Assert.Equal(LevelCatalog.DineshLevel, GameProgress.UnlockedLevel, "not beaten yet: stays on Dinesh");
+        GameProgress.OpenNewChapter(true);
+        Assert.Equal(LevelCatalog.DineshLevel + 1, GameProgress.UnlockedLevel, "beaten: the next chapter opens");
+    }
+
     public static void TestHighScoreOnlyGoesUp()
     {
         Assert.True(GameProgress.SubmitHighScore(500), "first score is a new high score");

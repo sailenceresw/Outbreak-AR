@@ -178,6 +178,34 @@ public static class FightLines
             new RadioBeat(0.5f, "MIRA", "Karki Sir, you gave us biscuits. You laughed at Suraj's jokes. Please stop."),
             new RadioBeat(0.85f, "ASHA", "He's weakening. Let him go. Let him rest."),
         },
+        // 21 Trial Two
+        new[]
+        {
+            new RadioBeat(0.2f, "ASHA", "See the vests? Body shots just bounce. Go for the cracked visors."),
+            new RadioBeat(0.55f, "SURAJ", "Grenades work too. I'm not saying throw them all. I'm saying throw most of them."),
+            new RadioBeat(0.85f, "ASHA", "Their vests break if you keep at it. Don't run out of patience before they run out of vest."),
+        },
+        // 22 Swollen
+        new[]
+        {
+            new RadioBeat(0.2f, "ASHA", "The swollen ones burst when they die. Shoot them before they reach you."),
+            new RadioBeat(0.5f, "SURAJ", "Pro tip: wait until one's standing in a crowd. Then pop it."),
+            new RadioBeat(0.85f, "ASHA", "Almost there. Keep your distance. Keep breathing."),
+        },
+        // 23 The Choir
+        new[]
+        {
+            new RadioBeat(0.2f, "MIRA", "Hear that? That high one. Find it before it finishes."),
+            new RadioBeat(0.5f, "SURAJ", "Asha's notes say they sang in a choir. That's the worst thing I've ever read."),
+            new RadioBeat(0.85f, "MIRA", "It's going quiet. I think you're winning. Don't stop."),
+        },
+        // 24 The Commander
+        new[]
+        {
+            new RadioBeat(0.15f, "ASHA", "His vest is three times as thick. Head, or grenades. Nothing else will do."),
+            new RadioBeat(0.5f, "SURAJ", "He used to give speeches about bravery. Let's see him be brave now."),
+            new RadioBeat(0.85f, "ASHA", "His armour's gone. Finish it. Then we all go home."),
+        },
     };
 
     public static RadioBeat[] ForLevel(int index) => index >= 0 && index < Levels.Length ? Levels[index] : null;

@@ -16,6 +16,8 @@ namespace UnityEngine
         public static float Clamp(float value, float min, float max) => value < min ? min : value > max ? max : value;
         public static int Max(int a, int b) => a > b ? a : b;
         public static int Min(int a, int b) => a < b ? a : b;
+        public static float Max(float a, float b) => a > b ? a : b;
+        public static float Min(float a, float b) => a < b ? a : b;
     }
 
     // in-memory, so every test can start from a clean save

@@ -58,14 +58,15 @@ A fever from a Halden Biotech nerve-repair trial brings the dead back. You hold 
 | 2: Halden Academy | 5-8: The Loudest Room, Roll Call, Karki Sir, The Stairwell | You become the bait that pulls the horde off the kids |
 | 3: Nightfall | 9-12: Lights Out, Green Rain, Suraj, First Light | The power fails, acid spitters appear, and Suraj is scratched; hold until the dawn rescue |
 | 4: The Cure | 13-16: Siege, Day Nine, It's Learning, The Warden | The first cure fails; Dinesh's trial diary; the fever mutates |
-| 5: Patient Zero | 17-20: Everything Comes, Don't Look Down, Last Supplies, Patient Zero | Dinesh follows your signal home; the final boss gives the antidote |
+| 5: Patient Zero | 17-20: Everything Comes, Don't Look Down, Last Supplies, Patient Zero | Dinesh follows your signal home; beating him gives the antidote |
+| 6: The Seven Trials | 21-24: Trial Two, Swollen, The Choir, The Commander | Halden ran seven trials: armoured riot police, bursting bloaters and screamers, then the riot squad's commander in Halden Tower |
 
-Chapter 1 runs in `Level1.unity` and chapters 2-5 in `Level2.unity`. Levels follow on without reloading the scene, so you only scan the room once per scene. All level data and story text lives in `Assets/Scripts/LevelCatalog.cs`.
+Chapter 1 runs in `Level1.unity` and chapters 2-6 in `Level2.unity`. Levels follow on without reloading the scene, so you only scan the room once per scene. All level data and story text lives in `Assets/Scripts/LevelCatalog.cs`.
 
 ## Features
 
 **Modes**
-- Campaign: eight levels over two chapters (below).
+- Campaign: 24 levels over six chapters (above).
 - Endless: escalating waves with a short break between them; your ten best runs are kept.
 - Hunt: zombies hide around your real room. Follow the radar and their breathing; they wake when you get close, look straight at them or shoot.
 - World map: real GPS map with outbreak sites, boss nests and supply caches around you (rare caches at real parks), and rewards for walking.
@@ -88,15 +89,17 @@ Chapter 1 runs in `Level1.unity` and chapters 2-5 in `Level2.unity`. Levels foll
 
 **Enemies**
 - Zombies wander until they notice you: by sight, up close, when shot, or from noise (a pistol carries less than a shotgun or a grenade). Only a few come at a time.
-- Walkers, fast Runners, low Crawlers, acid-spitting Spitters, armoured Brutes and two bosses that summon reinforcements and enrage at half health.
+- Walkers, fast Runners, low Crawlers, acid-spitting Spitters, armoured Brutes and bosses that summon reinforcements and enrage at half health.
+- Later kinds: Riot police whose vests soak body shots until they break (aim for the head, or use explosives), Bloaters that burst and hurt everything close when they die, and Screamers that call the horde unless you shoot them mid-scream. A banner names each one the first time it appears.
 - Zombies curve in from the sides, stagger and react when shot, and roar before their first attack lands.
 
 **Combat**
-- Seven guns: PT-9 Pistol, Magnum Revolver, Pump Shotgun, Vector SMG, Assault Rifle, M14 Marksman Rifle and Auto Shotgun. Hold FIRE on automatic weapons; the DMR pierces one zombie per shot. Carry a sidearm and a heavy gun and tap the other gun, over the health bar, to switch.
+- Nine guns: PT-9 Pistol, Magnum Revolver, Pump Shotgun, Vector SMG, Hunter's Crossbow, Assault Rifle, M14 Marksman Rifle, Auto Shotgun and Longshot Sniper. Hold FIRE on automatic weapons; the DMR, crossbow and sniper pierce. The crossbow is silent, so it barely draws the horde. Carry a sidearm and a heavy gun and tap the other gun, over the health bar, to switch.
 - Magazines: guns reload by themselves when they run dry, or tap RELOAD first. Tap AIM to bring the gun up for tighter shots and stronger headshots, fired a little slower.
 - Survivor perks: after each level or Endless wave, pick one of three upgrades that last for the run (Shock Rounds, Piercing Rounds, Blast Kills, Headhunter, Fast Hands, Thick Skin, Scavenger, Patch Up).
 - Grenades, headshots, combos, hit-stop on kills and slow motion on a level's final kill.
 - Power-ups: Rapid Fire, Hollow Points, Cryo Pulse and Shockwave. Supply drops: ammo crates and med kits.
+- Gadgets, from the GADGET button (its arrow picks which): a sentry turret that shoots the nearest zombie, a proximity mine, a noise decoy that pulls the horde to it and then blows up, and barbed wire that slows and cuts. Craft them at the workbench or buy them.
 
 **Progression**
 - Survivor levels 1-30 from XP; every XP point also earns a Supply Point to spend.
@@ -179,7 +182,7 @@ GitHub Actions runs these on every pull request (`.github/workflows/logic-tests.
 - Zombie characters and animations: Adobe Mixamo.
 - Story characters and their animations: [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox), MIT licence, in `Assets/Resources/StoryCharacters`.
 - The final boss, Dinesh Karki as a zombie: his Rocketbox model and pictures, changed by `Assets/Editor/BossSetup.cs` (grey skin, clouded eyes, blood), in `Assets/Resources/BossModels`. Same MIT licence.
-- Salvage, supply drops (ammo can, first-aid case) and story items (keycard, acid specimen, diary): made for this game in Blender by the scripts in `Tools~/Blender`, in `Assets/Resources/Salvage`, `Pickups` and `StoryItems`.
+- Salvage, supply drops (ammo can, first-aid case) and story items (keycard, acid specimen, diary): made for this game in Blender by the scripts in `Tools~/Blender`, in `Assets/Resources/Salvage`, `Pickups` and `StoryItems`. So are the crossbow and sniper (`Resources/Weapons`), the riot helmet, vest and bloater sac (`ZombieGear`), the gadgets (`Gadgets`), and the casings, grenade and trap (`FX/Models`).
 - Revolver, shotgun, SMG and rifle models: [Ultimate Gun Pack](https://quaternius.com) by Quaternius (CC0).
 - Story voices: spoken in Nepali by Google's Gemini speech voices (`gemini-3.8-flash-tts`). The words, how each line is spoken, and the scripts that make the recordings are in `Tools~/StoryVoices`.
 - Crowd in the panic scenes (`Assets/Resources/StorySounds`): the shouts are made with ten more Gemini voices; the screams are CC0 recordings from [Wikimedia Commons](https://commons.wikimedia.org/): "VOXScrm Man eaten by alligator; screams" (Sheb Wooley, USC), "ahhh" (UncleSigmund) and "Demonic Woman Scream" (nick121087). `Tools~/StoryVoices/crowd.js` mixes them.

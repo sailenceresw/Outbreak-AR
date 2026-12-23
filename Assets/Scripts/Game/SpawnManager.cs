@@ -328,6 +328,9 @@ public class SpawnManager : GameSystem
         Vector3 position = MainCamera.transform.position + forward.normalized * 5f;
 
         boss = SpawnZombie(ZombieType.Boss, position, false);
+        // a level's own boss (the riot commander) in riot armour
+        LevelDefinition level = Flow.Level;
+        if (boss != null && Flow.Encounter == null && !string.IsNullOrEmpty(level.bossName)) boss.MakeArmouredBoss(level.bossName);
         if (Hud != null)
         {
             Hud.Shake(14f);
