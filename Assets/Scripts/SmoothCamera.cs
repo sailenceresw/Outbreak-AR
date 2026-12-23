@@ -7,7 +7,7 @@ using UnityEngine.XR.ARSubsystems;
 
 // The room is seen through the phone's camera, and ARCore starts that at 30 pictures a second while the game
 // draws 60: turn quickly and the room judders behind smooth zombies. Where the phone offers the same picture at
-// 60, this asks for it. High quality only: 60 costs battery and lets in less light.
+// 60, this asks for it. It has a switch in the settings: 60 costs battery and lets in less light.
 public class SmoothCamera : MonoBehaviour
 {
     const float GiveUpAfter = 10f, MeasureSeconds = 5f;
@@ -37,7 +37,7 @@ public class SmoothCamera : MonoBehaviour
 
     IEnumerator Run()
     {
-        if (GameSettings.HighQuality)
+        if (GameSettings.SmoothCamera)
         {
             // the list is empty until the camera is up; changing it early costs none of the room scan
             float giveUp = Time.unscaledTime + GiveUpAfter;

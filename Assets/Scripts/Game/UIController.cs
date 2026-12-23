@@ -459,7 +459,7 @@ public class UIController : GameSystem
             homeScreen = HomeScreen.Show(canvas.rootCanvas, Game.playerHealthText,
                 () => Flow.ChooseLevel(GameProgress.UnlockedLevel), OpenMap, ShowLevelPicker,
                 Progression.OpenMissionBoard, OpenShop, OpenDex,
-                () => Scenes.StartEncounter(GameModes.Endless()), () => Scenes.StartEncounter(GameModes.Hunt()));
+                () => Scenes.StartEncounter(GameModes.Endless()), () => Scenes.StartEncounter(GameModes.Hunt()), OpenStore);
         }
         homeScreen.SetVisible(true);
     }
@@ -495,7 +495,10 @@ public class UIController : GameSystem
         DexMenu.Show(canvas.rootCanvas, Game.playerHealthText, null);
     }
 
-    void OpenShop()
+    void OpenShop() => OpenShop(false);
+    void OpenStore() => OpenShop(true);
+
+    void OpenShop(bool store)
     {
         Canvas canvas = SceneCanvas;
         if (canvas == null) return;
@@ -503,7 +506,7 @@ public class UIController : GameSystem
         {
             Weapons.LoadEquipped();
             RefreshHomeScreen();
-        });
+        }, store);
     }
 
     public void OpenPauseMenu()
@@ -550,7 +553,12 @@ public class UIController : GameSystem
     {
         RectTransform parent = CanvasRoot();
         if (parent == null) return;
-        Button button = UIStyle.NewButton(parent, Game.playerHealthText, "HOME", UIStyle.Steel, 30f, Scenes.GoHome);
+        Button button = UIStyle.NewButton(parent, Game.playerHealthText, "HOME", UIStyle.Steel, 30f, () =>
+        {
+            // leaving the scan screen isn't the end of a fight
+            if (Flow.State == GameState.Scanning) Scenes.GoHome();
+            else Earning.Between(Scenes.GoHome);
+        });
         RectTransform rect = (RectTransform)button.transform;
         rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0f);
         // HOME, the share button and MISSIONS fit side by side even on a 4:3 tablet

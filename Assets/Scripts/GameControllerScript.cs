@@ -165,6 +165,7 @@ public class GameControllerScript : MonoBehaviour
         UI.FinishSetup(skipGreeting);
         IdleGuard.Attach(this);
 
+        Earning.Begin();
         Progression.RefreshXP();
         UI.RefreshHud();
         Progression.ShowStreakBonus(streakBonus);
@@ -238,7 +239,7 @@ public class GameControllerScript : MonoBehaviour
     {
         if (Flow.State == GameState.Lost)
         {
-            Flow.RetryLevel();
+            Earning.Between(Flow.RetryLevel);
             return;
         }
         Scenes.RestartCampaign();

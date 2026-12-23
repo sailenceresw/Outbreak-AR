@@ -1019,6 +1019,11 @@ public partial class ZombieController : MonoBehaviour
         isCelebrating = true;
     }
 
+    public void Resume()
+    {
+        isCelebrating = false;
+    }
+
     // killed by a level event rather than by the player
     public void Collapse()
     {

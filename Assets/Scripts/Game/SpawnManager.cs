@@ -460,6 +460,15 @@ public class SpawnManager : GameSystem
         }
     }
 
+    // the player got up again: back to it
+    public void ResumeAll()
+    {
+        foreach (ZombieController zombie in aliveZombies)
+        {
+            if (zombie != null) zombie.Resume();
+        }
+    }
+
     // a retry starts the level over in place: stop the horde and clear the floor
     public void ClearForRetry()
     {

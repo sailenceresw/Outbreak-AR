@@ -168,6 +168,8 @@ On machines with 8 GB of RAM, set `BEE_BUILD_THREADS=3` first, or the native com
 | `Game/TurnedView` | The view from inside the zombie |
 | `FallenSelf`, `NameTag` | Who turned, kept until they are put to rest, and the name over their head |
 | `SmoothCamera` | Asks ARCore for a 60 fps camera picture where the phone has one, and logs the measured rate |
+| `Money/` | Ads, purchases and the store page. Works without any of the packages; see [docs/earning.md](docs/earning.md) |
+| `GunFinish` | Finishes for the guns |
 | `StoryChoices`, `StoryBoard` | The choices, everything they change, and the endings; the Your Story screen |
 | `StoryScript`, `StoryPlayer` | Who is in each story scene and where; plays it with subtitles, and the journal |
 | `StoryStage`, `StorySets`, `StoryActor` | A scene's camera and lights, the sets, and the people and zombies in it |

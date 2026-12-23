@@ -64,5 +64,13 @@ public static class PlayerProfile
     public const int MaxNameLength = 16;
     // the shop's level check and purse, so Arsenal compiles
     public static int Level = 1;
-    public static bool Spend(int amount) => false;
+    public static bool Spend(int amount)
+    {
+        if (amount > SupplyPoints) return false;
+        SupplyPoints -= amount;
+        return true;
+    }
+    public static int SupplyPoints;
+    public static void AddSupply(int amount) => SupplyPoints += amount;
+    public static string DateKey(System.DateTime date) => date.ToString("yyyyMMdd");
 }

@@ -52,6 +52,9 @@ public static class UIKit
         RectTransform line = Rect(bar, "Line", Vector2.zero, new Vector2(1f, 0f));
         line.offsetMax = new Vector2(0f, 2f);
         Fill(line.gameObject, UIStyle.Line);
+        RectTransform mark = Rect(bar, "Mark", Vector2.zero, Vector2.zero);
+        mark.offsetMax = new Vector2(92f, 5f);
+        Fill(mark.gameObject, UIStyle.Gold);
 
         RectTransform body = Rect(page, "Body", Vector2.zero, Vector2.one);
         body.offsetMin = new Vector2(ScreenLayout.SideMargin, BottomMargin);
@@ -144,18 +147,37 @@ public static class UIKit
         return image;
     }
 
-    // a player's picture: a gun they own, or a zombie they've met. The guns are nearly black, so they lie on a
-    // lighter plate; the zombies have a wide empty border, so they're drawn larger and cropped to the frame.
+    // a player's picture: a gun they own, or a zombie they've met. The guns are nearly black, so they get a
+    // light behind them; the zombies have a wide empty border, so they're drawn larger and cropped to the frame.
     public static RectTransform Avatar(Transform parent, string path, Vector2 min, Vector2 max)
     {
         RectTransform frame = Rect(parent, "Avatar", min, max);
         bool gun = path.StartsWith("WeaponIcons/");
-        Fill(frame.gameObject, gun ? UIStyle.Plate : UIStyle.Track).raycastTarget = false;
+        Fill(frame.gameObject, UIStyle.Track).raycastTarget = false;
         frame.gameObject.AddComponent<RectMask2D>();
+        Glow(frame, UIStyle.Spot, gun ? 1f : 0.45f);
         Sprite sprite = Resources.Load<Sprite>(path);
         if (sprite == null) sprite = Resources.Load<Sprite>("WeaponIcons/Pistol");
         Picture(frame, sprite, gun ? new Vector2(0.04f, 0.04f) : new Vector2(-0.45f, -0.45f), gun ? new Vector2(0.96f, 0.96f) : new Vector2(1.45f, 1.3f), Color.white);
         return frame;
+    }
+
+    // a dark box with a pool of light in it, for a picture to stand in; returns the box
+    public static RectTransform Stage(Transform parent, Vector2 min, Vector2 max, Color light, float strength = 1f)
+    {
+        RectTransform box = Rect(parent, "Stage", min, max);
+        Fill(box.gameObject, new Color(0f, 0f, 0f, 0.35f)).raycastTarget = false;
+        box.gameObject.AddComponent<RectMask2D>();
+        Glow(box, light, strength);
+        return box;
+    }
+
+    static void Glow(RectTransform box, Color light, float strength)
+    {
+        Image glow = Rect(box, "Glow", new Vector2(-0.12f, -0.25f), new Vector2(1.12f, 1.25f)).gameObject.AddComponent<Image>();
+        glow.sprite = UIStyle.Spotlight;
+        glow.color = new Color(light.r, light.g, light.b, strength);
+        glow.raycastTarget = false;
     }
 
     // a progress bar; set fillAmount on what it returns

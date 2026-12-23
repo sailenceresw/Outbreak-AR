@@ -8,6 +8,8 @@ using UnityEngine;
 public static class BuildAndroid
 {
     const string OutputPath = "Builds/Android/OutbreakAR.apk";
+    const string TestersPath = "Builds/Android/OutbreakAR-testers.apk";
+    const int PlayTarget = 36;
     const string BundlePath = "Builds/Android/OutbreakAR.aab";
 
     [MenuItem("Build/Android APK")]
@@ -16,15 +18,33 @@ public static class BuildAndroid
         Run(OutputPath, false);
     }
 
+    // for testers: pretend ads and a pretend shop, so every offer can be tried. No money moves.
+    [MenuItem("Build/Android APK, test ads and shop")]
+    public static void BuildForTesters()
+    {
+        Run(TestersPath, false, "OUTBREAK_TEST_MONEY");
+    }
+
     // the Play Store takes an Android App Bundle, not an APK
     // Unity.exe -batchmode -quit -projectPath . -buildTarget Android -executeMethod BuildAndroid.BuildBundle
     [MenuItem("Build/Android App Bundle (Play Store)")]
     public static void BuildBundle()
     {
-        Run(BundlePath, true);
+        // Google Play takes nothing below Android 16 since 31 August 2026. Unity offers to install that SDK if it's
+        // missing. Builds for your own phone keep the project's setting.
+        AndroidSdkVersions before = PlayerSettings.Android.targetSdkVersion;
+        PlayerSettings.Android.targetSdkVersion = (AndroidSdkVersions)PlayTarget;
+        try
+        {
+            Run(BundlePath, true);
+        }
+        finally
+        {
+            PlayerSettings.Android.targetSdkVersion = before;
+        }
     }
 
-    static void Run(string outputPath, bool appBundle)
+    static void Run(string outputPath, bool appBundle, params string[] defines)
     {
         EditorUserBuildSettings.buildAppBundle = appBundle;
 
@@ -48,6 +68,7 @@ public static class BuildAndroid
             locationPathName = outputPath,
             target = BuildTarget.Android,
             options = BuildOptions.None,
+            extraScriptingDefines = defines,
         };
 
         BuildReport report = BuildPipeline.BuildPlayer(options);

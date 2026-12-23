@@ -83,6 +83,9 @@ public class GameHUD : MonoBehaviour
     Coroutine resultsRoutine;
     // "Challenge a friend" under the results; its own group because the card doesn't take touches
     CanvasGroup shareGroup;
+    CanvasGroup offerGroup;
+    Button offerButton;
+    System.Action onOffer;
     string shareMessage;
     RawImage vignette;
     RectTransform crosshair;
@@ -468,7 +471,7 @@ public class GameHUD : MonoBehaviour
 
         // four numbers in a row, large enough to read at arm's length
         resultStats = NewRect("Stats", card);
-        resultStats.anchorMin = resultStats.anchorMax = new Vector2(0.5f, 0.52f);
+        resultStats.anchorMin = resultStats.anchorMax = new Vector2(0.5f, 0.555f);
         resultStats.sizeDelta = new Vector2(980f, 150f);
         statTemplate = template;
 
@@ -487,6 +490,34 @@ public class GameHUD : MonoBehaviour
         Button shareButton = UIStyle.NewButton(share, template, "CHALLENGE A FRIEND", UIStyle.Gold, 28f, OnShare);
         Stretch(shareButton.GetComponent<RectTransform>());
         SetShareVisible(false);
+
+        // one thing worth an ad, over the prompt's Restart button; gone unless something is offered
+        RectTransform offer = NewRect("Offer", root);
+        offer.anchorMin = offer.anchorMax = offer.pivot = new Vector2(0.5f, 0f);
+        offer.sizeDelta = new Vector2(470f, 96f);
+        offer.anchoredPosition = new Vector2(0f, 254f);
+        offerGroup = offer.gameObject.AddComponent<CanvasGroup>();
+        offerButton = UIStyle.NewButton(offer, template, "OFFER", UIStyle.Gold, 34f, () =>
+        {
+            System.Action take = onOffer;
+            // once is enough: a second tap while the ad opens would ask for another
+            SetOffer(null, null);
+            take?.Invoke();
+        });
+        UIStyle.Primary(offerButton, UIStyle.Gold);
+        UIStyle.AddSheen(offerButton);
+        Stretch(offerButton.GetComponent<RectTransform>());
+        SetOffer(null, null);
+    }
+
+    // a reward the player can take on the end-of-fight screens; null takes it away
+    public void SetOffer(string label, System.Action take)
+    {
+        onOffer = take;
+        bool shown = take != null;
+        if (shown) offerButton.GetComponentInChildren<TMP_Text>().text = label;
+        offerGroup.alpha = shown ? 1f : 0f;
+        offerGroup.blocksRaycasts = offerGroup.interactable = shown;
     }
 
     // under the title: where the run ended, then the numbers, the best of them picked out in gold
@@ -763,6 +794,7 @@ public class GameHUD : MonoBehaviour
     public void HideResults()
     {
         SetShare(null);
+        SetOffer(null, null);
         if (resultsRoutine != null) StopCoroutine(resultsRoutine);
         resultsGroup.alpha = 0f;
         fightPanels.alpha = 1f;

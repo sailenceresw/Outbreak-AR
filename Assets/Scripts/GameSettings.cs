@@ -37,6 +37,17 @@ public static class GameSettings
         }
     }
 
+    // asks for a 60 fps camera picture; more light-hungry, so it can be turned off for dark rooms
+    public static bool SmoothCamera
+    {
+        get => PlayerPrefs.GetInt("SmoothCamera", 1) == 1;
+        set
+        {
+            PlayerPrefs.SetInt("SmoothCamera", value ? 1 : 0);
+            PlayerPrefs.Save();
+        }
+    }
+
     // the scanned room is drawn as ruins; off shows the real room as the camera sees it
     public static bool RuinedRoom
     {

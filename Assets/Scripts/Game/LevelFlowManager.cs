@@ -34,6 +34,8 @@ public class LevelFlowManager : GameSystem
     public int ShotsHit { get; private set; }
 
     int startLevelIndex;
+    // getting up again is offered once per attempt
+    bool gotUp;
     bool levelChosen;
     int levelStartScore;
     float surviveTimeLeft;
@@ -205,6 +207,7 @@ public class LevelFlowManager : GameSystem
     {
         CurrentLevelIndex = index;
         Level = Encounter != null ? Encounter.level : StoryChoices.Adjust(index, LevelCatalog.Get(index));
+        gotUp = false;
         heldFire = 0f;
         sparedHealth = float.MaxValue;
         SetState(GameState.LevelIntro);
@@ -543,7 +546,9 @@ public class LevelFlowManager : GameSystem
         }
         if (Encounter.nest) LifetimeStats.Add(Stat.NestsDestroyed);
         if (hunt) LifetimeStats.Add(Stat.HuntsCompleted);
-        PlayerProfile.AddSupply(Encounter.rewardSupply);
+        int supply = Products.Bonus(Encounter.rewardSupply);
+        PlayerProfile.AddSupply(supply);
+        AdRules.FightFinished();
         if (Encounter.rewardTraps > 0) Inventory.Add(ItemId.Trap, Encounter.rewardTraps);
         Progression.AwardXP(Encounter.rewardXP);
         GameProgress.SubmitHighScore(Score);
@@ -557,9 +562,19 @@ public class LevelFlowManager : GameSystem
             Hud.SetObjective(string.Empty);
             Hud.SetCrosshairVisible(false);
             Hud.ShowBanner(Encounter.nest ? "NEST DESTROYED" : hunt ? "HUNT COMPLETE" : "SITE CLEARED",
-                "<color=#FFC832>+" + Encounter.rewardSupply + " SP</color>   <color=#5AB4FF>+" + Encounter.rewardXP + " XP</color>" +
+                "<color=#FFC832>+" + supply + " SP</color>   <color=#5AB4FF>+" + Encounter.rewardXP + " XP</color>" +
                 (Encounter.rewardTraps > 0 ? "\n<color=#66E6FF>+" + Encounter.rewardTraps + " traps</color>" : string.Empty) +
                 "\n\n<size=80%><color=#999999>Tap HOME to return</color></size>", 0f);
+            // Pro already has its share on top
+            if (!Products.HasPro && Earning.RewardReady)
+            {
+                Hud.SetOffer(Earning.RewardLabel("DOUBLE THE SUPPLY"), () => Earning.Reward(() =>
+                {
+                    PlayerProfile.AddSupply(supply);
+                    GameAudio.Play(GameAudio.PowerUp, 0.8f);
+                    ShowMessage("+" + supply + " SP", 2f, UIStyle.Gold);
+                }));
+            }
         }
     }
 
@@ -626,6 +641,7 @@ public class LevelFlowManager : GameSystem
     {
         SetState(GameState.Lost);
         LifetimeStats.Add(Stat.Deaths);
+        AdRules.FightFinished();
         StopTimeEffect();
         bool newHighScore = GameProgress.SubmitHighScore(Score);
         SetActiveSafe(Game.youLostPrompt, true);
@@ -666,10 +682,37 @@ public class LevelFlowManager : GameSystem
                     : new GameHUD.ResultStat("Your best", GameProgress.HighScore.ToString("N0")));
 
             bool endless = Level.objective == LevelObjective.Endless;
+            // an Endless run is already on the board, so it stays over
+            if (!gotUp && !endless && Earning.RewardReady)
+                Hud.SetOffer(Earning.RewardLabel("GET UP AGAIN"), () => Earning.Reward(GetUpAgain));
             Hud.SetShare(ShareChallenge.Message(
                 endless ? ShareChallenge.Mode.Endless : ShareChallenge.Mode.Campaign,
                 endless ? Wave : CurrentLevelIndex + 1, Score, RunKills, false, turned));
         }
+    }
+
+    // back into the same fight where it was lost, with some health and room to breathe
+    void GetUpAgain()
+    {
+        // the ad may have been watched to the end after the player already chose something else
+        if (state != GameState.Lost || gotUp) return;
+        gotUp = true;
+        SetActiveSafe(Game.youLostPrompt, false);
+        SetActiveSafe(Game.gun, true);
+        SetActiveSafe(Game.shootButton, true);
+        UI.ShowCombatButtons(Weapons.HeavyUnlocked);
+        if (Hud != null)
+        {
+            Hud.HideResults();
+            Hud.SetCrosshairVisible(true);
+        }
+        Player.SetHealth(0.6f);
+        // they never turned after all
+        if (Encounter == null) FallenSelf.ClearOwn();
+        SetState(GameState.Playing);
+        Spawner.ResumeAll();
+        Pickups.ActivatePowerUp(PowerUpType.Shockwave);
+        ShowMessage("ON YOUR FEET!", 1.5f, UIStyle.Toxic);
     }
 
     // retry the current level in place, so the player doesn't have to rescan the room
