@@ -115,7 +115,13 @@ public static class StoryChoicesTests
         EveryPath(name =>
         {
             int visits = 0;
-            for (int i = 0; i < LevelCatalog.Count; i++) if (StoryChoices.Visitor(i, out _, out _)) visits++;
+            for (int i = 0; i < LevelCatalog.Count; i++)
+            {
+                if (!StoryChoices.Visitor(i, out Fallen who, out _)) continue;
+                if (who.name == "Kamala") visits++;
+                Assert.True(StoryChoices.Farewell(who.name, out string speaker, out _), name + ": someone says goodbye to " + who.name);
+                Assert.True(speaker != "KAMALA" || StoryChoices.ExtraHealing(i) > 0f, name + ": Kamala speaks only from the kitchen");
+            }
             Assert.Equal(1, visits, name + ": Kamala comes back exactly once");
             Assert.True(!(StoryChoices.Visitor(2, out _, out _) && StoryChoices.ExtraHealing(3) > 0f), name + ": not while she's in the kitchen");
             Assert.Equal(StoryChoices.ReachedDinesh, StoryChoices.Aftermath(LevelCatalog.DineshLevel) != null, name + ": Dinesh speaks only if he lives");
