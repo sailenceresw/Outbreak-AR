@@ -6,7 +6,7 @@ using TMPro;
 // and keeps the methods that scene buttons and other scripts call, forwarding them to the right part.
 public class GameControllerScript : MonoBehaviour
 {
-    public enum GameState { Intro, Scanning, LevelIntro, Playing, LevelComplete, Won, Lost, Turned }
+    public enum GameState { Intro, Scanning, LevelIntro, Playing, LevelComplete, Won, Lost, Turned, Night }
 
     public static GameControllerScript Instance { get; private set; }
 
@@ -93,6 +93,7 @@ public class GameControllerScript : MonoBehaviour
     public FightStory Story { get; private set; }
     public InfectionSystem Infection { get; private set; }
     public ThrillSystem Thrill { get; private set; }
+    public NightOne Night { get; private set; }
 
     public GameState State => Flow.State;
     public bool IsPlaying => Flow.IsPlaying;
@@ -125,10 +126,11 @@ public class GameControllerScript : MonoBehaviour
         Story = gameObject.AddComponent<FightStory>();
         Infection = gameObject.AddComponent<InfectionSystem>();
         Thrill = gameObject.AddComponent<ThrillSystem>();
+        Night = gameObject.AddComponent<NightOne>();
 
         // bound in this order, which is also the order their event handlers run in
         // (a kill updates the score and combo before any power-up drops)
-        foreach (GameSystem system in new GameSystem[] { Scenes, Progression, Flow, Spawner, Pickups, Player, Weapons, Capture, Gadgets, UI, Coach, Hunt, Story, Infection, Thrill })
+        foreach (GameSystem system in new GameSystem[] { Scenes, Progression, Flow, Spawner, Pickups, Player, Weapons, Capture, Gadgets, UI, Coach, Hunt, Story, Infection, Thrill, Night })
         {
             system.Bind(this);
         }

@@ -189,7 +189,7 @@ public class UIController : GameSystem
         SetActiveSafe(leftFireButton, Game.shootButton != null && Game.shootButton.activeSelf);
 
         // the HUD belongs to fights; the home and scan screens stay clean, and a zombie has no use for it
-        if (Hud != null) Hud.SetVisible(state != GameState.Intro && state != GameState.Scanning && state != GameState.Turned);
+        if (Hud != null) Hud.SetVisible(state != GameState.Intro && state != GameState.Scanning && state != GameState.Turned && state != GameState.Night);
 
         // the home screen has its own missions button; this one is for the end-of-run screens
         bool runOver = state == GameState.Lost || state == GameState.Won;
@@ -253,7 +253,8 @@ public class UIController : GameSystem
                 : hordeActive || Game.Thrill.Peaking ? 1.06f
                 : Pickups.CryoActive ? 0.85f
                 : 1f;
-            float targetVolume = state == GameState.Lost || state == GameState.Turned ? baseMusicVolume * 0.5f
+            float targetVolume = state == GameState.Night ? 0f
+                : state == GameState.Lost || state == GameState.Turned ? baseMusicVolume * 0.5f
                 : bossAlive || hordeActive ? Mathf.Min(baseMusicVolume * 1.3f, 1f)
                 : baseMusicVolume;
             // people are talking
@@ -460,7 +461,7 @@ public class UIController : GameSystem
             homeScreen = HomeScreen.Show(canvas.rootCanvas, Game.playerHealthText,
                 () => Flow.ChooseLevel(GameProgress.UnlockedLevel), OpenMap, ShowLevelPicker,
                 Progression.OpenMissionBoard, OpenShop, OpenDex,
-                () => Scenes.StartEncounter(GameModes.Endless()), () => Scenes.StartEncounter(GameModes.Hunt()), OpenStore);
+                () => Scenes.StartEncounter(GameModes.Endless()), () => Scenes.StartEncounter(GameModes.Hunt()), OpenStore, Game.Night.Choose);
         }
         homeScreen.SetVisible(true);
     }

@@ -175,12 +175,7 @@ public class TurnedView : MonoBehaviour
         spot.y = ARWorld.FloorY;
 
         // the story's people are lit by their own set of lamps; here, plain room light will do
-        Shader.SetGlobalVector("_StoryFog", Vector4.zero);
-        Shader.SetGlobalVector("_StorySky", new Vector4(0.85f, 0.85f, 0.85f, 1f));
-        Shader.SetGlobalVector("_StoryGround", new Vector4(0.4f, 0.4f, 0.4f, 1f));
-        Shader.SetGlobalVectorArray("_StoryLightPosition", new Vector4[4]);
-        Shader.SetGlobalVectorArray("_StoryLightColor", new Vector4[4]);
-        Shader.SetGlobalVectorArray("_StoryFeet", new Vector4[4]);
+        StoryLight.PlainRoom();
 
         float turn = Quaternion.LookRotation(-ahead).eulerAngles.y;
         person = StoryActor.Civilian(Random.Range(0, StoryActor.Townspeople), stage.transform, spot, turn, "idle_nervous_01",

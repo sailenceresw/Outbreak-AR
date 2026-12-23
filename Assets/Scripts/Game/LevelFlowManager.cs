@@ -124,6 +124,12 @@ public class LevelFlowManager : GameSystem
     {
         if (state != GameState.Intro && state != GameState.Scanning) return;
         SetActiveSafe(Game.scanPrompt, false);
+        // the first night only needed the room
+        if (Game.Night.Pending)
+        {
+            Game.Night.Begin();
+            return;
+        }
 
         // returning players pick where to start; first-timers go straight in
         Canvas canvas = Game.playerHealthText != null ? Game.playerHealthText.canvas : null;

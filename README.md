@@ -67,6 +67,7 @@ Chapter 1 runs in `Level1.unity` and chapters 2-6 in `Level2.unity`. Levels foll
 
 **Modes**
 - Campaign: 24 levels over six chapters (above).
+- Night 1: the first night of the story, with no weapon. Something breathes behind your wall, then it is in your room. Hold still, get low, move slowly, and decide whether to open the door.
 - Endless: escalating waves with a short break between them; your ten best runs are kept.
 - Hunt: zombies hide around your real room. Follow the radar and their breathing; they wake when you get close, look straight at them or shoot.
 - World map: real GPS map with outbreak sites, boss nests and supply caches around you (rare caches at real parks), and rewards for walking.
@@ -145,6 +146,8 @@ On machines with 8 GB of RAM, set `BEE_BUILD_THREADS=3` first, or the native com
 |---|---|
 | `GameControllerScript` | Entry point in each scene: holds the inspector settings, adds the parts below and ticks them in order |
 | `Game/LevelFlowManager` | Game state, levels, objectives, Endless waves, win, lose and retry, score |
+| `Night/NightOne`, `Night/NightScreen` | The first night, scene by scene, and the little that is drawn over it |
+| `Night/Stalker`, `Night/StalkerMind` | The zombie that hunts by sound and sight, and the rules it follows (tested without Unity) |
 | `Game/SpawnManager` | Spawning with warnings, hordes, bosses, hunt placement |
 | `Game/WeaponSystem`, `Game/Magazine`, `Game/WeaponModels` | Ammo, reloading, firing, hit detection, grenades, aim, held gun models |
 | `Game/PlayerHealth`, `Game/PickupManager`, `Game/CaptureSystem`, `Game/HuntSystem` | Health, pickups and power-ups, traps, hunt radar |

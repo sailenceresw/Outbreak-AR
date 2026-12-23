@@ -153,6 +153,8 @@ public static class StoryChoices
 
     public static StoryChoice AfterLevel(int level)
     {
+        // whoever played the first night has already answered her knock
+        if (level == 0 && UnityEngine.PlayerPrefs.GetInt("Night1_Done", 0) == 1) return null;
         foreach (StoryChoice choice in All) if (choice.afterLevel == level) return choice;
         return null;
     }
