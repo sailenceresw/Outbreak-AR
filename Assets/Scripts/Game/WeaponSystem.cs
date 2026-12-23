@@ -80,6 +80,7 @@ public class WeaponSystem : GameSystem
     // how far each kind of noise carries to zombies that haven't noticed the player (metres)
     const float SidearmNoise = 2.5f;
     const float HeavyNoise = 4.5f;
+    const float SilentNoise = 0.6f;
     const float GrenadeNoise = 6f;
 
     protected override void OnBind()
@@ -317,8 +318,9 @@ public class WeaponSystem : GameSystem
         if (gunAudioSource != null && gunAudioSource.clip != null)
         {
             // one gunshot clip, pitched and levelled per gun
-            gunAudioSource.pitch = weapon.soundPitch * Random.Range(0.95f, 1.05f) * (rapidFire ? 1.1f : 1f);
-            gunAudioSource.PlayOneShot(gunAudioSource.clip, weapon.soundVolume);
+            gunAudioSource.pitch = weapon.silent ? Random.Range(0.95f, 1.05f)
+                : weapon.soundPitch * Random.Range(0.95f, 1.05f) * (rapidFire ? 1.1f : 1f);
+            gunAudioSource.PlayOneShot(weapon.silent ? GameAudio.Twang : gunAudioSource.clip, weapon.silent ? 0.8f : weapon.soundVolume);
         }
         if (gunTransform != null)
         {
@@ -329,16 +331,19 @@ public class WeaponSystem : GameSystem
         Vector3 muzzle = gunTransform == null ? cameraTransform.position + cameraTransform.forward * 0.4f
             : heldMuzzles.TryGetValue(weapon.id, out Vector3 muzzleLocal) ? gunTransform.TransformPoint(muzzleLocal)
             : gunTransform.position + cameraTransform.forward * 0.25f;
-        GameFX.MuzzleFlash(muzzle, cameraTransform.forward, big);
-        GameFX.FlashLight(muzzle, new Color(1f, 0.75f, 0.4f), big ? 5f : 3f, big ? 4f : 3f, 0.06f);
-        GameFX.ShellCasing(muzzle - cameraTransform.forward * 0.15f + cameraTransform.right * 0.03f,
-            cameraTransform.right, cameraTransform.up, weapon.id == WeaponId.Shotgun || weapon.id == WeaponId.AutoShotgun);
+        if (!weapon.silent)
+        {
+            GameFX.MuzzleFlash(muzzle, cameraTransform.forward, big);
+            GameFX.FlashLight(muzzle, new Color(1f, 0.75f, 0.4f), big ? 5f : 3f, big ? 4f : 3f, 0.06f);
+            GameFX.ShellCasing(muzzle - cameraTransform.forward * 0.15f + cameraTransform.right * 0.03f,
+                cameraTransform.right, cameraTransform.up, weapon.id == WeaponId.Shotgun || weapon.id == WeaponId.AutoShotgun);
+        }
 
         bool hitZombie = FireWeapon(weapon, cameraTransform, ray);
         if (weapon.shake > 0f && Hud != null) Hud.Shake(weapon.shake);
 
         Flow.RecordShot(hitZombie);
-        Spawner.MakeNoise(cameraTransform.position, heavyShot ? HeavyNoise : SidearmNoise);
+        Spawner.MakeNoise(cameraTransform.position, weapon.silent ? SilentNoise : heavyShot ? HeavyNoise : SidearmNoise);
 
         // don't leave the player holding an empty heavy weapon
         if (heavyShot && !rapidFire && ShellCount <= 0) SwapToSidearm("Out of " + weapon.ammoName.ToLower() + "! " + sidearm.name + " ready");

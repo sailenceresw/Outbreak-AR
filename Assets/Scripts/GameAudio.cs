@@ -11,7 +11,7 @@ public static class GameAudio
     static readonly System.Random noiseRandom = new System.Random(1234);
 
     static AudioClip heartbeat, hitMarker, killMarker, dryFire, pickup, powerUp, siren, fanfare, impact, explosion, throwWhoosh;
-    static AudioClip footstep, ambience, spit, acidSplash, radio;
+    static AudioClip footstep, ambience, spit, acidSplash, radio, twang;
 
     // a radio opening: a short burst of static and a click-beep
     public static AudioClip Radio => radio != null ? radio : radio = Build("Radio", 0.32f, t =>
@@ -90,6 +90,13 @@ public static class GameAudio
         Noise() * Mathf.Exp(-t * 14f) * (0.6f + 0.4f * Mathf.Sin(TwoPi * 30f * t))
         + Mathf.Sin(TwoPi * (300f - 400f * t) * t) * Mathf.Exp(-t * 10f) * 0.5f);
 
+    // a crossbow loosing: the string's snap, a low wooden thrum, and the bolt's hiss away
+    public static AudioClip Twang => twang != null ? twang : twang = Build("Twang", 0.5f, t =>
+        Noise() * Mathf.Exp(-t * 90f) * 0.8f
+        + Mathf.Sin(TwoPi * 110f * t + Mathf.Sin(TwoPi * 7f * t) * 0.6f) * Mathf.Exp(-t * 9f) * 0.7f
+        + Mathf.Sin(TwoPi * 330f * t) * Mathf.Exp(-t * 16f) * 0.25f
+        + Noise() * Mathf.Exp(-t * 12f) * 0.25f * Mathf.Clamp01(t * 30f));
+
     // acid sizzle on impact
     public static AudioClip AcidSplash => acidSplash != null ? acidSplash : acidSplash = Build("AcidSplash", 0.7f, t =>
         Noise() * Mathf.Exp(-t * 5f) * (0.5f + 0.5f * Mathf.Abs(Mathf.Sin(TwoPi * 90f * t)))
@@ -101,7 +108,7 @@ public static class GameAudio
         Func<AudioClip>[] clips =
         {
             () => Footstep, () => HitMarker, () => KillMarker, () => DryFire, () => Impact, () => Explosion, () => Throw,
-            () => Heartbeat, () => Pickup, () => PowerUp, () => Siren, () => Fanfare, () => Spit, () => AcidSplash,
+            () => Heartbeat, () => Pickup, () => PowerUp, () => Siren, () => Fanfare, () => Spit, () => AcidSplash, () => Twang,
         };
         foreach (Func<AudioClip> clip in clips)
         {

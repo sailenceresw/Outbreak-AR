@@ -110,7 +110,8 @@ public class ShopMenu : MonoBehaviour
                 "   DMG " + Mathf.RoundToInt(weapon.damage * weapon.pellets) +
                 "   RPM " + Mathf.RoundToInt(60f / weapon.fireInterval) +
                 (weapon.automatic ? "   AUTO" : string.Empty) +
-                (weapon.pierceCount > 0 ? "   PIERCE" : string.Empty);
+                (weapon.pierceCount > 0 ? "   PIERCE" : string.Empty) +
+                (weapon.silent ? "   SILENT" : string.Empty);
 
             string action;
             Color accent;

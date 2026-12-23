@@ -1,6 +1,7 @@
 using UnityEngine;
 
-public enum WeaponId { Pistol, Revolver, Shotgun, SMG, Rifle, DMR, AutoShotgun }
+// saved as numbers: only ever add new guns at the end
+public enum WeaponId { Pistol, Revolver, Shotgun, SMG, Rifle, DMR, AutoShotgun, Sniper, Crossbow }
 public enum WeaponSlot { Sidearm, Heavy }
 public enum UpgradeStat { Damage, FireRate, Ammo }
 
@@ -34,6 +35,8 @@ public class WeaponDefinition
     public int requiredLevel;
     public float soundPitch = 1.25f;
     public float soundVolume = 0.7f;
+    // no bang, flash or casing: a crossbow only twangs, and barely draws the horde
+    public bool silent;
     public string description;
 }
 
@@ -76,6 +79,14 @@ public static class Arsenal
         },
         new WeaponDefinition
         {
+            id = WeaponId.Crossbow, magazineSize = 1, reloadSeconds = 1.1f, name = "Hunter's Crossbow", ammoName = "BOLTS", slot = WeaponSlot.Heavy,
+            damage = 140f, fireInterval = 0.3f, headshotMultiplier = 3f, spreadAngle = 0.2f, pierceCount = 1,
+            range = 30f, falloffStart = 30f, recoilAngle = 6f, shake = 1f,
+            startAmmo = 12, ammoPerCrate = 6, cost = 2000, requiredLevel = 8, silent = true,
+            description = "Silent. Bolts pass through one zombie, and others nearby don't hear a thing.",
+        },
+        new WeaponDefinition
+        {
             id = WeaponId.Rifle, magazineSize = 25, reloadSeconds = 1.8f, name = "Assault Rifle", ammoName = "RIFLE ROUNDS", slot = WeaponSlot.Heavy,
             damage = 38f, fireInterval = 0.12f, spreadAngle = 1f, range = 35f, falloffStart = 25f,
             automatic = true, recoilAngle = 5f, shake = 1.5f, startAmmo = 45, ammoPerCrate = 25,
@@ -99,6 +110,15 @@ public static class Arsenal
             startAmmo = 28, ammoPerCrate = 14, cost = 3600, requiredLevel = 16,
             soundPitch = 0.9f, soundVolume = 1f,
             description = "Hold FIRE to unload six-pellet blasts. Owns the room up close.",
+        },
+        new WeaponDefinition
+        {
+            id = WeaponId.Sniper, magazineSize = 5, reloadSeconds = 2.4f, name = "Longshot Sniper", ammoName = "SNIPER ROUNDS", slot = WeaponSlot.Heavy,
+            damage = 260f, fireInterval = 1.3f, headshotMultiplier = 3f, pierceCount = 2,
+            range = 50f, falloffStart = 45f, recoilAngle = 22f, shake = 4f,
+            startAmmo = 10, ammoPerCrate = 5, cost = 4200, requiredLevel = 18,
+            soundPitch = 0.75f, soundVolume = 1f,
+            description = "One shot through three zombies. Cracks riot armour and drops a brute in two.",
         },
     };
 

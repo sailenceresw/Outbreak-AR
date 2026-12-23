@@ -233,8 +233,9 @@ def icon(obj, name):
 
 
 
-def run(items, tag):
-    """Builds, bakes, exports and draws every item: items maps a name to a function returning its parts."""
+def run(items, tag, after=None):
+    """Builds, bakes, exports and draws every item: items maps a name to a function returning its parts.
+    after(obj, name), if given, runs last for each item, e.g. to draw another picture."""
     global out
     out = sys.argv[sys.argv.index("--") + 1]
     os.makedirs(out, exist_ok=True)
@@ -250,6 +251,8 @@ def run(items, tag):
         bake(obj, name)
         export(obj, name)
         icon(obj, name)
+        if after is not None:
+            after(obj, name)
         dims = obj.dimensions
         print("%s %s: %d tris, %.3f x %.3f x %.3f m" % (tag, name, sum(len(p.vertices) - 2 for p in obj.data.polygons), dims.x, dims.y, dims.z))
     print(tag + " done")
