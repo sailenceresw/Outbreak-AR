@@ -464,7 +464,15 @@ public class UIController : GameSystem
                 () => Scenes.StartEncounter(GameModes.Endless()), () => Scenes.StartEncounter(GameModes.Hunt()), OpenStore, Game.Night.Choose);
         }
         homeScreen.SetVisible(true);
+        if (DailyScreen.Due && dailyShown != System.DateTime.Today)
+        {
+            // once: whoever closes it without taking the gift isn't asked twice
+            dailyShown = System.DateTime.Today;
+            DailyScreen.Show(canvas.rootCanvas, Game.playerHealthText, Progression.AwardXP, RefreshHomeScreen);
+        }
     }
+
+    static System.DateTime dailyShown;
 
     public void HideHomeScreen()
     {
@@ -557,9 +565,9 @@ public class UIController : GameSystem
         if (parent == null) return;
         Button button = UIStyle.NewButton(parent, Game.playerHealthText, "HOME", UIStyle.Steel, 30f, () =>
         {
-            // leaving the scan screen isn't the end of a fight
-            if (Flow.State == GameState.Scanning) Scenes.GoHome();
-            else Earning.Between(Scenes.GoHome);
+            // only a win may bring an ad: not the scan screen, and not a defeat
+            if (Flow.State == GameState.Won) Earning.Between(Scenes.GoHome);
+            else Scenes.GoHome();
         });
         RectTransform rect = (RectTransform)button.transform;
         rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0f);

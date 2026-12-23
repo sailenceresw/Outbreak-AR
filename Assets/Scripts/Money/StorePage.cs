@@ -22,8 +22,6 @@ public static class StorePage
         Offer(side, template, Products.Get(Products.NoAds), "Outbreak", 1, say, refresh);
         Offer(side, template, Products.Get(Products.Starter), "GrenadePack", 2, say, refresh);
         Offer(side, template, Products.Get("supply_small"), "Ammo", 3, say, refresh);
-        Offer(side, template, Products.Get("supply_medium"), "AmmoCache", 4, say, refresh);
-        Offer(side, template, Products.Get("supply_large"), "RareCache", 5, say, refresh);
     }
 
     const float ProWidth = 0.34f;
@@ -83,7 +81,7 @@ public static class StorePage
     static RectTransform Card(RectTransform side, TMP_Text template, string icon, string name, string line, int index, Color accent)
     {
         RectTransform card = UIKit.Card(side, name, Vector2.zero, Vector2.one, UIStyle.PanelLight, UIStyle.Line);
-        UIKit.PlaceInGrid(card, index, 3, 2);
+        UIKit.PlaceInGrid(card, index, 2, 2);
         UIStyle.AddTick(card, accent);
         RectTransform stage = UIKit.Stage(card, new Vector2(0f, 0.6f), Vector2.one, accent, 0.4f);
         stage.offsetMin = new Vector2(3f, 0f);

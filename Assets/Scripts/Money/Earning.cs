@@ -17,7 +17,15 @@ public static class Earning
             purchases.Granted += Products.Grant;
             purchases.Begin(Array.ConvertAll(Products.All, product => (product.id, product.kept)));
         }
-        MoneyServices.Ads?.Begin();
+    }
+
+    // Apart from the shop, because in some countries it opens with a question about ads. Nobody should meet that
+    // before they've met a zombie, so it waits until two levels are done.
+    public const int AdsFromLevel = 2;
+
+    public static void BeginAds()
+    {
+        if (GameProgress.UnlockedLevel >= AdsFromLevel) MoneyServices.Ads?.Begin();
     }
 
     public static bool HasShop => MoneyServices.Purchases != null;

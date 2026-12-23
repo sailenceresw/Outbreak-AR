@@ -507,6 +507,13 @@ public class LevelFlowManager : GameSystem
         {
             yield return PlayStory(StoryScript.Ending(), "The antidote is real", "CONTINUE");
         }
+        if (next < LevelCatalog.Count)
+        {
+            bool ready = false;
+            Earning.Between(() => ready = true);
+            while (!ready) yield return null;
+            Earning.BeginAds();
+        }
         if (next < LevelCatalog.Count) yield return ChoosePerk();
         // the last chapter scene plays on through every remaining level of the campaign
         bool lastScene = !Scenes.HasNextChapterScene;
@@ -602,6 +609,7 @@ public class LevelFlowManager : GameSystem
 
         GameProgress.SubmitLevelScore(CurrentLevelIndex, Score - levelStartScore);
         GameProgress.Unlock(CurrentLevelIndex + 1);
+        AdRules.FightFinished();
         int shots = ShotsFired - levelStartShots;
         newStars = LevelStars.Finish(CurrentLevelIndex, Player.Current / Mathf.Max(Player.Max, 1f), shots > 0 ? (ShotsHit - levelStartHits) / (float)shots : 1f);
         PlayerProfile.AddSupply(newStars * LevelStars.SupplyPerStar);

@@ -49,7 +49,7 @@ public class MissionBoard : MonoBehaviour
     void Build(RectTransform root)
     {
         RectTransform body = UIKit.Header(root, template, "MISSIONS", Close, out TMP_Text status);
-        status.text = "New ones every day";
+        status.text = "New ones every day. Swap one if it doesn't suit";
 
         // left: the survivor's level, what the next one brings, and the days played in a row
         RectTransform left = UIKit.Card(body, "Survivor", Vector2.zero, new Vector2(0.34f, 1f), UIStyle.PanelLight, UIStyle.Line);
@@ -84,7 +84,7 @@ public class MissionBoard : MonoBehaviour
         row.progress.color = UIStyle.Dim;
 
         int captured = index;
-        row.claim = UIStyle.NewButton(card, template, "CLAIM", UIStyle.Gold, 32f, () => Claim(captured));
+        row.claim = UIStyle.NewButton(card, template, "CLAIM", UIStyle.Gold, 32f, () => ClaimOrSwap(captured));
         UIKit.Stretch((RectTransform)row.claim.transform, new Vector2(0.74f, 0.22f), new Vector2(0.965f, 0.78f));
         row.claimLabel = row.claim.GetComponentInChildren<TMP_Text>();
         UIKit.AutoSize(row.claimLabel, 16f);
@@ -123,16 +123,26 @@ public class MissionBoard : MonoBehaviour
             row.description.color = mission.claimed ? UIStyle.Dim : UIStyle.Bone;
             row.fill.color = mission.Complete ? UIStyle.Toxic : UIStyle.Gold;
 
-            // a button only while there's something to collect; before and after, plain words
-            bool claimable = mission.Complete && !mission.claimed;
-            row.claim.interactable = claimable;
+            // a button only while there's something to collect or trade; otherwise plain words
+            bool claimable = mission.Complete && !mission.claimed, swappable = MissionSystem.CanSwap(i);
+            row.claim.interactable = claimable || swappable;
             if (claimable) UIStyle.Primary(row.claim, UIStyle.Gold);
             else UIStyle.StyleButton(row.claim, UIStyle.Steel);
-            row.claim.targetGraphic.enabled = claimable;
-            row.claim.transform.Find("Rim").gameObject.SetActive(claimable);
-            row.claimLabel.text = mission.claimed ? "DONE" : mission.Complete ? "CLAIM" : Mathf.FloorToInt(100f * mission.progress / mission.target) + "%";
+            row.claim.targetGraphic.enabled = claimable || swappable;
+            row.claim.transform.Find("Rim").gameObject.SetActive(claimable || swappable);
+            row.claimLabel.text = mission.claimed ? "DONE" : mission.Complete ? "CLAIM" : swappable ? "SWAP" : Mathf.FloorToInt(100f * mission.progress / mission.target) + "%";
             if (!claimable) row.claimLabel.color = mission.claimed ? UIStyle.Toxic : UIStyle.Dim;
         }
+    }
+
+    void ClaimOrSwap(int index)
+    {
+        if (MissionSystem.Swap(index))
+        {
+            GameAudio.Play(GameAudio.Pickup, 0.6f, 0.8f);
+            Refresh();
+        }
+        else Claim(index);
     }
 
     void Claim(int index)

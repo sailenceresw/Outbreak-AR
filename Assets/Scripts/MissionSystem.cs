@@ -122,6 +122,44 @@ public static class MissionSystem
         return mission.xp;
     }
 
+    // ---------- Swapping ----------
+
+    // one a day can be traded for another, for the days when nobody is going for a walk
+    const string SwapKey = Prefix + "Swapped";
+
+    public static bool CanSwap(int index)
+    {
+        EnsureToday();
+        return index >= 0 && index < today.Count && !today[index].Complete && !today[index].claimed
+            && PlayerPrefs.GetString(SwapKey, string.Empty) != PlayerPrefs.GetString(DateKey, string.Empty);
+    }
+
+    public static bool Swap(int index)
+    {
+        if (!CanSwap(index)) return false;
+        string date = PlayerPrefs.GetString(DateKey, string.Empty);
+        List<MissionInfo> pool = new List<MissionInfo>();
+        foreach (MissionInfo info in Catalog)
+        {
+            if (GameProgress.UnlockedLevel >= info.requiresUnlockedLevel && !today.Exists(m => m.type == info.type)) pool.Add(info);
+        }
+        if (pool.Count == 0) return false;
+        System.Random random = new System.Random(int.Parse(date) + 7 * (index + 1));
+        Pick(index, pool[random.Next(pool.Count)], random);
+        PlayerPrefs.SetString(SwapKey, date);
+        PlayerPrefs.Save();
+        Load();
+        return true;
+    }
+
+    static void Pick(int index, MissionInfo info, System.Random random)
+    {
+        PlayerPrefs.SetInt(Prefix + "Type_" + index, (int)info.type);
+        PlayerPrefs.SetInt(Prefix + "Target_" + index, random.Next(info.minTarget, info.maxTarget + 1));
+        PlayerPrefs.SetInt(Prefix + "Progress_" + index, 0);
+        PlayerPrefs.SetInt(Prefix + "Claimed_" + index, 0);
+    }
+
     static void SetProgress(int index, int value)
     {
         Mission mission = today[index];
@@ -154,10 +192,7 @@ public static class MissionSystem
         {
             MissionInfo info = pool[random.Next(pool.Count)];
             pool.Remove(info);
-            PlayerPrefs.SetInt(Prefix + "Type_" + i, (int)info.type);
-            PlayerPrefs.SetInt(Prefix + "Target_" + i, random.Next(info.minTarget, info.maxTarget + 1));
-            PlayerPrefs.SetInt(Prefix + "Progress_" + i, 0);
-            PlayerPrefs.SetInt(Prefix + "Claimed_" + i, 0);
+            Pick(i, info, random);
         }
         PlayerPrefs.SetString(DateKey, date);
         PlayerPrefs.Save();
