@@ -162,6 +162,7 @@ public class GameControllerScript : MonoBehaviour
         ARWorld.Attach(MainCamera);
         ARLighting.Attach(MainCamera, ZombieController.CameraHeightAboveFloor);
         SmoothCamera.Attach(MainCamera);
+        RelaxedHold.Attach(this, MainCamera);
         PostFX.Create(MainCamera);
         // the scanned floor, walls and tables become part of the outbreak
         RoomScan.Attach(MainCamera);
