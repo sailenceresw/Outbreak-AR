@@ -18,6 +18,8 @@ public static class WeaponModels
         public float grip;
         // nudged from the pistol's spot so long guns sit lower and further right
         public Vector3 offset;
+        // made in Blender (Tools~/Blender/guns.py): already muzzle +Z, up +Y, so keep its own rotation
+        public bool blender;
     }
 
     static HeldPose PoseFor(WeaponId id)
@@ -36,6 +38,10 @@ public static class WeaponModels
                 return new HeldPose { resource = "Weapons/Rifle", length = 0.74f, grip = 0.6f, offset = new Vector3(0f, -0.045f, 0.24f) };
             case WeaponId.AutoShotgun:
                 return new HeldPose { resource = "Weapons/Shotgun", length = 0.75f, grip = 0.62f, offset = new Vector3(-0.01f, -0.035f, 0.24f) };
+            case WeaponId.Sniper:
+                return new HeldPose { resource = "Weapons/Sniper", length = 0.86f, grip = 0.58f, offset = new Vector3(0f, -0.05f, 0.26f), blender = true };
+            case WeaponId.Crossbow:
+                return new HeldPose { resource = "Weapons/Crossbow", length = 0.66f, grip = 0.5f, offset = new Vector3(0f, -0.05f, 0.2f), blender = true };
             default:
                 return default;
         }
@@ -43,6 +49,9 @@ public static class WeaponModels
 
     // true for guns that replace the scene's pistol model
     public static bool HasOwnModel(WeaponId id) => !string.IsNullOrEmpty(PoseFor(id).resource);
+
+    // made in Blender, which also draws its shop picture
+    public static bool FromBlender(WeaponId id) => PoseFor(id).blender;
 
     // the gun's model, parented to the gun transform (so recoil and sway move it); null for the pistol.
     // muzzleLocal is where shots and flashes start, in the gun transform's space.
@@ -59,7 +68,8 @@ public static class WeaponModels
         holder.layer = gun.gameObject.layer;
 
         GameObject model = Object.Instantiate(prefab, holder.transform, false);
-        model.transform.localRotation = Quaternion.Inverse(Quaternion.LookRotation(ModelForward, ModelUp));
+        model.transform.localRotation = pose.blender ? prefab.transform.localRotation
+            : Quaternion.Inverse(Quaternion.LookRotation(ModelForward, ModelUp));
         model.transform.localPosition = Vector3.zero;
         model.transform.localScale = Vector3.one;
         foreach (Transform t in model.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = gun.gameObject.layer;

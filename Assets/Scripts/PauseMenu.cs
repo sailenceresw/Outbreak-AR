@@ -4,7 +4,7 @@ using UnityEngine.UI;
 using UnityEngine.InputSystem;
 using TMPro;
 
-// Pause overlay: freezes the game and offers resume, restart, missions and home. Built at runtime.
+// Pause overlay: freezes the game and offers resume, restart, controls, missions and home. Built at runtime.
 public class PauseMenu : MonoBehaviour
 {
     public static bool IsOpen { get; private set; }
@@ -27,7 +27,7 @@ public class PauseMenu : MonoBehaviour
         // the dim also swallows taps meant for the fight underneath
         Image dim = panel.AddComponent<Image>();
         dim.sprite = GameFX.WhiteSprite;
-        dim.color = new Color(0f, 0f, 0f, 0.75f);
+        dim.color = new Color(UIStyle.Ink.r, UIStyle.Ink.g, UIStyle.Ink.b, 0.84f);
 
         PauseMenu menu = panel.AddComponent<PauseMenu>();
         menu.onResume = onResume;
@@ -35,31 +35,34 @@ public class PauseMenu : MonoBehaviour
         AudioListener.pause = true;
         IsOpen = true;
 
-        GameObject card = new GameObject("Card", typeof(RectTransform));
-        RectTransform cardRect = card.GetComponent<RectTransform>();
-        cardRect.SetParent(root, false);
-        cardRect.anchorMin = new Vector2(0.12f, 0.27f);
-        cardRect.anchorMax = new Vector2(0.88f, 0.73f);
-        cardRect.offsetMin = cardRect.offsetMax = Vector2.zero;
-        UIStyle.AddPanel(card, UIStyle.Panel);
+        RectTransform page = UIKit.Rect(root, "Page", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f));
+        page.sizeDelta = new Vector2(760f, 600f);
+        TMP_Text title = UIKit.Heading(page, template, "PAUSED", 84f, TextAlignmentOptions.BottomLeft, new Vector2(0f, 0.8f), Vector2.one);
+        title.textWrappingMode = TextWrappingModes.NoWrap;
+        TMP_Text subtitle = UIKit.Text(page, template, levelName, 30f, TextAlignmentOptions.MidlineLeft, new Vector2(0f, 0.7f), new Vector2(1f, 0.8f));
+        subtitle.color = UIStyle.Dim;
 
-        TMP_Text title = NewLabel(template, cardRect, "PAUSED", 44f, new Vector2(0f, 0.82f), new Vector2(1f, 0.96f));
-        title.fontStyle = FontStyles.Bold;
-        title.characterSpacing = 10f;
-        TMP_Text subtitle = NewLabel(template, cardRect, levelName, 20f, new Vector2(0f, 0.74f), new Vector2(1f, 0.83f));
-        subtitle.color = new Color(1f, 1f, 1f, 0.6f);
-
-        AddButton(cardRect, template, "RESUME", UIStyle.Toxic, 0.56f, menu.Resume);
-        AddButton(cardRect, template, "RESTART LEVEL", UIStyle.Gold, 0.40f, () => menu.Close(onRestart));
-        AddButton(cardRect, template, "MISSIONS", UIStyle.XP, 0.24f, () => onMissions?.Invoke());
-        AddButton(cardRect, template, "HOME", UIStyle.Blood, 0.08f, () => menu.Close(onHome));
+        // back to the fight is the large red one; the rest wait in a quiet block under it
+        Button resume = AddButton(page, template, "RESUME", "Play", UIStyle.Blood, new Vector2(0f, 0.43f), new Vector2(1f, 0.67f), menu.Resume);
+        resume.GetComponentInChildren<TMP_Text>().fontSize = 46f;
+        UIStyle.Primary(resume, UIStyle.Blood);
+        AddButton(page, template, "RESTART LEVEL", "Swap", UIStyle.Steel, new Vector2(0f, 0.22f), new Vector2(0.49f, 0.4f), () => menu.Close(onRestart));
+        // the fight's buttons, moved and resized by hand; the menu steps aside while it's open
+        AddButton(page, template, "CONTROLS", "Settings", UIStyle.Steel, new Vector2(0.51f, 0.22f), new Vector2(1f, 0.4f), () =>
+        {
+            panel.SetActive(false);
+            ControlsEditor.Show(canvas, template, () => { if (panel != null) panel.SetActive(true); });
+        });
+        AddButton(page, template, "MISSIONS", "Missions", UIStyle.Steel, new Vector2(0f, 0.01f), new Vector2(0.49f, 0.19f), () => onMissions?.Invoke());
+        AddButton(page, template, "LEAVE FIGHT", "Home", UIStyle.Steel, new Vector2(0.51f, 0.01f), new Vector2(1f, 0.19f), () => menu.Close(onHome));
+        UIEnter.Play(panel, page);
         return menu;
     }
 
     void Update()
     {
         // Android back button resumes, like closing any other overlay
-        if (BackPressed()) Resume();
+        if (BackPressed() && Time.frameCount != ControlsEditor.ClosedFrame) Resume();
     }
 
     // the Input System reports Android's back button as the keyboard's escape key
@@ -96,36 +99,11 @@ public class PauseMenu : MonoBehaviour
         }
     }
 
-    static void AddButton(RectTransform card, TMP_Text template, string label, Color accent, float bottom, Action onClick)
+    static Button AddButton(RectTransform parent, TMP_Text template, string label, string icon, Color accent, Vector2 min, Vector2 max, Action onClick)
     {
-        Button button = UIStyle.NewButton(card, template, label, accent, 26f, onClick);
-        RectTransform rect = (RectTransform)button.transform;
-        rect.anchorMin = new Vector2(0.1f, bottom);
-        rect.anchorMax = new Vector2(0.9f, bottom + 0.13f);
-        rect.offsetMin = rect.offsetMax = Vector2.zero;
-
-        string icon = label.StartsWith("RESUME") ? "Play" : label.StartsWith("RESTART") ? "Swap"
-            : label.StartsWith("MISSIONS") ? "Missions" : label.StartsWith("HOME") ? "Home" : null;
-        if (icon != null) UIStyle.AddIcon(button, icon);
-    }
-
-    static TMP_Text NewLabel(TMP_Text template, RectTransform parent, string value, float size, Vector2 min, Vector2 max)
-    {
-        TMP_Text text = Instantiate(template, parent, false);
-        text.name = "Label";
-        foreach (Transform child in text.transform) Destroy(child.gameObject);
-        RectTransform rect = text.rectTransform;
-        rect.anchorMin = min;
-        rect.anchorMax = max;
-        rect.pivot = new Vector2(0.5f, 0.5f);
-        rect.offsetMin = rect.offsetMax = Vector2.zero;
-        text.text = value;
-        text.fontSize = size;
-        text.enableAutoSizing = false;
-        text.alignment = TextAlignmentOptions.Center;
-        text.color = Color.white;
-        text.richText = true;
-        text.raycastTarget = false;
-        return text;
+        Button button = UIStyle.NewButton(parent, template, label, accent, 28f, onClick);
+        UIKit.Stretch((RectTransform)button.transform, min, max);
+        UIStyle.AddIcon(button, icon);
+        return button;
     }
 }

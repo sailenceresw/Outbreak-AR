@@ -1,6 +1,7 @@
 using UnityEngine;
 
-public enum ItemId { GrenadePack, Adrenaline, AmmoCache, Trap }
+// saved by name, but the HUD indexes by number: only ever add new items at the end
+public enum ItemId { GrenadePack, Adrenaline, AmmoCache, Trap, Turret, Mine, Decoy, BarbedWire }
 
 public class ShopItem
 {
@@ -24,6 +25,14 @@ public static class Inventory
             description = "Cheat death once: revive with half health instead of dying." },
         new ShopItem { id = ItemId.AmmoCache, name = "Ammo Cache", cost = 150, maxStack = 5,
             description = "Doubles the ammo you start your next level with." },
+        new ShopItem { id = ItemId.Turret, name = "Sentry Turret", cost = 700, maxStack = 3,
+            description = "Set it down: it shoots the nearest zombie for 35 seconds." },
+        new ShopItem { id = ItemId.Mine, name = "Proximity Mine", cost = 300, maxStack = 5,
+            description = "Goes off like a grenade when a zombie steps on it." },
+        new ShopItem { id = ItemId.Decoy, name = "Noise Decoy", cost = 250, maxStack = 5,
+            description = "Thrown, it rings and pulls the horde to it, then blows up." },
+        new ShopItem { id = ItemId.BarbedWire, name = "Barbed Wire", cost = 200, maxStack = 5,
+            description = "Zombies crossing it slow to a crawl and get cut." },
     };
 
     const string Prefix = "Inventory_";
@@ -36,7 +45,10 @@ public static class Inventory
         return Catalog[0];
     }
 
-    public static int Count(ItemId id) => PlayerPrefs.GetInt(Prefix + id, 0);
+    // the HUD asks for trap counts every frame, so the keys are built once
+    static readonly string[] Keys = System.Array.ConvertAll((ItemId[])System.Enum.GetValues(typeof(ItemId)), id => Prefix + id);
+
+    public static int Count(ItemId id) => PlayerPrefs.GetInt(Keys[(int)id], 0);
 
     public static bool Buy(ItemId id)
     {

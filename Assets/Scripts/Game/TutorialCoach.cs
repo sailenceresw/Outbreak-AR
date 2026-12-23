@@ -38,7 +38,7 @@ public class TutorialCoach : GameSystem
                 StopAllCoroutines();
                 StartCoroutine(Finish());
             }
-            if (state == GameControllerScript.GameState.Lost)
+            if (state == GameControllerScript.GameState.Lost || state == GameControllerScript.GameState.Turned)
             {
                 // a retry starts the tips over
                 StopAllCoroutines();
@@ -51,7 +51,9 @@ public class TutorialCoach : GameSystem
     IEnumerator FirstFight()
     {
         running = true;
-        yield return Tip("Move your phone to aim.\nThe crosshair is the middle of the screen.", null,
+        // who you are, before how to play
+        yield return Tip("This is your home.\nYou're not a soldier. You just have to live through tonight.", null, null, 4f);
+        yield return Tip("Move your phone to aim.\nHold it low and comfortable. The view levels itself.", null,
             () => Spawner.Alive.Count > 0, 8f);
         yield return Tip("Zombie! Tap <color=#FF5040>FIRE</color> to shoot.\nHeadshots do double damage.", Game.shootButton,
             () => Flow.RunKills >= 1, 40f);
@@ -125,11 +127,11 @@ public class TutorialCoach : GameSystem
         GameObject go = new GameObject("TutorialTip", typeof(RectTransform));
         bubble = go.GetComponent<RectTransform>();
         bubble.SetParent(canvas.rootCanvas.transform, false);
-        bubble.anchorMin = new Vector2(0.07f, 1f);
-        bubble.anchorMax = new Vector2(0.93f, 1f);
-        bubble.pivot = new Vector2(0.5f, 1f);
-        bubble.sizeDelta = new Vector2(0f, 150f);
-        bubble.anchoredPosition = new Vector2(0f, -190f);
+        bubble.anchorMin = new Vector2(0f, 1f);
+        bubble.anchorMax = new Vector2(0f, 1f);
+        bubble.pivot = new Vector2(0f, 1f);
+        bubble.sizeDelta = new Vector2(500f, 160f);
+        bubble.anchoredPosition = new Vector2(ScreenLayout.SideMargin, -240f);
         Image panel = UIStyle.AddPanel(go, new Color(0.03f, 0.06f, 0.08f, 0.93f));
         panel.raycastTarget = false;
 

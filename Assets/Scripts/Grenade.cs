@@ -12,22 +12,31 @@ public class Grenade : MonoBehaviour
 
     Renderer body;
     MaterialPropertyBlock propertyBlock;
+    // the Blender model wears its own olive paint: tint it white, and only blink it red
+    bool model;
     Action<Vector3> onExplode;
 
     public static Grenade Throw(Vector3 from, Vector3 target, float flightTime, Action<Vector3> onExplode)
     {
-        GameObject go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        // a frag grenade modelled in Blender (Tools~/Blender/fx.py), or a plain egg if it's missing;
+        // damage comes from the blast radius, so neither has a collider to block shots
+        GameObject go = GameFX.NewModel("Grenade");
+        bool model = go != null;
+        if (!model)
+        {
+            go = GameFX.Solid(GameObject.CreatePrimitive(PrimitiveType.Sphere));
+            Destroy(go.GetComponent<Collider>());
+            go.transform.localScale = new Vector3(0.08f, 0.1f, 0.08f);
+        }
         go.name = "Grenade";
-        // damage comes from the blast radius, so the shell must not block shots
-        Destroy(go.GetComponent<Collider>());
         go.transform.position = from;
-        go.transform.localScale = new Vector3(0.08f, 0.1f, 0.08f);
 
         Grenade grenade = go.AddComponent<Grenade>();
+        grenade.model = model;
         grenade.onExplode = onExplode;
-        grenade.body = go.GetComponent<Renderer>();
+        grenade.body = go.GetComponentInChildren<Renderer>();
         grenade.propertyBlock = new MaterialPropertyBlock();
-        grenade.SetColor(BodyColor);
+        grenade.SetColor(model ? Color.white : BodyColor);
         grenade.StartCoroutine(grenade.Fly(from, target, flightTime));
         return grenade;
     }
@@ -54,7 +63,7 @@ public class Grenade : MonoBehaviour
         for (float t = 0f; t < FuseTime; t += Time.deltaTime)
         {
             float rate = Mathf.Lerp(6f, 22f, t / FuseTime);
-            SetColor(Mathf.Sin(t * rate * Mathf.PI * 2f) > 0f ? BlinkColor : BodyColor);
+            SetColor(Mathf.Sin(t * rate * Mathf.PI * 2f) > 0f ? BlinkColor : model ? Color.white : BodyColor);
             yield return null;
         }
 

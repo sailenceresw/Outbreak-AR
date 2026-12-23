@@ -1,0 +1,170 @@
+using UnityEngine;
+
+// How the gun in the player's hands moves: it trails a turn and swings back, rides on footsteps, points at
+// what's near the crosshair and kicks when fired. Everything is measured as the player sees it (right, up and
+// away from the eye), and nothing here touches the scene, so it's tested without Unity.
+//
+// A phone's AR camera often runs at 30 frames a second under a 60 frame game, so the view turns on one frame
+// and stands still on the next. The motion follows the speed of a turn, evened out, instead of single frames.
+public class GunMotion
+{
+    // what happened since the last frame
+    public struct Frame
+    {
+        // degrees the view turned: right and down are positive
+        public float turnYaw, turnPitch;
+        // metres the phone moved, along the view's right and forward
+        public float moveRight, moveForward;
+        // degrees from straight ahead to the zombie the gun should point at; zero for none
+        public float leanYaw, leanPitch;
+        // 0 held loosely, 1 braced on the sights
+        public float steady;
+    }
+
+    // degrees: down, right and anticlockwise are positive, as Unity's Euler angles have them
+    public float Pitch { get; private set; }
+    public float Yaw { get; private set; }
+    public float Roll { get; private set; }
+    // metres from where the gun rests
+    public float Right { get; private set; }
+    public float Up { get; private set; }
+    public float Forward { get; private set; }
+
+    // short enough that the springs behave the same at any frame rate
+    const float StepSeconds = 1f / 240f;
+    const float LongestFrame = 0.1f;
+
+    // a turn: degrees and metres of trail for each degree a second
+    const float TurnSmoothing = 0.05f;
+    const float TrailAngle = 0.06f, MostTrailAngle = 9f;
+    const float TrailShift = 0.00012f, MostTrailShift = 0.02f;
+    const float TrailRoll = 0.5f;
+    // less than fully damped, so the gun swings a little past the middle before it settles
+    const float TrailSpring = 13f, TrailDamping = 0.6f;
+
+    // footsteps: metres walked in a full left-right cycle, and the speeds where the bob starts and is full.
+    // Slower than that is only the hand shaking.
+    const float Stride = 1.4f;
+    const float StillSpeed = 0.15f, WalkingSpeed = 1.1f;
+    const float WalkSmoothing = 0.12f;
+    const float BobSide = 0.007f, BobUp = 0.005f, BobRoll = 1.2f;
+    const float SidestepRoll = 5f;
+
+    const float LeanSpring = 9f;
+    const float KickSpring = 20f, KickDamping = 0.75f;
+    // automatic fire adds up to this much of one shot's kick
+    const float MostKick = 1.5f;
+
+    float turnYawSpeed, turnPitchSpeed, rightSpeed, forwardSpeed;
+    float stride, breath;
+    Spring trailYaw, trailPitch, shiftRight, shiftUp, sidestep;
+    Spring leanYaw, leanPitch;
+    Spring kickPitch, kickBack, kickRoll;
+
+    struct Spring
+    {
+        public float value;
+        float speed;
+
+        public void Step(float target, float stiffness, float damping)
+        {
+            speed += ((target - value) * stiffness * stiffness - 2f * damping * stiffness * speed) * StepSeconds;
+            value += speed * StepSeconds;
+        }
+
+        public void Hold(float at)
+        {
+            value = at;
+            speed = 0f;
+        }
+    }
+
+    // time left over from the last frame, too short for a step of its own
+    float unspent;
+
+    public void Advance(float seconds, Frame frame)
+    {
+        if (seconds <= 0f) return;
+        float yawSpeed = frame.turnYaw / seconds, pitchSpeed = frame.turnPitch / seconds;
+        float right = frame.moveRight / seconds, forward = frame.moveForward / seconds;
+
+        unspent += Mathf.Min(seconds, LongestFrame);
+        while (unspent >= StepSeconds)
+        {
+            unspent -= StepSeconds;
+            Step(yawSpeed, pitchSpeed, right, forward, frame);
+        }
+        Pose(frame.steady);
+    }
+
+    void Step(float yawSpeed, float pitchSpeed, float right, float forward, Frame frame)
+    {
+        turnYawSpeed += (yawSpeed - turnYawSpeed) * (StepSeconds / TurnSmoothing);
+        turnPitchSpeed += (pitchSpeed - turnPitchSpeed) * (StepSeconds / TurnSmoothing);
+        rightSpeed += (right - rightSpeed) * (StepSeconds / WalkSmoothing);
+        forwardSpeed += (forward - forwardSpeed) * (StepSeconds / WalkSmoothing);
+
+        // the gun is left behind by a turn, so it points and sits back towards where the view came from
+        trailYaw.Step(Limit(-turnYawSpeed * TrailAngle, MostTrailAngle), TrailSpring, TrailDamping);
+        trailPitch.Step(Limit(-turnPitchSpeed * TrailAngle, MostTrailAngle), TrailSpring, TrailDamping);
+        shiftRight.Step(Limit(-turnYawSpeed * TrailShift, MostTrailShift), TrailSpring, TrailDamping);
+        shiftUp.Step(Limit(turnPitchSpeed * TrailShift, MostTrailShift), TrailSpring, TrailDamping);
+        // a step to the right tips the gun clockwise
+        sidestep.Step(Limit(-rightSpeed * SidestepRoll, SidestepRoll), TrailSpring, 1f);
+
+        leanYaw.Step(frame.leanYaw, LeanSpring, 1f);
+        leanPitch.Step(frame.leanPitch, LeanSpring, 1f);
+
+        kickPitch.Step(0f, KickSpring, KickDamping);
+        kickBack.Step(0f, KickSpring, KickDamping);
+        kickRoll.Step(0f, KickSpring, KickDamping);
+
+        stride = (stride + WalkSpeed * StepSeconds / Stride) % 1f;
+        breath = (breath + StepSeconds / 4f) % 1f;
+    }
+
+    float WalkSpeed
+    {
+        get
+        {
+            float speed = Mathf.Sqrt(rightSpeed * rightSpeed + forwardSpeed * forwardSpeed);
+            return speed > StillSpeed ? speed : 0f;
+        }
+    }
+
+    void Pose(float steady)
+    {
+        const float circle = 2f * Mathf.PI;
+        float loose = 1f - 0.75f * steady;
+        float walk = Mathf.Clamp((WalkSpeed - StillSpeed) / (WalkingSpeed - StillSpeed), 0f, 1f);
+        float side = Mathf.Sin(stride * circle) * walk;
+        // two footfalls to every cycle
+        float fall = Mathf.Sin(stride * circle * 2f) * walk;
+        float breathing = Mathf.Sin(breath * circle);
+        // the sights have to stay on the crosshair, so a braced gun doesn't lean at all
+        float lean = 1f - steady;
+        float kick = 1f - 0.35f * steady;
+
+        Pitch = (trailPitch.value + breathing * 0.6f) * loose + leanPitch.value * lean + kickPitch.value * kick;
+        Yaw = trailYaw.value * loose + leanYaw.value * lean;
+        Roll = (trailYaw.value * TrailRoll + sidestep.value - side * BobRoll) * loose + kickRoll.value * kick;
+        Right = (shiftRight.value + side * BobSide) * loose;
+        Up = (shiftUp.value + fall * BobUp + breathing * 0.0012f) * loose;
+        Forward = kickBack.value * kick;
+    }
+
+    // a shot: the muzzle jumps up by the gun's recoil and the gun is driven back into the hand.
+    // twist, from -1 to 1, makes no two shots alike.
+    public void Kick(float recoilAngle, float twist)
+    {
+        float back = 0.012f + recoilAngle * 0.0014f;
+        kickPitch.Hold(Mathf.Max(kickPitch.value - recoilAngle, -recoilAngle * MostKick));
+        kickBack.Hold(Mathf.Max(kickBack.value - back, -back * MostKick));
+        kickRoll.Hold(Limit(kickRoll.value + twist * recoilAngle * 0.35f, recoilAngle * 0.5f));
+    }
+
+    // the muzzle starts low and comes up: another gun was just drawn
+    public void Draw() => kickPitch.Hold(25f);
+
+    static float Limit(float value, float most) => Mathf.Clamp(value, -most, most);
+}

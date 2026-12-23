@@ -141,6 +141,8 @@ public class HuntSystem : GameSystem
     void SetRadar(bool visible)
     {
         if (radar != null && radar.gameObject.activeSelf != visible) radar.gameObject.SetActive(visible);
+        // it takes the mini-map's place
+        if (Hud != null) Hud.SetMapVisible(!visible);
     }
 
     void BuildRadar()
@@ -152,11 +154,14 @@ public class HuntSystem : GameSystem
         GameObject go = new GameObject("HuntRadar", typeof(RectTransform));
         radar = go.GetComponent<RectTransform>();
         radar.SetParent(canvas.rootCanvas.transform, false);
-        // bottom right, above SWAP, clear of FIRE
-        radar.anchorMin = radar.anchorMax = radar.pivot = new Vector2(1f, 0f);
-        radar.sizeDelta = new Vector2(140f, 140f);
-        radar.anchoredPosition = new Vector2(-24f, 190f);
-        Image disc = UIStyle.AddPanel(go, new Color(0.03f, 0.08f, 0.03f, 0.75f));
+        // where the mini-map is in other fights
+        radar.anchorMin = radar.anchorMax = new Vector2(0f, 1f);
+        radar.pivot = new Vector2(0.5f, 0.5f);
+        radar.sizeDelta = new Vector2(GameHUD.MapSize, GameHUD.MapSize);
+        radar.anchoredPosition = GameHUD.MapCentre;
+        Image disc = go.AddComponent<Image>();
+        disc.sprite = UIStyle.Circle;
+        disc.color = new Color(0.03f, 0.08f, 0.03f, 0.75f);
         disc.raycastTarget = false;
 
         Sprite sweep = UIStyle.Icon("Radar");
@@ -189,14 +194,14 @@ public class HuntSystem : GameSystem
         radarText.name = "RadarText";
         foreach (Transform child in radarText.transform) Destroy(child.gameObject);
         RectTransform textRect = radarText.rectTransform;
-        // distance and count sit above the radar
-        textRect.anchorMin = new Vector2(-0.6f, 1.02f);
-        textRect.anchorMax = new Vector2(1f, 1.55f);
+        // distance and count sit beside the radar
+        textRect.anchorMin = new Vector2(1.06f, 0.2f);
+        textRect.anchorMax = new Vector2(2f, 0.8f);
         textRect.offsetMin = textRect.offsetMax = Vector2.zero;
         radarText.fontSize = 24f;
         radarText.enableAutoSizing = false;
         radarText.fontStyle = FontStyles.Bold;
-        radarText.alignment = TextAlignmentOptions.BottomRight;
+        radarText.alignment = TextAlignmentOptions.MidlineLeft;
         radarText.color = Color.white;
         radarText.richText = true;
         radarText.raycastTarget = false;

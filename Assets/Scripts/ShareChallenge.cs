@@ -67,6 +67,48 @@ public static class ShareChallenge
         return true;
     }
 
+    // The code with who turned on the end, so a friend can meet them: "OAR-7KQ2M9XD-Manish".
+    // A player who never chose a name sends the plain code.
+    public static string EncodeFallen(Mode mode, int stage, int score, string name)
+    {
+        string code = Encode(mode, stage, score);
+        return HasName(name) ? code + "-" + name.Trim().Replace(' ', '_') : code;
+    }
+
+    // Finds a code in whatever the friend typed or pasted, the whole message included.
+    public static bool TryReadFallen(string text, out Fallen fallen)
+    {
+        fallen = default(Fallen);
+        if (string.IsNullOrEmpty(text)) return false;
+
+        string code = text, name = string.Empty;
+        int start = text.IndexOf("OAR-", StringComparison.OrdinalIgnoreCase);
+        if (start >= 0 && text.Length >= start + CodeLength)
+        {
+            code = text.Substring(start, CodeLength);
+            int end = start + CodeLength;
+            if (end < text.Length && text[end] == '-')
+            {
+                int stop = ++end;
+                while (stop < text.Length && !char.IsWhiteSpace(text[stop])) stop++;
+                name = text.Substring(end, stop - end);
+            }
+        }
+        if (!TryDecode(code, out Challenge challenge)) return false;
+
+        // it goes on screen, so it's held to the same rules as the player's own
+        name = name.Replace("<", string.Empty).Replace(">", string.Empty).Replace('_', ' ').Trim();
+        if (name.Length > PlayerProfile.MaxNameLength) name = name.Substring(0, PlayerProfile.MaxNameLength);
+        fallen.name = name.Length > 0 ? name : "Your friend";
+        fallen.level = Mathf.Max(challenge.stage, 1);
+        return true;
+    }
+
+    // "OAR-" and eight characters
+    const int CodeLength = 12;
+
+    static bool HasName(string name) => !string.IsNullOrEmpty(name) && name != "Survivor";
+
     static uint Checksum(uint value)
     {
         // FNV-1a over the four bytes, folded to 8 bits
@@ -79,11 +121,16 @@ public static class ShareChallenge
         return (hash ^ (hash >> 8) ^ (hash >> 16) ^ (hash >> 24)) & 0xFF;
     }
 
-    public static string Message(Mode mode, int stage, int score, int kills, bool won)
+    public static string Message(Mode mode, int stage, int score, int kills, bool won, bool turned = false)
     {
         string name = PlayerProfile.Name;
         // the profile's default name reads oddly in a message, so fall back to "I"
-        string who = string.IsNullOrEmpty(name) || name == "Survivor" ? "I" : name;
+        string who = HasName(name) ? name : "I";
+        if (turned)
+        {
+            return who + " got bitten on level " + stage + " of Outbreak AR and turned. Now that zombie is looking for you. " +
+                "In the game, open PROFILE, then FRIEND'S CODE, and put them to rest: " + EncodeFallen(mode, stage, score, name) + "\n" + GameLink;
+        }
         string feat = mode == Mode.Endless
             ? who + " survived to wave " + stage + " in Outbreak AR"
             : won

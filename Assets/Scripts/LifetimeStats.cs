@@ -22,6 +22,7 @@ public enum Stat
     CampaignWins,
     HuntsCompleted,
     ChallengesSent,
+    GadgetsUsed,
 }
 
 // Lifetime totals for the profile screen and achievements, saved on the device.
@@ -43,7 +44,7 @@ public static class LifetimeStats
         if (amount <= 0) return;
         long total = Get(stat) + amount;
         PlayerPrefs.SetString(Prefix + stat, total.ToString());
-        if (save) PlayerPrefs.Save();
+        if (save) SaveQueue.Request();
         Changed?.Invoke(stat, total);
     }
 

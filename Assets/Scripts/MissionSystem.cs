@@ -127,7 +127,7 @@ public static class MissionSystem
         Mission mission = today[index];
         mission.progress = Mathf.Min(value, mission.target);
         PlayerPrefs.SetInt(Prefix + "Progress_" + index, mission.progress);
-        PlayerPrefs.Save();
+        SaveQueue.Request();
         if (mission.Complete) MissionCompleted?.Invoke(mission);
     }
 

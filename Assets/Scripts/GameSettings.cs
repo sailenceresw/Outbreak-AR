@@ -11,6 +11,7 @@ public static class GameSettings
     const string SoundKey = "Settings_Sound";
     const string VibrationKey = "Settings_Vibration";
     const string QualityKey = "Settings_Quality";
+    const string RoomKey = "Settings_RuinedRoom";
 
     // raised when the graphics quality changes, so effects already on screen can follow it
     public static event System.Action QualityChanged;
@@ -36,8 +37,41 @@ public static class GameSettings
         }
     }
 
-    // Low: no bloom or film grain, and the frame rate follows the AR camera (30 on most phones).
-    // High: every effect, rendered at 60. Phones start on Low.
+    // asks for a 60 fps camera picture; more light-hungry, so it can be turned off for dark rooms
+    public static bool SmoothCamera
+    {
+        get => PlayerPrefs.GetInt("SmoothCamera", 1) == 1;
+        set
+        {
+            PlayerPrefs.SetInt("SmoothCamera", value ? 1 : 0);
+            PlayerPrefs.Save();
+        }
+    }
+
+    // the view levels itself when the phone is held low; off keeps zombies pinned exactly to the real floor
+    public static bool RelaxedHold
+    {
+        get => PlayerPrefs.GetInt("RelaxedHold", 1) == 1;
+        set
+        {
+            PlayerPrefs.SetInt("RelaxedHold", value ? 1 : 0);
+            PlayerPrefs.Save();
+        }
+    }
+
+    // the scanned room is drawn as ruins; off shows the real room as the camera sees it
+    public static bool RuinedRoom
+    {
+        get => PlayerPrefs.GetInt(RoomKey, 1) == 1;
+        set
+        {
+            PlayerPrefs.SetInt(RoomKey, value ? 1 : 0);
+            PlayerPrefs.Save();
+        }
+    }
+
+    // Low: the 3D view is drawn at 70% resolution (text and buttons stay sharp), without bloom or grain.
+    // High: full resolution and every effect. Both aim for 60 FPS. Phones start on Low.
     public static GraphicsQuality Quality
     {
         get => (GraphicsQuality)PlayerPrefs.GetInt(QualityKey, (int)(Application.isMobilePlatform ? GraphicsQuality.Low : GraphicsQuality.High));
@@ -49,6 +83,9 @@ public static class GameSettings
             QualityChanged?.Invoke();
         }
     }
+
+    // mid-range phones can't fill a full-resolution screen with zombies inside a 60 FPS frame
+    const float LowRenderScale = 0.7f;
 
     public static bool HighQuality => Quality == GraphicsQuality.High;
 
@@ -75,6 +112,9 @@ public static class GameSettings
             QualitySettings.SetQualityLevel(targetIndex, true);
         }
 
+        // in the editor the rest would be written into the pipeline asset on disk
+        if (Application.isEditor) return;
+
         bool high = HighQuality;
         Camera camera = Camera.main;
         if (camera != null) camera.allowHDR = high;
@@ -82,20 +122,68 @@ public static class GameSettings
         if (GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset urp)
         {
             urp.supportsHDR = high;
-            urp.msaaSampleCount = high ? 4 : 2;
+            ApplyRenderScale(urp);
+            // 4x is too much for a mid-range phone at full resolution
+            urp.msaaSampleCount = 2;
             urp.mainLightShadowmapResolution = high ? 2048 : 1024;
             urp.shadowCascadeCount = high ? 2 : 1;
             urp.shadowDistance = high ? 20f : 12f;
         }
     }
 
+    // a story scene fills the whole screen with detail, so it's drawn at the low scale on either setting;
+    // the subtitles stay sharp
+    static bool storyPlaying;
+
+    public static void SetStoryPlaying(bool playing)
+    {
+        if (storyPlaying == playing) return;
+        storyPlaying = playing;
+        ApplyTargetFrameRate();
+        if (!Application.isEditor && GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset urp) ApplyRenderScale(urp);
+    }
+
+    static void ApplyRenderScale(UniversalRenderPipelineAsset urp)
+    {
+        urp.renderScale = HighQuality && !storyPlaying ? 1f : LowRenderScale;
+    }
+
     static void ApplyFrameRate()
     {
         QualitySettings.vSyncCount = 0;
 
-        // while the AR session matches the camera's frame rate it overrides targetFrameRate itself
+        // matching the camera's frame rate makes every frame wait for the next camera image, which
+        // arrives out of step with the screen and shows up as stutter
         ARSession session = Object.FindFirstObjectByType<ARSession>();
-        if (session != null) session.matchFrameRateRequested = !HighQuality;
-        Application.targetFrameRate = HighQuality ? 60 : 30;
+        if (session != null) session.matchFrameRateRequested = false;
+        ApplyTargetFrameRate();
+    }
+
+    // the camera and AR tracking run behind the menu, so a phone left on it would heat up and then
+    // slow down in the next fight
+    const int IdleMenuFrameRate = 30;
+    static bool menuIdle;
+
+    public static void SetMenuIdle(bool idle)
+    {
+        if (menuIdle == idle) return;
+        menuIdle = idle;
+        ApplyTargetFrameRate();
+    }
+
+    // nobody is holding the phone: just enough frames to notice the tap that wakes the game
+    const int RestingFrameRate = 10;
+    static bool resting;
+
+    public static void SetResting(bool value)
+    {
+        if (resting == value) return;
+        resting = value;
+        ApplyTargetFrameRate();
+    }
+
+    static void ApplyTargetFrameRate()
+    {
+        Application.targetFrameRate = resting ? RestingFrameRate : menuIdle && !storyPlaying ? IdleMenuFrameRate : 60;
     }
 }

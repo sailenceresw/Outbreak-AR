@@ -18,7 +18,7 @@ public class AcidGlob : MonoBehaviour
 
     public static AcidGlob Launch(Vector3 from, Vector3 target)
     {
-        GameObject go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        GameObject go = GameFX.Solid(GameObject.CreatePrimitive(PrimitiveType.Sphere));
         go.name = "AcidGlob";
         go.transform.position = from;
         go.transform.localScale = Vector3.one * 0.13f;

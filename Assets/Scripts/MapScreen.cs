@@ -15,7 +15,8 @@ public class MapScreen : MonoBehaviour
 {
     const int Zoom = 17;
     const int TileSize = 256;
-    const int TileRadius = 2;
+    // the screen is much wider than it is tall
+    const int TileRadiusX = 4, TileRadiusY = 2;
     const double SiteRadiusMeters = 650;
     // Esri's dark grey canvas (no key needed; zoom/row/column, up to zoom 16), OpenStreetMap as a fallback
     const string TileUrl = "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{0}/{1}/{2}";
@@ -98,38 +99,36 @@ public class MapScreen : MonoBehaviour
         RectTransform dot = NewRect(playerMarker, "Dot");
         dot.sizeDelta = new Vector2(26f, 26f);
         Image dotImage = dot.gameObject.AddComponent<Image>();
-        dotImage.sprite = UIStyle.Rounded;
-        dotImage.type = Image.Type.Sliced;
-        dotImage.pixelsPerUnitMultiplier = 2f;
+        dotImage.sprite = UIStyle.Circle;
         dotImage.color = new Color(0.35f, 0.75f, 1f);
 
         // top bar
         RectTransform top = NewRect(root, "TopBar");
-        Stretch(top, new Vector2(0f, 0.86f), new Vector2(1f, 1f));
+        Stretch(top, new Vector2(0f, 0.82f), new Vector2(1f, 1f));
         Image topShade = top.gameObject.AddComponent<Image>();
         topShade.sprite = GameFX.WhiteSprite;
         topShade.color = new Color(0f, 0f, 0f, 0.7f);
         TMP_Text title = NewText(top, "WORLD MAP", 34f, FontStyles.Bold, new Vector2(0f, 0.5f), new Vector2(1f, 0.95f));
         title.color = UIStyle.Toxic;
-        title.characterSpacing = 8f;
+        UIStyle.UseHeading(title);
         statusText = NewText(top, "Finding your location...", 18f, FontStyles.Normal, new Vector2(0f, 0.25f), new Vector2(1f, 0.5f));
         walkText = NewText(top, string.Empty, 17f, FontStyles.Normal, new Vector2(0f, 0.02f), new Vector2(1f, 0.25f));
         walkText.color = new Color(0.6f, 0.85f, 1f);
 
         // legend and attribution along the bottom
         RectTransform bottom = NewRect(root, "Bottom");
-        Stretch(bottom, new Vector2(0f, 0f), new Vector2(1f, 0.13f));
+        Stretch(bottom, new Vector2(0f, 0f), new Vector2(1f, 0.15f));
         Image bottomShade = bottom.gameObject.AddComponent<Image>();
         bottomShade.sprite = GameFX.WhiteSprite;
         bottomShade.color = new Color(0f, 0f, 0f, 0.7f);
         NewText(bottom, "<color=#FF5040>OUTBREAK</color>   <color=#FFC832>CACHE</color>   <color=#7CFF5A>PARK CACHE</color>   <color=#C080FF>NEST</color>",
-            17f, FontStyles.Bold, new Vector2(0f, 0.62f), new Vector2(1f, 0.95f));
+            17f, FontStyles.Bold, new Vector2(0.04f, 0.48f), new Vector2(0.72f, 0.92f));
         TMP_Text credit = NewText(bottom, "Basemap © Esri, HERE, Garmin  ·  © OpenStreetMap contributors", 13f, FontStyles.Normal,
-            new Vector2(0f, 0.02f), new Vector2(0.62f, 0.3f));
+            new Vector2(0.04f, 0.08f), new Vector2(0.72f, 0.42f));
         credit.color = new Color(1f, 1f, 1f, 0.5f);
-        Button close = UIStyle.NewButton(bottom, template, "CLOSE", UIStyle.Blood, 22f, Close);
+        Button close = UIStyle.NewButton(bottom, template, "CLOSE", UIStyle.Steel, 26f, Close);
         UIStyle.AddIcon(close, "Back");
-        Stretch((RectTransform)close.transform, new Vector2(0.64f, 0.08f), new Vector2(0.96f, 0.55f));
+        Stretch((RectTransform)close.transform, new Vector2(0.76f, 0.16f), new Vector2(0.95f, 0.84f));
 
         BuildInfoPanel(root);
     }
@@ -137,7 +136,7 @@ public class MapScreen : MonoBehaviour
     void BuildInfoPanel(RectTransform root)
     {
         infoPanel = NewRect(root, "SiteInfo");
-        Stretch(infoPanel, new Vector2(0.06f, 0.15f), new Vector2(0.94f, 0.36f));
+        Stretch(infoPanel, new Vector2(0.6f, 0.24f), new Vector2(0.96f, 0.72f));
         UIStyle.AddPanel(infoPanel.gameObject, UIStyle.Panel);
         infoTitle = NewText(infoPanel, string.Empty, 26f, FontStyles.Bold, new Vector2(0.04f, 0.72f), new Vector2(0.96f, 0.95f));
         infoBody = NewText(infoPanel, string.Empty, 18f, FontStyles.Normal, new Vector2(0.04f, 0.38f), new Vector2(0.96f, 0.72f));
@@ -223,9 +222,9 @@ public class MapScreen : MonoBehaviour
         centerTileY = tileY;
 
         HashSet<string> wanted = new HashSet<string>();
-        for (long y = tileY - TileRadius; y <= tileY + TileRadius; y++)
+        for (long y = tileY - TileRadiusY; y <= tileY + TileRadiusY; y++)
         {
-            for (long x = tileX - TileRadius; x <= tileX + TileRadius; x++)
+            for (long x = tileX - TileRadiusX; x <= tileX + TileRadiusX; x++)
             {
                 string key = x + "_" + y;
                 wanted.Add(key);

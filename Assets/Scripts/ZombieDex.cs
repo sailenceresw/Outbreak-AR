@@ -10,6 +10,8 @@ public class DexEntry
     public Rarity rarity;
     public bool catchable;
     public string description;
+    // shown the first time one appears in a fight; empty for the kinds the tutorial already covers
+    public string tip = string.Empty;
 }
 
 // The Zombie-dex: every kind of zombie, how rare it is, and what the player has seen and caught.
@@ -28,8 +30,17 @@ public static class ZombieDex
             description = "Keeps its distance and lobs acid. Step aside to dodge." },
         new DexEntry { type = ZombieType.Brute, name = "Brute", rarity = Rarity.Epic, catchable = true,
             description = "Armoured with rotting muscle. Shrugs off small arms." },
+        new DexEntry { type = ZombieType.Bloater, name = "Bloater", rarity = Rarity.Uncommon, catchable = true,
+            description = "Swollen with acid. Bursts when it dies, hurting anything close, other zombies too.",
+            tip = "Shoot it from far away, or next to its friends" },
+        new DexEntry { type = ZombieType.Screamer, name = "Screamer", rarity = Rarity.Rare, catchable = true,
+            description = "Stops and shrieks for the horde. Shoot it mid-scream to cut the call off.",
+            tip = "Shoot it before it finishes screaming" },
+        new DexEntry { type = ZombieType.Riot, name = "Riot", rarity = Rarity.Epic, catchable = true,
+            description = "Police, turned on duty. The vest soaks body shots until it breaks. The visor is cracked.",
+            tip = "Body armour: aim for the head, or throw a grenade" },
         new DexEntry { type = ZombieType.Boss, name = "Boss", rarity = Rarity.Legendary, catchable = false,
-            description = "The Brute King and the Abomination. Too strong to trap." },
+            description = "The Brute King, the Commander and Dinesh Karki, Patient Zero. Too strong to trap." },
     };
 
     const string SeenPrefix = "Dex_Seen_";

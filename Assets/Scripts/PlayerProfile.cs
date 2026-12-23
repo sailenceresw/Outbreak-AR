@@ -33,6 +33,15 @@ public static class PlayerProfile
         return 100 + 50 * (level - 1);
     }
 
+    // XP still needed to reach a later level
+    public static int XPUntil(int target)
+    {
+        int level = LevelFromXP(TotalXP, out int intoLevel);
+        int needed = -intoLevel;
+        for (; level < target && level < MaxLevel; level++) needed += XPToNext(level);
+        return needed > 0 ? needed : 0;
+    }
+
     static int LevelFromXP(int xp, out int intoLevel)
     {
         int level = 1;
@@ -52,7 +61,7 @@ public static class PlayerProfile
         int before = Level;
         PlayerPrefs.SetInt(SupplyKey, SupplyPoints + amount);
         PlayerPrefs.SetInt(XPKey, TotalXP + amount);
-        PlayerPrefs.Save();
+        SaveQueue.Request();
         return Level - before;
     }
 
@@ -132,6 +141,9 @@ public static class PlayerProfile
             PlayerPrefs.Save();
         }
     }
+
+    // how the story speaks of the player: "You" until they choose a name
+    public static string StoryName => Name == "Survivor" ? "You" : Name;
 
     // a sprite path in Resources: a Dex portrait or a gun picture the player has unlocked
     public static string Avatar

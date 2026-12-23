@@ -31,7 +31,7 @@ public class CaptureSystem : GameSystem
         if (Inventory.Count(ItemId.Trap) <= 0)
         {
             GameAudio.Play(GameAudio.DryFire, 0.8f, 1.3f);
-            ShowMessage("No traps left! Get more in the shop");
+            ShowMessage("No traps left! Craft or buy more in SHOP & CRAFT");
             return;
         }
 
@@ -84,7 +84,7 @@ public class CaptureSystem : GameSystem
         LifetimeStats.Add(Stat.Catches);
         if (zombie.IsMutant) LifetimeStats.Add(Stat.MutantsCaught);
         MissionSystem.Report(MissionType.CatchZombies);
-        if (zombie.IsMutant || zombie.Type == ZombieType.Spitter || zombie.Type == ZombieType.Brute)
+        if (zombie.IsMutant || ZombieDex.Get(zombie.Type).rarity >= Rarity.Rare)
         {
             MissionSystem.Report(MissionType.CatchRare);
         }

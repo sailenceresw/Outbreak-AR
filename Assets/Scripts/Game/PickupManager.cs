@@ -25,12 +25,15 @@ public class PickupManager : GameSystem
         Flow.LevelPrepared += _ => rapidFireUntil = hollowPointsUntil = cryoUntil = 0f;
         Flow.LevelStarted += () => nextPickupTime = Time.time + Game.pickupSpawnInterval;
         Spawner.ZombieKilled += DropPowerUp;
+        Spawner.ZombieKilled += DropSalvage;
+        SalvagePickup.Preload();
+        SupplyDrop.Preload();
     }
 
     public void Tick()
     {
-        // never leave the player stuck without ammo
-        bool outOfAmmo = Weapons.AmmoCount <= 0 && activeAmmoPickup == null;
+        // a crate comes at once when the player runs low, not only when the gun is already empty
+        bool outOfAmmo = Weapons.AmmoCount <= Game.lowAmmoThreshold && activeAmmoPickup == null;
         if (!outOfAmmo && Time.time < nextPickupTime) return;
         nextPickupTime = Time.time + Game.pickupSpawnInterval;
 
@@ -49,23 +52,17 @@ public class PickupManager : GameSystem
 
     GameObject SpawnPickup(GameObject prefab)
     {
-        // place it in front of the player, roughly at floor level, so it's easy to find
-        Vector3 forward = MainCamera.transform.forward;
-        forward.y = 0f;
-        if (forward.sqrMagnitude < 0.01f) forward = Vector3.forward;
-        forward = Quaternion.Euler(0f, Random.Range(-50f, 50f), 0f) * forward.normalized;
-
-        Vector3 position = MainCamera.transform.position + forward * Random.Range(1.5f, 2.5f);
-        position.y = ARWorld.FloorY;
-
-        GameObject pickup = Instantiate(prefab, position, Quaternion.LookRotation(-forward));
+        // in front of the player, standing on floor ARCore has mapped, so it's easy to find and real
+        bool ammo = prefab == Game.ammoPickupPrefab;
+        Vector3 position = SupplyDrop.FindSpot(MainCamera.transform, out Vector3 facing);
+        GameObject pickup = SupplyDrop.Spawn(prefab, ammo, position, facing);
         TimedObjectDestructor destructor = pickup.AddComponent<TimedObjectDestructor>();
         destructor.time = Game.pickupLifetime;
         spawnedPickups.RemoveAll(p => p == null);
         spawnedPickups.Add(pickup);
 
         GameFX.Sparkle(position + Vector3.up * 0.2f, Color.white);
-        ShowMessage(prefab == Game.ammoPickupPrefab ? "Supply drop: ammo crate!" : "Supply drop: med kit!");
+        ShowMessage(ammo ? "Supply drop: ammo crate!" : "Supply drop: med kit!");
         return pickup;
     }
 
@@ -73,14 +70,47 @@ public class PickupManager : GameSystem
     {
         if (!Flow.IsPlaying) return;
 
-        float dropChance = zombie.Type == ZombieType.Brute ? Game.bruteDropChance : Game.powerUpDropChance;
+        bool big = zombie.Type == ZombieType.Brute || zombie.Type == ZombieType.Riot;
+        float dropChance = big ? Game.bruteDropChance : Game.powerUpDropChance;
         if (!zombie.IsBoss && Random.value < dropChance)
         {
             PowerUpType type = (PowerUpType)Random.Range(0, 4);
-            PowerUpPickup powerUp = PowerUpPickup.Spawn(type, zombie.transform.position + Vector3.up * 0.9f);
+            PowerUpPickup powerUp = PowerUpPickup.Spawn(type, new Vector3(zombie.transform.position.x, ARWorld.FloorY + PowerUpPickup.Hover, zombie.transform.position.z));
             spawnedPickups.Add(powerUp.gameObject);
             ShowMessage(PowerUpPickup.DisplayName(type) + " dropped!");
         }
+    }
+
+    // now and then the dead leave something useful for the workbench; brutes more often
+    void DropSalvage(ZombieController zombie)
+    {
+        if (!Flow.IsPlaying || zombie.IsBoss) return;
+        float chance = zombie.Type == ZombieType.Brute ? 0.55f : 0.2f;
+        if (Random.value >= chance) return;
+
+        Vector3 floor = zombie.transform.position;
+        floor.y = ARWorld.FloorY;
+        // beside the body, not under it
+        Vector2 aside = Random.insideUnitCircle.normalized * 0.35f;
+        floor += new Vector3(aside.x, 0f, aside.y);
+        SalvagePickup piece = SalvagePickup.Spawn(Salvage.Roll(Random.value), floor);
+        spawnedPickups.Add(piece.gameObject);
+    }
+
+    public void CollectSalvage(SalvageType type)
+    {
+        Salvage.Add(type, 1);
+        GameAudio.Play(GameAudio.Pickup, 0.7f, 1.25f);
+        MissionSystem.Report(MissionType.CollectPickups);
+        // the first time, say what it's for
+        const string HintKey = "SalvageHintShown";
+        if (PlayerPrefs.GetInt(HintKey, 0) == 0)
+        {
+            PlayerPrefs.SetInt(HintKey, 1);
+            PlayerPrefs.Save();
+            ShowMessage("+1 " + Salvage.Name(type).ToUpper() + "\nCraft with it: SHOP & CRAFT > WORKBENCH", 3.5f);
+        }
+        else ShowMessage("+1 " + Salvage.Name(type).ToUpper() + "  (" + Salvage.Count(type) + ")");
     }
 
     public void ActivatePowerUp(PowerUpType type)
@@ -117,6 +147,12 @@ public class PickupManager : GameSystem
         }
     }
 
+    // without the orb's fanfare: the blood rush brings its own
+    public void StartRapidFire(float seconds)
+    {
+        rapidFireUntil = Mathf.Max(rapidFireUntil, Time.time + seconds);
+    }
+
     // the active power-ups and their seconds left, for under the objective
     public string PowerUpStatus()
     {
@@ -151,6 +187,18 @@ public class PickupManager : GameSystem
         if (powerUp != null)
         {
             powerUp.Collect();
+            return true;
+        }
+        StoryItem story = other.GetComponentInParent<StoryItem>();
+        if (story != null)
+        {
+            story.Collect();
+            return true;
+        }
+        SalvagePickup salvage = other.GetComponentInParent<SalvagePickup>();
+        if (salvage != null)
+        {
+            salvage.Collect();
             return true;
         }
         IncreaseAmmoScript ammo = other.GetComponentInParent<IncreaseAmmoScript>();

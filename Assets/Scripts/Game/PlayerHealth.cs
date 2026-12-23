@@ -28,6 +28,19 @@ public class PlayerHealth : GameSystem
         Current = Mathf.Min(Current + amount, Max);
     }
 
+    // to a part of full health, 0 to 1: after a bite, and after the antidote
+    public void SetHealth(float fraction)
+    {
+        Current = Max * fraction;
+    }
+
+    // the bite won: there is nothing left to fight with
+    public void Turn()
+    {
+        Current = 0f;
+        Died?.Invoke();
+    }
+
     // a med kit was picked up
     public void AddHealth(float amount)
     {
@@ -41,8 +54,9 @@ public class PlayerHealth : GameSystem
     {
         if (!Flow.IsPlaying) return;
 
+        amount *= 1f - RunPerks.Value(PerkId.ThickSkin) / 100f;
         Current = Mathf.Max(Current - amount, 0f);
-        if (Hud != null) Hud.FlashDamage(0.45f);
+        if (Hud != null) Hud.FlashDamage(0.18f);
 
         // claws land in bursts: blood hits the screen and the view jolts, at most every half second
         if (Time.time >= nextScreenBloodTime)
@@ -71,6 +85,8 @@ public class PlayerHealth : GameSystem
                 ShowMessage("ADRENALINE!\n<size=70%>Back on your feet</size>", 2f, UIStyle.Toxic);
                 return;
             }
+            // in the story the first fall is a bite, and there is still time to find the antidote
+            if (Game.Infection.Bite()) return;
             Died?.Invoke();
         }
     }
