@@ -10,7 +10,8 @@ sources=("$tests/UnityStubs.cs" "$tests/TestRunner.cs" "$tests/LevelCatalogTests
          "$tests/RunPerksTests.cs" "$tests/StoryScriptTests.cs" "$root/Assets/Scripts/LevelCatalog.cs" "$root/Assets/Scripts/StoryScript.cs" "$root/Assets/Scripts/RunPerks.cs"
          "$root/Assets/Scripts/Arsenal.cs" "$root/Assets/Scripts/Game/Magazine.cs"
          "$tests/SalvageTests.cs" "$root/Assets/Scripts/Salvage.cs" "$root/Assets/Scripts/Inventory.cs"
-         "$tests/FightLinesTests.cs" "$root/Assets/Scripts/FightLines.cs")
+         "$tests/FightLinesTests.cs" "$root/Assets/Scripts/FightLines.cs"
+         "$tests/GunMotionTests.cs" "$root/Assets/Scripts/Game/GunMotion.cs")
 # challenge codes arrive with the share feature; test them once the script exists
 if [ -f "$root/Assets/Scripts/ShareChallenge.cs" ]; then
   sources+=("$tests/ShareChallengeTests.cs" "$root/Assets/Scripts/ShareChallenge.cs")

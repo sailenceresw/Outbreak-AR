@@ -66,9 +66,16 @@ public class WeaponSystem : GameSystem
     int levelStartAmmo;
     int levelStartShells;
 
-    // gun sway
-    Vector3 lastCameraEuler;
-    Vector2 swayAngles;
+    // how the gun rides in the hands, and where the view was when it was last worked out
+    readonly GunMotion motion = new GunMotion();
+    Quaternion lastViewRotation;
+    Vector3 lastViewPosition;
+    bool viewKnown;
+    // tracking that finds its place again throws the view across the room; nobody turns or walks this far in a frame
+    const float LargestTurn = 45f, LargestStep = 0.4f;
+    // the gun turns towards a zombie this near the crosshair (degrees), fully once it's closer than the second
+    const float LeanFrom = 14f, LeanFully = 5f;
+    const float LeanRange = 12f, MostLean = 14f;
 
     // the scene's pistol model, hidden while another gun's model is held
     Renderer[] sceneGunRenderers = new Renderer[0];
@@ -323,11 +330,6 @@ public class WeaponSystem : GameSystem
                 : weapon.soundPitch * Random.Range(0.95f, 1.05f) * (rapidFire ? 1.1f : 1f);
             gunAudioSource.PlayOneShot(weapon.silent ? GameAudio.Twang : gunAudioSource.clip, weapon.silent ? 0.8f : weapon.soundVolume);
         }
-        if (gunTransform != null)
-        {
-            gunTransform.localRotation = gunRestRotation * Quaternion.Euler(-weapon.recoilAngle, 0f, 0f);
-        }
-
         bool big = weapon.pellets > 1 || weapon.damage >= 100f;
         Vector3 muzzle = gunTransform == null ? cameraTransform.position + cameraTransform.forward * 0.4f
             : heldMuzzles.TryGetValue(weapon.id, out Vector3 muzzleLocal) ? gunTransform.TransformPoint(muzzleLocal)
@@ -340,7 +342,9 @@ public class WeaponSystem : GameSystem
                 cameraTransform.right, cameraTransform.up, weapon.id == WeaponId.Shotgun || weapon.id == WeaponId.AutoShotgun);
         }
 
-        bool hitZombie = FireWeapon(weapon, cameraTransform, ray);
+        bool hitZombie = FireWeapon(weapon, muzzle, ray);
+        // after the flash and the tracers, which start where the barrel was when the shot left it
+        motion.Kick(weapon.recoilAngle, Random.Range(-1f, 1f));
         if (weapon.shake > 0f && Hud != null) Hud.Shake(weapon.shake);
 
         Flow.RecordShot(hitZombie);
@@ -362,7 +366,7 @@ public class WeaponSystem : GameSystem
 
     // hitscan so fast bullets can't tunnel through zombies; the bullet prefab is only a tracer.
     // Every gun is a cone of pellets (one pellet for most); damage per zombie is added up and applied once.
-    bool FireWeapon(WeaponDefinition weapon, Transform cameraTransform, Ray ray)
+    bool FireWeapon(WeaponDefinition weapon, Vector3 muzzle, Ray ray)
     {
         Dictionary<ZombieController, float> damageByZombie = new Dictionary<ZombieController, float>();
         Dictionary<ZombieController, Vector3> hitPoints = new Dictionary<ZombieController, Vector3>();
@@ -394,7 +398,7 @@ public class WeaponSystem : GameSystem
             }
 
             // a few tracers sell a spread without spawning one per pellet
-            if (weapon.pellets == 1 || i % 3 == 0) SpawnTracer(cameraTransform, endPoint);
+            if (weapon.pellets == 1 || i % 3 == 0) SpawnTracer(muzzle, endPoint);
         }
 
         foreach (KeyValuePair<ZombieController, float> entry in damageByZombie)
@@ -571,7 +575,7 @@ public class WeaponSystem : GameSystem
         // a heavy clack for the big gun, a light click for the sidearm
         GameAudio.Play(GameAudio.DryFire, 0.9f, HoldingHeavy ? 0.6f : 1.2f);
         RefreshCrosshair();
-        if (gunTransform != null) gunTransform.localRotation = gunRestRotation * Quaternion.Euler(25f, 0f, 0f);
+        motion.Draw();
         ShowMessage(ActiveWeapon.name.ToUpper(), 1f);
     }
 
@@ -805,12 +809,11 @@ public class WeaponSystem : GameSystem
         return hits;
     }
 
-    void SpawnTracer(Transform cameraTransform, Vector3 endPoint)
+    // only a streak from the barrel to where the shot landed
+    void SpawnTracer(Vector3 start, Vector3 endPoint)
     {
         if (Game.bulletPrefab == null) return;
 
-        // start slightly below the view so the tracer doesn't fill the screen
-        Vector3 start = cameraTransform.position + cameraTransform.forward * 0.2f - cameraTransform.up * 0.05f;
         Vector3 direction = endPoint - start;
         if (direction.sqrMagnitude < 0.0001f) return;
         GameObject bullet = Instantiate(Game.bulletPrefab, start, Quaternion.LookRotation(direction));
@@ -856,32 +859,86 @@ public class WeaponSystem : GameSystem
         }
     }
 
-    public void UpdateGunSway()
+    public void UpdateGunMotion()
     {
-        if (gunTransform == null) return;
+        if (gunTransform == null || MainCamera == null) return;
         ShowHeldModel();
-        // the gun trails the view a little when turning and breathes at rest
-        Quaternion sway = Quaternion.identity;
-        if (MainCamera != null && Time.deltaTime > 0f)
-        {
-            Vector3 euler = MainCamera.transform.eulerAngles;
-            float yaw = Mathf.DeltaAngle(lastCameraEuler.y, euler.y);
-            float pitch = Mathf.DeltaAngle(lastCameraEuler.x, euler.x);
-            lastCameraEuler = euler;
-            swayAngles = Vector2.Lerp(swayAngles, new Vector2(Mathf.Clamp(pitch * 0.6f, -5f, 5f), Mathf.Clamp(-yaw * 0.6f, -5f, 5f)), Time.deltaTime * 8f);
-            float breath = Mathf.Sin(Time.time * 1.6f) * 0.6f;
-            sway = Quaternion.Euler(swayAngles.x + breath, swayAngles.y, swayAngles.y * 0.6f);
-            // braced against the shoulder
-            if (Aiming) sway = Quaternion.Slerp(Quaternion.identity, sway, 0.3f);
-        }
+        // paused: the gun stays as it was
+        if (Time.deltaTime <= 0f) return;
+
+        Transform view = MainCamera.transform;
+        aimBlend = Mathf.MoveTowards(aimBlend, Aiming ? 1f : 0f, Time.deltaTime * 7f);
+        float steady = Mathf.SmoothStep(0f, 1f, aimBlend);
+
+        GunMotion.Frame frame = ViewMovement(view);
+        frame.steady = steady;
+        Lean(view, ref frame);
+        motion.Advance(Time.deltaTime, frame);
 
         // the muzzle dips and rolls while the magazine is changed
         float dip = Reloading ? Mathf.Sin(ActiveMagazine.Progress(Time.time) * Mathf.PI) : 0f;
-        if (dip > 0f) sway *= Quaternion.Euler(dip * 28f, 0f, dip * 22f);
 
-        aimBlend = Mathf.MoveTowards(aimBlend, Aiming ? 1f : 0f, Time.deltaTime * 7f);
-        Vector3 aimed = aimBlend > 0f ? AimOffset() * Mathf.SmoothStep(0f, 1f, aimBlend) : Vector3.zero;
-        gunTransform.localPosition = gunRestPosition + aimed + Vector3.down * (dip * 0.05f);
-        gunTransform.localRotation = Quaternion.Slerp(gunTransform.localRotation, gunRestRotation * sway, Time.deltaTime * 15f);
+        // the motion is measured along the view; the gun's own axes and its parent's can point anywhere
+        Transform parent = gunTransform.parent;
+        Quaternion viewInParent = parent != null ? Quaternion.Inverse(parent.rotation) * view.rotation : view.rotation;
+        Vector3 shift = view.TransformVector(new Vector3(motion.Right, motion.Up - dip * 0.05f, motion.Forward));
+        if (parent != null) shift = parent.InverseTransformVector(shift);
+        Vector3 aimed = aimBlend > 0f ? AimOffset() * steady : Vector3.zero;
+        gunTransform.localPosition = gunRestPosition + aimed + shift;
+
+        Quaternion turn = Quaternion.Euler(motion.Pitch + dip * 28f, motion.Yaw, motion.Roll + dip * 22f);
+        gunTransform.localRotation = viewInParent * turn * Quaternion.Inverse(viewInParent) * gunRestRotation;
+    }
+
+    // how far the phone turned and moved since the last frame, as the player sees it
+    GunMotion.Frame ViewMovement(Transform view)
+    {
+        GunMotion.Frame frame = default;
+        if (viewKnown)
+        {
+            Vector3 ahead = Quaternion.Inverse(lastViewRotation) * view.forward;
+            Vector3 moved = view.InverseTransformDirection(view.position - lastViewPosition);
+            if (Vector3.Angle(ahead, Vector3.forward) < LargestTurn && moved.magnitude < LargestStep)
+            {
+                frame.turnYaw = Mathf.Atan2(ahead.x, ahead.z) * Mathf.Rad2Deg;
+                frame.turnPitch = -Mathf.Asin(Mathf.Clamp(ahead.y, -1f, 1f)) * Mathf.Rad2Deg;
+                frame.moveRight = moved.x;
+                frame.moveForward = moved.z;
+            }
+        }
+        lastViewRotation = view.rotation;
+        lastViewPosition = view.position;
+        viewKnown = true;
+        return frame;
+    }
+
+    // points the barrel at the zombie nearest the crosshair. Only the model turns: shots still go to the crosshair.
+    void Lean(Transform view, ref GunMotion.Frame frame)
+    {
+        if (!Flow.IsPlaying || Reloading) return;
+        float closest = LeanFrom;
+        Vector3 target = Vector3.zero;
+        foreach (ZombieController zombie in Spawner.Alive)
+        {
+            // a gun that pointed at a hiding zombie would give it away
+            if (zombie == null || zombie.IsDead || zombie.IsDormant) continue;
+            Vector3 chest = zombie.transform.position + Vector3.up * 1.1f * zombie.transform.localScale.y;
+            Vector3 toChest = chest - view.position;
+            if (toChest.sqrMagnitude > LeanRange * LeanRange) continue;
+            float off = Vector3.Angle(view.forward, toChest);
+            if (off >= closest) continue;
+            closest = off;
+            target = chest;
+        }
+        if (closest >= LeanFrom) return;
+
+        // from where the gun is held, beside and below the eye, to the target
+        Vector3 rest = gunTransform.parent != null ? gunTransform.parent.TransformPoint(gunRestPosition) : gunRestPosition;
+        Vector3 direction = view.InverseTransformDirection(target - rest);
+        if (direction.z < 0.3f) return;
+        float weight = Mathf.InverseLerp(LeanFrom, LeanFully, closest);
+        float flat = Mathf.Sqrt(direction.x * direction.x + direction.z * direction.z);
+        frame.leanYaw = Mathf.Clamp(Mathf.Atan2(direction.x, direction.z) * Mathf.Rad2Deg, -MostLean, MostLean) * weight;
+        frame.leanPitch = Mathf.Clamp(-Mathf.Atan2(direction.y, flat) * Mathf.Rad2Deg, -MostLean, MostLean) * weight;
     }
 }

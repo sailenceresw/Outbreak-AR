@@ -206,7 +206,7 @@ public class GameControllerScript : MonoBehaviour
         Weapons.TickAutoFire();
         UI.Tick();
 
-        Weapons.UpdateGunSway();
+        Weapons.UpdateGunMotion();
         UI.UpdateTension();
         UI.RefreshHud();
     }

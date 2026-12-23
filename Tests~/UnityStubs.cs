@@ -12,6 +12,9 @@ namespace UnityEngine
 
     public static class Mathf
     {
+        public const float PI = 3.14159274f;
+        public static float Sqrt(float value) => (float)System.Math.Sqrt(value);
+        public static float Sin(float value) => (float)System.Math.Sin(value);
         public static int Clamp(int value, int min, int max) => value < min ? min : value > max ? max : value;
         public static float Clamp(float value, float min, float max) => value < min ? min : value > max ? max : value;
         public static int Max(int a, int b) => a > b ? a : b;
