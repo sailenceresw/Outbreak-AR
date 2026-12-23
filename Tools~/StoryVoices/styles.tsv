@@ -32,7 +32,7 @@
 08b2	serious, worried
 09a1	tense, hushed
 09a2	whispering, tense
-09b1	scared, trying to sound calm
+09b1	scared, trying to sound calm, saying the name Suraj clearly
 09b2	very worried, close to tears
 10a1	urgent, quick warning
 10a2	sharp command
@@ -55,12 +55,12 @@
 14b1	sick, weak, breathing heavily, afraid of himself
 14b2	guilty, voice cracking
 15a1	alarmed, fast
-15a2	frightened, hushed
+15a2	frightened and low, but every word clear
 15b1	tired, at peace with it
 15b2	resigned, then determined
 16a1	tense, warning
 16a2	firm, urging
-16b1	shocked, quick
+16b1	shocked and urgent, every word clear, not rushed
 16b2	frightened whisper, slow
 17a1	horrified, fast
 17a2	urgent command
@@ -68,7 +68,7 @@
 17b2	tender, determined, holding back tears
 18a1	soft, nostalgic, a small smile
 18a2	whispering, loving, trembling
-18b1	hushed, serious
+18b1	serious and low, every word clear
 18b2	sorrowful but firm
 19a1	urgent, hopeful
 19a2	quiet, tense
