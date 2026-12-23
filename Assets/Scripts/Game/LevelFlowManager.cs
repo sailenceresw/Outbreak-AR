@@ -52,6 +52,9 @@ public class LevelFlowManager : GameSystem
     {
         Spawner.ZombieKilled += OnZombieKilled;
         Capture.ZombieCaptured += OnZombieCaptured;
+        // shot or trapped, the first one is dealt with
+        Spawner.ZombieKilled += OnFirstKill;
+        Capture.ZombieCaptured += OnFirstKill;
         Player.Died += OnPlayerDied;
     }
 
@@ -110,10 +113,57 @@ public class LevelFlowManager : GameSystem
 
     // ---------- Starting a run ----------
 
+    // Nobody has played here yet. They see a zombie first and find out why second: a glance around the room is enough
+    // to start, one walker comes, and the opening scene plays once it's down.
+    public bool FirstTime => Encounter == null && !Game.Night.Pending && GameProgress.UnlockedLevel == 0 && !TutorialCoach.Done;
+    // only the first walker may come until the scene has been told
+    public bool FirstTaste { get; private set; }
+    // a scene in the middle of a fight, which goes on afterwards
+    public bool Interlude { get; private set; }
+    bool openingOwed;
+    // for the play report: how long people take over the scan and the first fight, and each level
+    float scanStarted, levelStarted;
+
+    void OnFirstKill(ZombieController _)
+    {
+        if (!FirstTaste || Interlude) return;
+        Track.Event("first_kill", "seconds", Since(scanStarted));
+        StartCoroutine(TellOpening());
+    }
+
+    static int Since(float then) => Mathf.RoundToInt(Time.realtimeSinceStartup - then);
+
+    // level: what the player sees, counted from 1; 0 for a fight outside the story
+    void ReportEnd(bool won)
+    {
+        Track.Event("level_end", "level", Encounter == null ? CurrentLevelIndex + 1 : 0, "won", won, "seconds", Since(levelStarted),
+            "progress", Mathf.RoundToInt(Progress * 100f), "health", Mathf.RoundToInt(100f * Player.Current / Mathf.Max(Player.Max, 1f)));
+    }
+
+    IEnumerator TellOpening()
+    {
+        Interlude = true;
+        // long enough to see it fall
+        yield return new WaitForSeconds(1.8f);
+        if (IsPlaying)
+        {
+            SetState(GameState.LevelIntro);
+            yield return PlayStory(StoryScript.Opening(0), "1. " + Level.title, "CONTINUE");
+            openingOwed = false;
+            FirstTaste = false;
+            SetState(GameState.Playing);
+            ShowMessage("MORE ARE COMING", 1.6f, UIStyle.Blood);
+        }
+        FirstTaste = false;
+        Interlude = false;
+    }
+
     // the greeting's continue button: on to scanning the room
     public void EnterScanning()
     {
         SetState(GameState.Scanning);
+        scanStarted = Time.realtimeSinceStartup;
+        Track.Event("scan_start", "first", FirstTime);
         SetActiveSafe(Game.greetingPrompt, false);
         SetActiveSafe(Game.scanPrompt, true);
         UI.SetPlanesVisible(true);
@@ -123,6 +173,7 @@ public class LevelFlowManager : GameSystem
     public void OnStartPressed()
     {
         if (state != GameState.Intro && state != GameState.Scanning) return;
+        Track.Event("scan_done", "seconds", Since(scanStarted), "floor", ARWorld.HasRealFloor);
         SetActiveSafe(Game.scanPrompt, false);
         // the first night only needed the room
         if (Game.Night.Pending)
@@ -220,6 +271,9 @@ public class LevelFlowManager : GameSystem
         heldFire = 0f;
         sparedHealth = float.MaxValue;
         SetState(GameState.LevelIntro);
+        Interlude = false;
+        FirstTaste = FirstTime && index == 0 && !isRetry;
+        if (FirstTaste) openingOwed = true;
         UI.SetPlanesVisible(false);
         // the HUD is hidden on the scan screen; it has to be live before the level banner starts
         if (Hud != null) Hud.SetVisible(true);
@@ -249,7 +303,8 @@ public class LevelFlowManager : GameSystem
         LevelPrepared?.Invoke(isRetry);
 
         // the story waits for the player; a retry has already read it
-        bool storyPage = Encounter == null && !isRetry;
+        bool storyPage = Encounter == null && !FirstTaste && (!isRetry || openingOwed && index == 0);
+        openingOwed = openingOwed && !storyPage;
         if (storyPage) yield return PlayStory(StoryChoices.Opening(index) ?? StoryScript.Opening(index), (index + 1) + ". " + Level.title, "START LEVEL");
 
         // what an earlier choice does to this fight
@@ -262,16 +317,18 @@ public class LevelFlowManager : GameSystem
             Hud.HideBoss();
             Hud.SetObjective(string.Empty);
             Hud.ShowBanner(Encounter != null ? Level.title.ToUpper() : "LEVEL " + (index + 1) + ": " + Level.title.ToUpper(),
-                "<color=#9A9A9A>" + Level.chapter + "</color>" + (storyPage ? string.Empty : "\n" + Level.story) +
+                "<color=#9A9A9A>" + Level.chapter + "</color>" + (storyPage || FirstTaste ? string.Empty : "\n" + Level.story) +
                 "\n\n<color=#FFC832>" + ObjectiveDescription() + "</color>" +
                 (newWeapon ? "\n<color=#FF8C32>NEW WEAPON: " + Weapons.Heavy.name.ToUpper() + "  -  tap SWAP</color>" : "") +
-                itemNote, 3.5f);
+                itemNote, FirstTaste ? 1.4f : 3.5f);
         }
         GameAudio.Play(GameAudio.Impact, 0.9f);
         if (newWeapon) GameAudio.Play(GameAudio.PowerUp, 0.7f, 0.8f);
 
-        yield return new WaitForSeconds(4.2f);
+        yield return new WaitForSeconds(FirstTaste ? 1.6f : 4.2f);
 
+        levelStarted = Time.realtimeSinceStartup;
+        Track.Event("level_start", "level", Encounter == null ? index + 1 : 0, "retry", isRetry);
         SetState(GameState.Playing);
         LevelStarted?.Invoke();
         ShowMessage("GO!", 1f);
@@ -438,6 +495,7 @@ public class LevelFlowManager : GameSystem
 
     void CompleteLevel()
     {
+        ReportEnd(true);
         SetState(GameState.LevelComplete);
         StartCoroutine(LevelCompleteSequence());
     }
@@ -462,11 +520,24 @@ public class LevelFlowManager : GameSystem
         yield return PlayStory(StoryScript.Closing(CurrentLevelIndex), Level.title, "CONTINUE");
 
         yield return TakeTurn();
+        if (Track.ShouldAsk && Game.playerHealthText != null)
+        {
+            bool answered = false;
+            ShareDataPrompt.Show(Game.playerHealthText.canvas.rootCanvas, Game.playerHealthText, () => answered = true);
+            while (!answered) yield return null;
+        }
         int next = CurrentLevelIndex + 1;
         // the first story ends with Dinesh, then Chapter 6 picks up its last line
         if (CurrentLevelIndex == LevelCatalog.DineshLevel && next < LevelCatalog.Count)
         {
             yield return PlayStory(StoryScript.Ending(), "The antidote is real", "CONTINUE");
+        }
+        if (next < LevelCatalog.Count)
+        {
+            bool ready = false;
+            Earning.Between(() => ready = true);
+            while (!ready) yield return null;
+            Earning.BeginAds();
         }
         if (next < LevelCatalog.Count) yield return ChoosePerk();
         // the last chapter scene plays on through every remaining level of the campaign
@@ -563,6 +634,7 @@ public class LevelFlowManager : GameSystem
 
         GameProgress.SubmitLevelScore(CurrentLevelIndex, Score - levelStartScore);
         GameProgress.Unlock(CurrentLevelIndex + 1);
+        AdRules.FightFinished();
         int shots = ShotsFired - levelStartShots;
         newStars = LevelStars.Finish(CurrentLevelIndex, Player.Current / Mathf.Max(Player.Max, 1f), shots > 0 ? (ShotsHit - levelStartHits) / (float)shots : 1f);
         PlayerProfile.AddSupply(newStars * LevelStars.SupplyPerStar);
@@ -615,7 +687,7 @@ public class LevelFlowManager : GameSystem
                     PlayerProfile.AddSupply(supply);
                     GameAudio.Play(GameAudio.PowerUp, 0.8f);
                     ShowMessage("+" + supply + " SP", 2f, UIStyle.Gold);
-                }));
+                }, "double_supply"));
             }
         }
     }
@@ -681,6 +753,7 @@ public class LevelFlowManager : GameSystem
 
     void Lose(bool turned)
     {
+        ReportEnd(false);
         SetState(GameState.Lost);
         LifetimeStats.Add(Stat.Deaths);
         AdRules.FightFinished();
@@ -728,7 +801,7 @@ public class LevelFlowManager : GameSystem
             bool endless = Level.objective == LevelObjective.Endless;
             // an Endless run is already on the board, so it stays over
             if (!gotUp && !endless && Earning.RewardReady)
-                Hud.SetOffer(Earning.RewardLabel("GET UP AGAIN"), () => Earning.Reward(GetUpAgain));
+                Hud.SetOffer(Earning.RewardLabel("GET UP AGAIN"), () => Earning.Reward(GetUpAgain, "get_up"));
             Hud.SetShare(ShareChallenge.Message(
                 endless ? ShareChallenge.Mode.Endless : ShareChallenge.Mode.Campaign,
                 endless ? Wave : CurrentLevelIndex + 1, Score, RunKills, false, turned));

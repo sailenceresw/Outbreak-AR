@@ -9,6 +9,8 @@ public static class MoneyTests
         PlayerPrefs.DeleteAll();
         PlayerProfile.SupplyPoints = 0;
         AdRules.Forget();
+        // past the levels without ads
+        GameProgress.Unlock(AdRules.FirstAdLevel);
     }
 
     public static void TestNewPlayersSeeNoFullScreenAds()
@@ -21,6 +23,18 @@ public static class MoneyTests
         }
         AdRules.FightFinished();
         Assert.True(AdRules.FullScreenAllowed(10000f), "allowed once they've settled in");
+    }
+
+    public static void TestTheFirstChapterHasNoFullScreenAds()
+    {
+        PlayerPrefs.DeleteAll();
+        AdRules.Forget();
+        for (int i = 0; i < 20; i++) AdRules.FightFinished();
+        GameProgress.Unlock(AdRules.FirstAdLevel - 1);
+        Assert.True(!AdRules.FullScreenAllowed(9000f), "however often they've died");
+        GameProgress.Unlock(AdRules.FirstAdLevel);
+        Assert.True(AdRules.FullScreenAllowed(9000f), "from level 5");
+        Fresh();
     }
 
     public static void TestFullScreenAdsKeepTheirDistance()

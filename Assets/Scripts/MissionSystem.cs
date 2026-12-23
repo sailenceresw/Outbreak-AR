@@ -41,7 +41,7 @@ public static class MissionSystem
     {
         new MissionInfo { type = MissionType.KillZombies, minTarget = 15, maxTarget = 30, xp = 150, format = "Kill {0} zombies" },
         new MissionInfo { type = MissionType.KillRunners, minTarget = 5, maxTarget = 10, xp = 150, requiresUnlockedLevel = 1, format = "Kill {0} Runners" },
-        new MissionInfo { type = MissionType.KillBrutes, minTarget = 1, maxTarget = 3, xp = 200, requiresUnlockedLevel = 2, format = "Defeat {0} Brutes", singular = "Defeat a Brute" },
+        new MissionInfo { type = MissionType.KillBrutes, minTarget = 1, maxTarget = 3, xp = 200, requiresUnlockedLevel = LevelCatalog.FirstBrutes, format = "Defeat {0} Brutes", singular = "Defeat a Brute" },
         new MissionInfo { type = MissionType.Headshots, minTarget = 5, maxTarget = 12, xp = 150, format = "Land {0} headshots" },
         new MissionInfo { type = MissionType.ReachCombo, minTarget = 3, maxTarget = 5, xp = 150, format = "Reach a {0}x combo" },
         new MissionInfo { type = MissionType.GrenadeKills, minTarget = 3, maxTarget = 6, xp = 150, format = "Kill {0} zombies with grenades" },
@@ -50,7 +50,7 @@ public static class MissionSystem
         new MissionInfo { type = MissionType.ClearLevels, minTarget = 1, maxTarget = 3, xp = 200, format = "Clear {0} levels", singular = "Clear a level" },
         new MissionInfo { type = MissionType.StrongFinish, minTarget = 1, maxTarget = 2, xp = 250, format = "Clear {0} levels above half health", singular = "Clear a level above half health" },
         new MissionInfo { type = MissionType.CatchZombies, minTarget = 2, maxTarget = 4, xp = 200, format = "Catch {0} zombies with traps" },
-        new MissionInfo { type = MissionType.CatchRare, minTarget = 1, maxTarget = 1, xp = 300, requiresUnlockedLevel = 2,
+        new MissionInfo { type = MissionType.CatchRare, minTarget = 1, maxTarget = 1, xp = 300, requiresUnlockedLevel = LevelCatalog.FirstBrutes,
             format = "Catch {0} Spitters, Brutes or mutants", singular = "Catch a Spitter, Brute or mutant" },
         new MissionInfo { type = MissionType.ClearSites, minTarget = 1, maxTarget = 2, xp = 250,
             format = "Clear {0} outbreak sites on the map", singular = "Clear an outbreak site on the map" },
@@ -122,6 +122,44 @@ public static class MissionSystem
         return mission.xp;
     }
 
+    // ---------- Swapping ----------
+
+    // one a day can be traded for another, for the days when nobody is going for a walk
+    const string SwapKey = Prefix + "Swapped";
+
+    public static bool CanSwap(int index)
+    {
+        EnsureToday();
+        return index >= 0 && index < today.Count && !today[index].Complete && !today[index].claimed
+            && PlayerPrefs.GetString(SwapKey, string.Empty) != PlayerPrefs.GetString(DateKey, string.Empty);
+    }
+
+    public static bool Swap(int index)
+    {
+        if (!CanSwap(index)) return false;
+        string date = PlayerPrefs.GetString(DateKey, string.Empty);
+        List<MissionInfo> pool = new List<MissionInfo>();
+        foreach (MissionInfo info in Catalog)
+        {
+            if (GameProgress.UnlockedLevel >= info.requiresUnlockedLevel && !today.Exists(m => m.type == info.type)) pool.Add(info);
+        }
+        if (pool.Count == 0) return false;
+        System.Random random = new System.Random(int.Parse(date) + 7 * (index + 1));
+        Pick(index, pool[random.Next(pool.Count)], random);
+        PlayerPrefs.SetString(SwapKey, date);
+        PlayerPrefs.Save();
+        Load();
+        return true;
+    }
+
+    static void Pick(int index, MissionInfo info, System.Random random)
+    {
+        PlayerPrefs.SetInt(Prefix + "Type_" + index, (int)info.type);
+        PlayerPrefs.SetInt(Prefix + "Target_" + index, random.Next(info.minTarget, info.maxTarget + 1));
+        PlayerPrefs.SetInt(Prefix + "Progress_" + index, 0);
+        PlayerPrefs.SetInt(Prefix + "Claimed_" + index, 0);
+    }
+
     static void SetProgress(int index, int value)
     {
         Mission mission = today[index];
@@ -154,10 +192,7 @@ public static class MissionSystem
         {
             MissionInfo info = pool[random.Next(pool.Count)];
             pool.Remove(info);
-            PlayerPrefs.SetInt(Prefix + "Type_" + i, (int)info.type);
-            PlayerPrefs.SetInt(Prefix + "Target_" + i, random.Next(info.minTarget, info.maxTarget + 1));
-            PlayerPrefs.SetInt(Prefix + "Progress_" + i, 0);
-            PlayerPrefs.SetInt(Prefix + "Claimed_" + i, 0);
+            Pick(i, info, random);
         }
         PlayerPrefs.SetString(DateKey, date);
         PlayerPrefs.Save();

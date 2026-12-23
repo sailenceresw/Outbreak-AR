@@ -357,6 +357,7 @@ public class NightOne : GameSystem
         yield return Line(string.Empty, "Mira isn't answering.", 3.5f);
 
         Nature nature = Instinct.Read(dangerTime > 0f ? stillTime / dangerTime : 1f, open, hunts);
+        Track.Event("night_end", "opened", open, "nature", nature.ToString(), "hunted", hunts);
         PlayerPrefs.SetInt(DoneKey, 1);
         PlayerPrefs.SetInt(NatureKey, (int)nature);
         PlayerPrefs.Save();

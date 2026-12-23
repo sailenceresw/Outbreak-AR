@@ -23,8 +23,7 @@ public static class Products
         new ProductInfo { id = NoAds, name = "No Ads", line = "No full-screen ads between fights", kept = true },
         new ProductInfo { id = Starter, name = "Starter Pack", line = "1,500 SP, 2 Adrenaline Shots and the Hazard finish", kept = true, supply = StarterSupply },
         new ProductInfo { id = "supply_small", name = "Supply Crate", line = "1,000 SP", supply = 1000 },
-        new ProductInfo { id = "supply_medium", name = "Supply Drop", line = "3,000 SP", supply = 3000 },
-        new ProductInfo { id = "supply_large", name = "Supply Convoy", line = "8,000 SP", supply = 8000 },
+        // bigger ones are worth adding only once this one sells
     };
 
     public static ProductInfo Get(string id) => Array.Find(All, product => product.id == id);

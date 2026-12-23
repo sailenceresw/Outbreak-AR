@@ -78,6 +78,7 @@ public static class GameSettings
         set
         {
             PlayerPrefs.SetInt(QualityKey, (int)value);
+            PlayerPrefs.DeleteKey(LighterKey);
             PlayerPrefs.Save();
             Apply();
             QualityChanged?.Invoke();
@@ -87,11 +88,34 @@ public static class GameSettings
     // mid-range phones can't fill a full-resolution screen with zombies inside a 60 FPS frame
     const float LowRenderScale = 0.7f;
 
+    // how far below the chosen quality this phone has to be drawn to keep up, found out in its first fights
+    // (AutoQuality) and remembered: 0 as chosen, 1 lighter, 2 lighter still, without shadows and at a steady 30
+    const string LighterKey = "Settings_Lighter";
+    static readonly float[] LighterScale = { 1f, 0.86f, 0.78f };
+    static readonly float[] LighterShadows = { 1f, 0.6f, 0f };
+
+    public static int Lighter
+    {
+        get => Mathf.Clamp(PlayerPrefs.GetInt(LighterKey, 0), 0, QualityGovernor.Lightest);
+        set
+        {
+            PlayerPrefs.SetInt(LighterKey, value);
+            SaveQueue.Request();
+            ApplyGraphicsQuality();
+            ApplyTargetFrameRate();
+        }
+    }
+
+    // the ruined room costs a lot to draw. Decided as the scene opens: it shouldn't vanish in the middle of a fight
+    public static bool DrawRuinedRoom => RuinedRoom && !roomTooHeavy;
+    static bool roomTooHeavy;
+
     public static bool HighQuality => Quality == GraphicsQuality.High;
 
     public static void Apply()
     {
         AudioListener.volume = Sound ? 1f : 0f;
+        roomTooHeavy = Lighter >= QualityGovernor.Lightest;
         ApplyGraphicsQuality();
         ApplyFrameRate();
     }
@@ -127,7 +151,7 @@ public static class GameSettings
             urp.msaaSampleCount = 2;
             urp.mainLightShadowmapResolution = high ? 2048 : 1024;
             urp.shadowCascadeCount = high ? 2 : 1;
-            urp.shadowDistance = high ? 20f : 12f;
+            urp.shadowDistance = (high ? 20f : 12f) * LighterShadows[Lighter];
         }
     }
 
@@ -145,7 +169,7 @@ public static class GameSettings
 
     static void ApplyRenderScale(UniversalRenderPipelineAsset urp)
     {
-        urp.renderScale = HighQuality && !storyPlaying ? 1f : LowRenderScale;
+        urp.renderScale = (HighQuality && !storyPlaying ? 1f : LowRenderScale) * LighterScale[Lighter];
     }
 
     static void ApplyFrameRate()
@@ -184,6 +208,8 @@ public static class GameSettings
 
     static void ApplyTargetFrameRate()
     {
-        Application.targetFrameRate = resting ? RestingFrameRate : menuIdle && !storyPlaying ? IdleMenuFrameRate : 60;
+        Application.targetFrameRate = resting ? RestingFrameRate : menuIdle && !storyPlaying ? IdleMenuFrameRate
+            // an even 30 looks smoother than anything uneven above it
+            : Lighter >= QualityGovernor.Lightest ? 30 : 60;
     }
 }

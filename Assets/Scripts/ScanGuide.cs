@@ -32,6 +32,9 @@ public class ScanGuide : MonoBehaviour
     Vector3 centre;
     float startYaw;
     bool started;
+    // a new player only has to glance around, and doesn't have to find START
+    bool quick;
+    float scannedFor;
     float nextPlaneCheck;
     GameObject prompt;
     RectTransform content;
@@ -151,6 +154,9 @@ public class ScanGuide : MonoBehaviour
     void Begin()
     {
         started = false;
+        scannedFor = 0f;
+        GameControllerScript game = GameControllerScript.Instance;
+        quick = game != null && game.Flow.FirstTime;
         for (int i = 0; i < Sectors; i++)
         {
             lookedFor[i] = 0f;
@@ -240,6 +246,17 @@ public class ScanGuide : MonoBehaviour
         }
 
         int percent = Mathf.RoundToInt(100f * (looked + found) / (2f * Sectors));
+        if (quick)
+        {
+            scannedFor += Time.deltaTime;
+            percent = Mathf.RoundToInt(100f * QuickScan.Progress(ARWorld.HasRealFloor, looked));
+            if (QuickScan.Ready(ARWorld.HasRealFloor, looked, scannedFor))
+            {
+                quick = false;
+                GameControllerScript.Instance.OnStartButtonClicked();
+                return;
+            }
+        }
         if (status != null)
         {
             status.text = percent >= 100 ? "<size=26>ROOM</size>\nREADY"

@@ -101,7 +101,7 @@ public class RoomWorld : MonoBehaviour
     void Update()
     {
         GameControllerScript game = GameControllerScript.Instance;
-        bool show = GameSettings.RuinedRoom && game != null && game.Flow != null
+        bool show = GameSettings.DrawRuinedRoom && game != null && game.Flow != null
             && (game.State != GameControllerScript.GameState.Intro || ShowForPreview);
         if (show != visible) SetVisible(show);
         if (!visible) return;

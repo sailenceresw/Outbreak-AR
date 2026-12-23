@@ -72,16 +72,16 @@ public static class LevelCatalog
             chapter = "Chapter 1: Hollow Fever", title = "They're Fast Now",
             story = "The newly turned are fast. Your phone keeps buzzing.\nStay alive. Mira needs you alive.",
             outro = "RADIO: \"I'm Dr Asha Rai, Halden Biotech. The fever doesn't kill people.\nIt wakes them up after they die. Do not go outside.\"",
-            objective = LevelObjective.Eliminate, zombieCount = 10,
-            maxAlive = 4, runnerChance = 0.35f, crawlerChance = 0.1f, bonusAmmo = 10,
+            objective = LevelObjective.Eliminate, zombieCount = 9,
+            maxAlive = 4, runnerChance = 0.35f, bonusAmmo = 10,
         },
         new LevelDefinition
         {
             chapter = "Chapter 1: Hollow Fever", title = "Hold the Line",
             story = "ASHA: \"Keep your radio on while I trace your signal.\nHold out until I lock on.\"",
             outro = "ASHA: \"Got you, and I found Mira's phone at Halden Academy.\nBad news: the dead can hear your signal too.\"",
-            objective = LevelObjective.Survive, surviveSeconds = 60f,
-            maxAlive = 5, spawnInterval = new Vector2(1.8f, 3f), runnerChance = 0.3f, bruteChance = 0.1f, spitterChance = 0.1f, crawlerChance = 0.1f, bonusAmmo = 15,
+            objective = LevelObjective.Survive, surviveSeconds = 45f,
+            maxAlive = 4, spawnInterval = new Vector2(2f, 3.2f), runnerChance = 0.3f, crawlerChance = 0.18f, bonusAmmo = 15,
         },
         new LevelDefinition
         {
@@ -99,7 +99,7 @@ public static class LevelCatalog
             story = "MIRA: \"There are hundreds in the corridors. Jun says they follow noise.\"\nASHA: \"Then we give them a louder one. Your signal.\"",
             outro = "MIRA: \"It worked! They're leaving the corridor and Jun got us to the roof.\nSuraj says you're the coolest person he's never met.\"",
             objective = LevelObjective.Eliminate, zombieCount = 12, speedMultiplier = 1.1f,
-            maxAlive = 5, runnerChance = 0.35f, bruteChance = 0.08f, spitterChance = 0.08f, crawlerChance = 0.1f, hordeEvents = true, bonusAmmo = 5,
+            maxAlive = 5, runnerChance = 0.35f, bruteChance = 0.08f, crawlerChance = 0.1f, hordeEvents = true, bonusAmmo = 5,
         },
         new LevelDefinition
         {
@@ -107,7 +107,7 @@ public static class LevelCatalog
             story = "MIRA: \"Twelve of us made it out of class.\nEvery minute you hold them, we move up one more floor.\"",
             outro = "MIRA: \"Eleven. Lila went back for her brother and didn't come out.\nI'm OK. I'm not OK.\"",
             objective = LevelObjective.Survive, surviveSeconds = 70f, speedMultiplier = 1.15f,
-            maxAlive = 6, spawnInterval = new Vector2(1.4f, 2.4f), runnerChance = 0.4f, bruteChance = 0.1f, spitterChance = 0.12f, crawlerChance = 0.12f, hordeEvents = true, bonusAmmo = 15,
+            maxAlive = 6, spawnInterval = new Vector2(1.4f, 2.4f), runnerChance = 0.4f, bruteChance = 0.1f, crawlerChance = 0.12f, hordeEvents = true, bonusAmmo = 15,
         },
         new LevelDefinition
         {
@@ -115,7 +115,7 @@ public static class LevelCatalog
             story = "ASHA: \"Mira says a teacher started this. Dinesh Karki, chemistry.\nHe was my trial's first volunteer.\"",
             outro = "MIRA: \"Karki Sir let us eat lunch in his lab. He used a wheelchair.\nYesterday I saw him walking.\"",
             objective = LevelObjective.Eliminate, zombieCount = 16, speedMultiplier = 1.2f,
-            maxAlive = 6, spawnInterval = new Vector2(1.3f, 2.5f), runnerChance = 0.4f, bruteChance = 0.15f, spitterChance = 0.12f, crawlerChance = 0.15f, hordeEvents = true, bonusAmmo = 15,
+            maxAlive = 6, spawnInterval = new Vector2(1.3f, 2.5f), runnerChance = 0.4f, bruteChance = 0.15f, crawlerChance = 0.15f, hordeEvents = true, bonusAmmo = 15,
         },
         new LevelDefinition
         {
@@ -123,7 +123,7 @@ public static class LevelCatalog
             story = "ASHA: \"Something huge is climbing the stairwell toward the kids.\nDraw it to you. Now.\"",
             outro = "ASHA: \"It turned toward your signal. The kids are safe on the roof.\nHelicopters can't fly at night. They have to last until dawn.\"",
             objective = LevelObjective.Boss, zombieCount = 8, speedMultiplier = 1.15f,
-            maxAlive = 5, runnerChance = 0.4f, bruteChance = 0.1f, spitterChance = 0.1f, bonusAmmo = 25,
+            maxAlive = 5, runnerChance = 0.4f, bruteChance = 0.1f, bonusAmmo = 25,
         },
 
         // ---------- Chapter 3: Nightfall ----------
@@ -133,7 +133,7 @@ public static class LevelCatalog
             story = "ASHA: \"The grid is down, and they hunt better in the dark.\nListen for them. Listen for the siren.\"",
             outro = "MIRA: \"Suraj got scratched on the stairs. He says it's nothing.\nHe keeps laughing. He's sweating a lot.\"",
             objective = LevelObjective.Eliminate, zombieCount = 18, speedMultiplier = 1.2f,
-            maxAlive = 6, spawnInterval = new Vector2(1.2f, 2.4f), runnerChance = 0.4f, bruteChance = 0.12f, spitterChance = 0.15f, crawlerChance = 0.15f, hordeEvents = true, bonusAmmo = 10,
+            maxAlive = 6, spawnInterval = new Vector2(1.2f, 2.4f), runnerChance = 0.4f, bruteChance = 0.12f, crawlerChance = 0.15f, hordeEvents = true, bonusAmmo = 10,
         },
         new LevelDefinition
         {
@@ -270,16 +270,20 @@ public static class LevelCatalog
     // Dinesh's level: the end of the first story, and the boss that is Dinesh himself
     public const int DineshLevel = 19;
 
-    // the later kinds join as the story goes on: bloaters from level 4, screamers from 7, riot police from 10
+    // The first level with each kind of zombie besides walkers, runners and crawlers. Every one is introduced by its
+    // level's story, so none may turn up earlier; the brute is met as a boss on the level before it joins the rest.
+    public const int FirstBrutes = 4, FirstSpitters = 9, FirstRiot = 20, FirstBloaters = 21, FirstScreamers = 22;
+
     static LevelCatalog()
     {
         for (int i = 0; i < Levels.Length; i++)
         {
             LevelDefinition level = Levels[i];
-            // a level that already has more of a kind keeps it
-            if (i >= 3) level.bloaterChance = Mathf.Max(level.bloaterChance, Mathf.Min(0.05f + (i - 3) * 0.003f, 0.08f));
-            if (i >= 6) level.screamerChance = Mathf.Max(level.screamerChance, Mathf.Min(0.04f + (i - 6) * 0.002f, 0.06f));
-            if (i >= 9) level.riotChance = Mathf.Max(level.riotChance, Mathf.Min(0.06f + (i - 9) * 0.004f, 0.1f));
+            if (i < FirstBrutes) level.bruteChance = 0f;
+            if (i < FirstSpitters) level.spitterChance = 0f;
+            if (i < FirstRiot) level.riotChance = 0f;
+            if (i < FirstBloaters) level.bloaterChance = 0f;
+            if (i < FirstScreamers) level.screamerChance = 0f;
             level.FitChances();
         }
     }
