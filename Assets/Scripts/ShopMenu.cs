@@ -20,18 +20,8 @@ public class ShopMenu : MonoBehaviour
 
     public static ShopMenu Show(Canvas canvas, TMP_Text template, Action onClosed)
     {
-        GameObject panel = new GameObject("ShopMenu", typeof(RectTransform));
-        RectTransform root = panel.GetComponent<RectTransform>();
-        root.SetParent(canvas.transform, false);
-        Stretch(root, Vector2.zero, Vector2.one);
-        root.SetAsLastSibling();
-
-        Image dim = panel.AddComponent<Image>();
-        dim.sprite = GameFX.WhiteSprite;
-        dim.color = new Color(0.02f, 0.02f, 0.02f, 1f);
-        UIStyle.AddBackdrop(panel.transform, 0.22f);
-
-        ShopMenu shop = panel.AddComponent<ShopMenu>();
+        RectTransform root = UIKit.Screen(canvas, "ShopMenu");
+        ShopMenu shop = root.gameObject.AddComponent<ShopMenu>();
         shop.template = template;
         shop.onClosed = onClosed;
         shop.Build(root);
@@ -46,28 +36,28 @@ public class ShopMenu : MonoBehaviour
 
     void Build(RectTransform root)
     {
-        TMP_Text title = NewText(root, "ARSENAL", 40f, FontStyles.Bold, new Vector2(0.04f, 0.88f), new Vector2(0.4f, 0.98f));
-        title.characterSpacing = 10f;
-
-        pointsText = NewText(root, string.Empty, 24f, FontStyles.Bold, new Vector2(0.42f, 0.88f), new Vector2(0.96f, 0.98f));
-        pointsText.color = UIStyle.Gold;
+        RectTransform body = UIKit.Header(root, template, "SHOP", Close, out pointsText);
 
         string[] names = { "WEAPONS", "UPGRADES", "ITEMS", "WORKBENCH" };
+        RectTransform tabs = UIKit.Rect(body, "Tabs", new Vector2(0f, 1f), Vector2.one);
+        tabs.offsetMin = new Vector2(0f, -TabHeight);
         for (int i = 0; i < names.Length; i++)
         {
             Tab captured = (Tab)i;
-            Button button = UIStyle.NewButton(root, template, names[i], UIStyle.Steel, 20f, () => SelectTab(captured));
-            Stretch((RectTransform)button.transform, new Vector2(0.04f + i * 0.232f, 0.765f), new Vector2(0.262f + i * 0.232f, 0.865f));
+            Button button = UIStyle.NewButton(tabs, template, names[i], UIStyle.Steel, 26f, () => SelectTab(captured));
+            UIKit.PlaceInGrid((RectTransform)button.transform, i, names.Length, 1);
+            UIKit.AutoSize(button.GetComponentInChildren<TMP_Text>(), 16f);
             tabButtons.Add(button);
         }
 
-        list = NewRect(root, "List");
-        Stretch(list, new Vector2(0.04f, 0.15f), new Vector2(0.96f, 0.745f));
-
-        Button close = UIStyle.NewButton(root, template, "CLOSE", UIStyle.Blood, 24f, Close);
-        UIStyle.AddIcon(close, "Back");
-        Stretch((RectTransform)close.transform, new Vector2(0.4f, 0.03f), new Vector2(0.6f, 0.125f));
+        list = UIKit.Rect(body, "List", Vector2.zero, Vector2.one);
+        list.offsetMax = new Vector2(0f, -TabHeight - 18f);
     }
+
+    const float TabHeight = 68f;
+
+    // cards to a row
+    const int Columns = 3;
 
     void SelectTab(Tab selected)
     {
@@ -78,10 +68,12 @@ public class ShopMenu : MonoBehaviour
 
     void Refresh()
     {
-        pointsText.text = PlayerProfile.SupplyPoints.ToString("N0") + " SUPPLY POINTS   <color=#5AB4FF>LV " + PlayerProfile.Level + "</color>";
+        pointsText.text = "<size=130%>" + PlayerProfile.SupplyPoints.ToString("N0") + "</size> supply points";
         for (int i = 0; i < tabButtons.Count; i++)
         {
-            UIStyle.StyleButton(tabButtons[i], i == (int)tab ? UIStyle.Gold : UIStyle.Steel);
+            // the open tab is lit; it isn't an action, so it isn't red
+            if (i == (int)tab) UIStyle.Primary(tabButtons[i], UIStyle.Bone);
+            else UIStyle.StyleButton(tabButtons[i], UIStyle.Steel);
         }
 
         foreach (Transform child in list) Destroy(child.gameObject);
@@ -106,12 +98,10 @@ public class ShopMenu : MonoBehaviour
             bool equipped = Arsenal.Equipped(weapon.slot).id == weapon.id;
             bool locked = !owned && PlayerProfile.Level < weapon.requiredLevel;
 
-            string stats = (weapon.slot == WeaponSlot.Sidearm ? "SIDEARM" : "HEAVY") +
-                "   DMG " + Mathf.RoundToInt(weapon.damage * weapon.pellets) +
-                "   RPM " + Mathf.RoundToInt(60f / weapon.fireInterval) +
-                (weapon.automatic ? "   AUTO" : string.Empty) +
-                (weapon.pierceCount > 0 ? "   PIERCE" : string.Empty) +
-                (weapon.silent ? "   SILENT" : string.Empty);
+            string stats = (weapon.slot == WeaponSlot.Sidearm ? "Sidearm" : "Heavy") +
+                (weapon.automatic ? ", automatic" : string.Empty) +
+                (weapon.pierceCount > 0 ? ", piercing" : string.Empty) +
+                (weapon.silent ? ", silent" : string.Empty);
 
             string action;
             Color accent;
@@ -124,12 +114,12 @@ public class ShopMenu : MonoBehaviour
             else if (owned)
             {
                 action = "EQUIP";
-                accent = UIStyle.XP;
+                accent = UIStyle.Bone;
                 onClick = () => { Arsenal.Equip(weapon.id); GameAudio.Play(GameAudio.DryFire, 0.8f, 0.8f); Refresh(); };
             }
             else if (locked)
             {
-                action = "LV " + weapon.requiredLevel;
+                action = "LEVEL " + weapon.requiredLevel;
                 accent = UIStyle.Steel;
             }
             else
@@ -139,9 +129,29 @@ public class ShopMenu : MonoBehaviour
                 onClick = () => Purchase(Arsenal.Buy(weapon.id));
             }
 
-            AddRow(i, weapons.Length, weapon.name, stats + "\n<color=#999999>" + weapon.description + "</color>", action, accent, onClick,
-                1f, WeaponIcon(weapon.id), locked);
+            RectTransform card = AddCard(i, weapons.Length, weapon.name, stats, action, accent, onClick, WeaponIcon(weapon.id),
+                !owned && PlayerProfile.SupplyPoints >= weapon.cost, locked);
+            // the guns are nearly black, so they lie on something lighter
+            RectTransform plate = UIKit.Rect(card, "Plate", new Vector2(0f, 0.5f), new Vector2(0.4f, 1f));
+            plate.offsetMin = new Vector2(18f, 0f);
+            plate.offsetMax = new Vector2(0f, -10f);
+            UIStyle.AddPanel(plate.gameObject, UIStyle.Plate).raycastTarget = false;
+            plate.SetSiblingIndex(1);
+            AddStat(card, "Damage", weapon.damage * weapon.pellets / MostDamage, 0.37f);
+            AddStat(card, "Fire rate", 60f / weapon.fireInterval / FastestFire, 0.22f);
         }
+    }
+
+    // the ends of the bars; the sniper's damage and the SMG's fire rate go past them and just fill the bar
+    const float MostDamage = 180f, FastestFire = 620f;
+
+    void AddStat(RectTransform card, string label, float amount, float bottom)
+    {
+        TMP_Text text = UIKit.Text(card, template, label, 21f, TextAlignmentOptions.MidlineLeft, new Vector2(TextLeft, bottom), new Vector2(0.62f, bottom + 0.15f));
+        text.color = UIStyle.Dim;
+        text.textWrappingMode = TextWrappingModes.NoWrap;
+        UIKit.AutoSize(text, 14f);
+        UIKit.Bar(card, new Vector2(0.62f, bottom + 0.055f), new Vector2(0.95f, bottom + 0.1f), UIStyle.Bone).fillAmount = Mathf.Clamp(amount, 0.06f, 1f);
     }
 
     // ---------- Upgrades ----------
@@ -153,42 +163,53 @@ public class ShopMenu : MonoBehaviour
         foreach (WeaponDefinition weapon in Arsenal.All) if (Arsenal.Owns(weapon.id)) owned.Add(weapon);
         if (!Arsenal.Owns(upgradeTarget)) upgradeTarget = WeaponId.Pistol;
 
-        int columns = Mathf.Min(8, owned.Count);
-        int rows = Mathf.CeilToInt(owned.Count / (float)columns);
-        float selectorHeight = 0.17f;
+        // the guns down the left, the chosen one's upgrades on the right
+        const float split = 0.28f;
+        RectTransform guns = UIKit.Rect(list, "Guns", Vector2.zero, new Vector2(split, 1f));
+        int columns = owned.Count > 5 ? 2 : 1;
+        int rows = Mathf.Max(5, Mathf.CeilToInt(owned.Count / (float)columns));
         for (int i = 0; i < owned.Count; i++)
         {
             WeaponDefinition weapon = owned[i];
-            int row = i / columns;
-            int rowStart = row * columns;
-            int columnsInRow = Mathf.Min(columns, owned.Count - rowStart);
-            int column = i - rowStart;
-            float width = 1f / columnsInRow;
-            float top = 1f - (row * selectorHeight);
-            float bottom = top - selectorHeight + 0.01f;
-            Button button = UIStyle.NewButton(list, template, ShortName(weapon), weapon.id == upgradeTarget ? UIStyle.Gold : UIStyle.Steel, 16f,
-                () => { upgradeTarget = weapon.id; Refresh(); });
-            Stretch((RectTransform)button.transform, new Vector2((column * width) + 0.005f, bottom),
-                new Vector2(((column + 1) * width) - 0.005f, top));
+            Button button = UIStyle.NewButton(guns, template, ShortName(weapon), UIStyle.Steel, 26f, () => { upgradeTarget = weapon.id; Refresh(); });
+            if (weapon.id == upgradeTarget) UIStyle.Primary(button, UIStyle.Bone);
+            UIKit.PlaceInGrid((RectTransform)button.transform, i, columns, rows, 1f, 14f);
+            UIKit.AutoSize(button.GetComponentInChildren<TMP_Text>(), 16f);
         }
 
-        float upgradesTop = 1f - (rows * selectorHeight) - 0.02f;
+        RectTransform panel = UIKit.Rect(list, "Upgrades", new Vector2(split, 0f), Vector2.one);
+        panel.offsetMin = new Vector2(24f, 0f);
+        const float pictureHeight = 0.3f;
+        RectTransform plate = UIKit.Rect(panel, "Plate", new Vector2(0f, 1f - pictureHeight), new Vector2(0.4f, 1f));
+        plate.offsetMin = new Vector2(0f, 10f);
+        UIStyle.AddPanel(plate.gameObject, UIStyle.Plate).raycastTarget = false;
+        UIKit.Picture(plate, WeaponIcon(upgradeTarget), new Vector2(0.05f, 0.05f), new Vector2(0.95f, 0.95f), Color.white);
+        TMP_Text name = UIKit.Heading(panel, template, Arsenal.Get(upgradeTarget).name.ToUpper(), 46f, TextAlignmentOptions.MidlineLeft,
+            new Vector2(0.42f, 1f - pictureHeight), Vector2.one);
+        UIKit.AutoSize(name, 24f);
+
+        RectTransform cards = UIKit.Rect(panel, "Stats", Vector2.zero, new Vector2(1f, 1f - pictureHeight));
         UpgradeStat[] stats = { UpgradeStat.Damage, UpgradeStat.FireRate, UpgradeStat.Ammo };
         for (int i = 0; i < stats.Length; i++)
         {
             UpgradeStat stat = stats[i];
             int level = Arsenal.UpgradeLevel(upgradeTarget, stat);
             int cost = Arsenal.UpgradeCost(upgradeTarget, stat);
-            string pips = new string('|', level) + "<color=#444444>" + new string('|', Arsenal.MaxUpgradeLevel - level) + "</color>";
-            string effect = stat == UpgradeStat.Damage ? "+15% damage per level"
-                : stat == UpgradeStat.FireRate ? "8% faster firing per level"
-                : "+25% starting and crate ammo per level";
+            string effect = stat == UpgradeStat.Damage ? "+15% damage each level"
+                : stat == UpgradeStat.FireRate ? "Fires 8% faster each level"
+                : "+25% starting and crate ammo each level";
 
-            AddRow(i, stats.Length, Arsenal.StatName(stat) + "  <size=120%>" + pips + "</size>",
-                Arsenal.Get(upgradeTarget).name + "\n<color=#999999>" + effect + "</color>",
-                cost > 0 ? cost.ToString("N0") + " SP" : "MAX", cost > 0 ? UIStyle.Gold : UIStyle.Toxic,
-                cost > 0 ? () => Purchase(Arsenal.BuyUpgrade(upgradeTarget, stat)) : (Action)null,
-                upgradesTop);
+            RectTransform card = UIKit.Card(cards, Arsenal.StatName(stat), Vector2.zero, Vector2.one, UIStyle.PanelLight, UIStyle.Line);
+            UIKit.PlaceInGrid(card, i, 1, stats.Length, 1f, 14f);
+            TMP_Text title = UIKit.Text(card, template, Arsenal.StatName(stat), 32f, TextAlignmentOptions.MidlineLeft, new Vector2(0.03f, 0.5f), new Vector2(0.4f, 0.92f));
+            UIKit.AutoSize(title, 18f);
+            TMP_Text detail = UIKit.Text(card, template, effect, 23f, TextAlignmentOptions.MidlineLeft, new Vector2(0.03f, 0.1f), new Vector2(0.44f, 0.5f));
+            detail.color = UIStyle.Dim;
+            UIKit.AutoSize(detail, 15f);
+            UIKit.Pips(card, level, Arsenal.MaxUpgradeLevel, UIStyle.Gold, new Vector2(0.47f, 0.42f), new Vector2(0.72f, 0.58f));
+            Button buy = AddAction(card, cost > 0 ? cost.ToString("N0") + " SP" : "MAX", UIStyle.Gold,
+                cost > 0 ? () => Purchase(Arsenal.BuyUpgrade(upgradeTarget, stat)) : (Action)null, cost > 0 && PlayerProfile.SupplyPoints >= cost);
+            UIKit.Stretch((RectTransform)buy.transform, new Vector2(0.75f, 0.16f), new Vector2(0.98f, 0.84f));
         }
     }
 
@@ -210,11 +231,11 @@ public class ShopMenu : MonoBehaviour
             ShopItem item = items[i];
             int held = Inventory.Count(item.id);
             bool full = held >= item.maxStack;
-            AddRow(i, items.Length, item.name + "  <color=#5AB4FF>x" + held + "</color>",
-                "<color=#999999>" + item.description + "</color>",
+            RectTransform card = AddCard(i, items.Length, item.name, Holding(item, held),
                 full ? "FULL" : item.cost.ToString("N0") + " SP", full ? UIStyle.Steel : UIStyle.Gold,
-                full ? (Action)null : () => Purchase(Inventory.Buy(item.id)),
-                1f, UIStyle.Icon(item.id.ToString()));
+                full ? (Action)null : () => Purchase(Inventory.Buy(item.id)), UIStyle.Icon(item.id.ToString()),
+                PlayerProfile.SupplyPoints >= item.cost);
+            AddDescription(card, item.description);
         }
     }
 
@@ -223,23 +244,16 @@ public class ShopMenu : MonoBehaviour
     void BuildWorkbench()
     {
         // what's in the bag, across the top
-        const float stripHeight = 0.17f;
         SalvageType[] types = Salvage.Types;
+        RectTransform bag = UIKit.Card(list, "Bag", new Vector2(0f, 1f - BagHeight), Vector2.one, UIStyle.Panel, UIStyle.Line);
         for (int i = 0; i < types.Length; i++)
         {
-            float left = i / (float)types.Length;
-            RectTransform cell = NewRect(list, "Salvage " + types[i]);
-            Stretch(cell, new Vector2(left + 0.005f, 1f - stripHeight), new Vector2(left + 1f / types.Length - 0.005f, 1f));
-            UIStyle.AddPanel(cell.gameObject, UIStyle.PanelLight);
-            RectTransform pictureRect = NewRect(cell, "Picture");
-            Stretch(pictureRect, new Vector2(0.03f, 0.06f), new Vector2(0.38f, 0.94f));
-            Image image = pictureRect.gameObject.AddComponent<Image>();
-            image.sprite = UIStyle.Icon(types[i].ToString());
-            image.preserveAspect = true;
-            image.raycastTarget = false;
-            TMP_Text count = NewText(cell, Salvage.Name(types[i]).ToUpper() + "\n<size=140%><color=#FFC83C>" + Salvage.Count(types[i]) + "</color></size>",
-                18f, FontStyles.Bold, new Vector2(0.4f, 0.05f), new Vector2(0.98f, 0.95f));
-            count.alignment = TextAlignmentOptions.MidlineLeft;
+            RectTransform cell = UIKit.Rect(bag, "Salvage " + types[i], new Vector2(i / (float)types.Length, 0f), new Vector2((i + 1f) / types.Length, 1f));
+            UIKit.Picture(cell, UIStyle.Icon(types[i].ToString()), new Vector2(0.06f, 0.12f), new Vector2(0.34f, 0.88f), Color.white);
+            TMP_Text count = UIKit.Text(cell, template, "<size=130%><color=#FFB540>" + Salvage.Count(types[i]) + "</color></size>  " + Salvage.Name(types[i]),
+                26f, TextAlignmentOptions.MidlineLeft, new Vector2(0.38f, 0f), Vector2.one);
+            count.textWrappingMode = TextWrappingModes.NoWrap;
+            UIKit.AutoSize(count, 16f);
         }
 
         Recipe[] recipes = Salvage.Recipes;
@@ -250,13 +264,16 @@ public class ShopMenu : MonoBehaviour
             int held = Inventory.Count(item.id);
             bool full = held >= item.maxStack;
             bool affordable = Salvage.CanAfford(recipe);
-            AddRow(i, recipes.Length, item.name + "  <color=#5AB4FF>x" + held + "</color>",
-                Salvage.Describe(recipe) + "\n<color=#999999>" + item.description + "</color>",
+            RectTransform card = AddCard(i, recipes.Length, item.name, Holding(item, held),
                 full ? "FULL" : affordable ? "CRAFT" : "NEED MORE", full || !affordable ? UIStyle.Steel : UIStyle.Toxic,
-                full || !affordable ? (Action)null : () => Craft(recipe),
-                1f - stripHeight - 0.02f, UIStyle.Icon(item.id.ToString()));
+                full || !affordable ? (Action)null : () => Craft(recipe), UIStyle.Icon(item.id.ToString()), true, false, 1f - BagHeight);
+            AddDescription(card, Salvage.Describe(recipe)).color = UIStyle.Bone;
         }
     }
+
+    const float BagHeight = 0.16f;
+
+    static string Holding(ShopItem item, int held) => "You have " + held + " of " + item.maxStack;
 
     void Craft(Recipe recipe)
     {
@@ -272,7 +289,7 @@ public class ShopMenu : MonoBehaviour
     void Purchase(bool success)
     {
         GameAudio.Play(success ? GameAudio.Pickup : GameAudio.DryFire, 0.8f, success ? 1f : 0.7f);
-        if (!success) pointsText.text = "<color=#FF5040>NOT ENOUGH SUPPLY POINTS</color>";
+        if (!success) pointsText.text = "<color=#FF6A55>Not enough supply points</color>";
         else Refresh();
     }
 
@@ -286,47 +303,50 @@ public class ShopMenu : MonoBehaviour
         return null;
     }
 
-    void AddRow(int index, int count, string title, string body, string action, Color accent, Action onClick,
-        float top = 1f, Sprite picture = null, bool dimPicture = false)
+    // where a card's words begin, right of its picture
+    const float TextLeft = 0.42f;
+
+    // a picture on the left with the price or action under it, the name and what it is on the right
+    RectTransform AddCard(int index, int count, string title, string note, string action, Color accent, Action onClick,
+        Sprite picture, bool solid, bool locked = false, float top = 1f)
     {
-        // a long list goes in two columns, read across
-        int columns = count > 3 ? 2 : 1;
-        float height = top / Mathf.Max(Mathf.CeilToInt(count / (float)columns), 3);
-        float rowTop = top - index / columns * height;
-        float left = index % columns * 0.505f, right = columns == 1 ? 1f : left + 0.495f;
-        RectTransform card = NewRect(list, "Row " + index);
-        Stretch(card, new Vector2(left, rowTop - height + 0.012f), new Vector2(right, rowTop - 0.012f));
-        UIStyle.AddPanel(card.gameObject, UIStyle.PanelLight);
+        int rows = Mathf.Max(3, Mathf.CeilToInt(count / (float)Columns));
+        RectTransform card = UIKit.Card(list, title, Vector2.zero, Vector2.one, UIStyle.PanelLight, UIStyle.Line);
+        UIKit.PlaceInGrid(card, index, Columns, rows, top);
 
-        // with a picture, the text moves right to make room for it
-        float textLeft = 0.04f;
-        if (picture != null)
-        {
-            RectTransform pictureRect = NewRect(card, "Picture");
-            Stretch(pictureRect, new Vector2(0.02f, 0.08f), new Vector2(0.3f, 0.92f));
-            Image image = pictureRect.gameObject.AddComponent<Image>();
-            image.sprite = picture;
-            image.preserveAspect = true;
-            image.raycastTarget = false;
-            // guns not yet unlocked show as a dark silhouette
-            image.color = dimPicture ? new Color(0.1f, 0.1f, 0.1f, 0.9f) : Color.white;
-            textLeft = 0.32f;
-        }
+        // guns not yet unlocked show as a dark silhouette
+        UIKit.Picture(card, picture, new Vector2(0.04f, 0.53f), new Vector2(0.38f, 0.94f), locked ? new Color(0.02f, 0.02f, 0.02f, 1f) : Color.white);
+        TMP_Text name = UIKit.Text(card, template, title, 30f, TextAlignmentOptions.MidlineLeft, new Vector2(TextLeft, 0.72f), new Vector2(0.97f, 0.96f));
+        name.textWrappingMode = TextWrappingModes.NoWrap;
+        UIKit.AutoSize(name, 17f);
+        TMP_Text kind = UIKit.Text(card, template, note, 21f, TextAlignmentOptions.MidlineLeft, new Vector2(TextLeft, 0.54f), new Vector2(0.97f, 0.73f));
+        kind.color = UIStyle.Dim;
+        kind.textWrappingMode = TextWrappingModes.NoWrap;
+        UIKit.AutoSize(kind, 14f);
+        if (locked) name.color = UIStyle.Dim;
 
-        TMP_Text titleText = NewText(card, title, 28f, FontStyles.Bold, new Vector2(textLeft, 0.55f), new Vector2(0.7f, 0.95f));
-        titleText.alignment = TextAlignmentOptions.MidlineLeft;
-        titleText.enableAutoSizing = true;
-        titleText.fontSizeMin = 18f;
-        titleText.fontSizeMax = 28f;
-        TMP_Text bodyText = NewText(card, body, 20f, FontStyles.Normal, new Vector2(textLeft, 0.05f), new Vector2(0.7f, 0.58f));
-        bodyText.alignment = TextAlignmentOptions.TopLeft;
-        bodyText.enableAutoSizing = true;
-        bodyText.fontSizeMin = 13f;
-        bodyText.fontSizeMax = 20f;
+        Button button = AddAction(card, action, accent, onClick, solid && onClick != null);
+        UIKit.Stretch((RectTransform)button.transform, new Vector2(0.03f, 0.06f), new Vector2(0.39f, 0.47f));
+        return card;
+    }
 
-        Button button = UIStyle.NewButton(card, template, action, accent, 22f, onClick);
-        Stretch((RectTransform)button.transform, new Vector2(0.71f, 0.2f), new Vector2(0.97f, 0.8f));
+    TMP_Text AddDescription(RectTransform card, string description)
+    {
+        TMP_Text text = UIKit.Text(card, template, description, 22f, TextAlignmentOptions.TopLeft, new Vector2(TextLeft, 0.08f), new Vector2(0.97f, 0.5f));
+        text.color = UIStyle.Dim;
+        UIKit.AutoSize(text, 14f);
+        return text;
+    }
+
+    // solid when it gets the player something right now, an outline when it can't be afforded or only equips
+    Button AddAction(RectTransform card, string label, Color accent, Action onClick, bool solid)
+    {
+        Button button = UIStyle.NewButton(card, template, label, accent, 25f, onClick);
+        if (solid) UIStyle.Primary(button, accent);
+        else button.GetComponentInChildren<TMP_Text>().color = accent == UIStyle.Steel ? UIStyle.Dim : accent;
+        UIKit.AutoSize(button.GetComponentInChildren<TMP_Text>(), 14f);
         button.interactable = onClick != null;
+        return button;
     }
 
     void Close()
@@ -335,39 +355,5 @@ public class ShopMenu : MonoBehaviour
         Action closed = onClosed;
         Destroy(gameObject);
         closed?.Invoke();
-    }
-
-    TMP_Text NewText(RectTransform parent, string value, float size, FontStyles style, Vector2 min, Vector2 max)
-    {
-        TMP_Text text = Instantiate(template, parent, false);
-        text.name = "Label";
-        foreach (Transform child in text.transform) Destroy(child.gameObject);
-        Stretch(text.rectTransform, min, max);
-        text.rectTransform.pivot = new Vector2(0.5f, 0.5f);
-        text.text = value;
-        text.fontSize = size;
-        text.enableAutoSizing = false;
-        text.fontStyle = style;
-        text.alignment = TextAlignmentOptions.Center;
-        text.color = Color.white;
-        text.richText = true;
-        text.raycastTarget = false;
-        text.textWrappingMode = TextWrappingModes.Normal;
-        return text;
-    }
-
-    static RectTransform NewRect(RectTransform parent, string name)
-    {
-        GameObject go = new GameObject(name, typeof(RectTransform));
-        RectTransform rect = go.GetComponent<RectTransform>();
-        rect.SetParent(parent, false);
-        return rect;
-    }
-
-    static void Stretch(RectTransform rect, Vector2 min, Vector2 max)
-    {
-        rect.anchorMin = min;
-        rect.anchorMax = max;
-        rect.offsetMin = rect.offsetMax = Vector2.zero;
     }
 }
