@@ -81,7 +81,7 @@ public static class UIStyle
     const float Cut = 16f;
     const float Border = 24f;
 
-    static Sprite rounded, roundedOutline, raised, solid, circle, circleOutline, spotlight, sheen;
+    static Sprite rounded, roundedOutline, raised, solid, circle, circleOutline, spotlight, sheen, star;
 
     // 9-sliced panel with two cut corners; stretch it to any size
     public static Sprite Rounded => rounded != null ? rounded : rounded = BuildSprite(false);
@@ -99,6 +99,8 @@ public static class UIStyle
     public static Sprite Spotlight => spotlight != null ? spotlight : spotlight = BuildGlow();
     // a slanted streak of light, faint at both sides
     public static Sprite Sheen => sheen != null ? sheen : sheen = BuildSheen();
+
+    public static Sprite Star => star != null ? star : star = BuildStar();
 
     // for the round buttons and the mini-map of a fight
     public static Sprite Circle => circle != null ? circle : circle = BuildCircle(false);
@@ -472,6 +474,38 @@ public static class UIStyle
                 float away = new Vector2((x + 0.5f) / size * 2f - 1f, (y + 0.5f) / size * 2f - 1f).magnitude;
                 float light = Mathf.Clamp01(1f - away);
                 pixels[y * size + x] = new Color(1f, 1f, 1f, light * light * (3f - 2f * light));
+            }
+        }
+        texture.SetPixels(pixels);
+        texture.Apply();
+        return Sprite.Create(texture, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect);
+    }
+
+    static Sprite BuildStar()
+    {
+        const int size = 64, samples = 3;
+        Texture2D texture = new Texture2D(size, size, TextureFormat.RGBA32, false);
+        texture.wrapMode = TextureWrapMode.Clamp;
+        Color[] pixels = new Color[size * size];
+        for (int y = 0; y < size; y++)
+        {
+            for (int x = 0; x < size; x++)
+            {
+                int hit = 0;
+                for (int i = 0; i < samples * samples; i++)
+                {
+                    float px = (x + (i % samples + 0.5f) / samples) / size * 2f - 1f;
+                    float py = (y + (i / samples + 0.5f) / samples) / size * 2f - 0.92f;
+                    // folded into one of the ten equal slices from a point to the notch beside it
+                    float slice = Mathf.PI / 5f;
+                    float angle = Mathf.Abs(Mathf.Repeat(Mathf.Atan2(px, py) + slice, slice * 2f) - slice);
+                    float away = Mathf.Sqrt(px * px + py * py);
+                    float ax = away * Mathf.Sin(angle), ay = away * Mathf.Cos(angle);
+                    // the edge runs from the point (0, 1) to the notch
+                    float nx = 0.42f * Mathf.Sin(slice), ny = 0.42f * Mathf.Cos(slice);
+                    if (nx * (ay - 1f) - (ny - 1f) * ax < 0f) hit++;
+                }
+                pixels[y * size + x] = new Color(1f, 1f, 1f, hit / (float)(samples * samples));
             }
         }
         texture.SetPixels(pixels);

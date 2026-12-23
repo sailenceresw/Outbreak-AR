@@ -499,6 +499,7 @@ public class WeaponSystem : GameSystem
             {
                 Progression.AwardXP(5);
                 LifetimeStats.Add(Stat.HeadshotKills);
+                Game.Thrill.OnHeadshotKill();
             }
         }
 

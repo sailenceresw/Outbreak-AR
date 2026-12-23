@@ -147,6 +147,12 @@ public class PickupManager : GameSystem
         }
     }
 
+    // without the orb's fanfare: the blood rush brings its own
+    public void StartRapidFire(float seconds)
+    {
+        rapidFireUntil = Mathf.Max(rapidFireUntil, Time.time + seconds);
+    }
+
     // the active power-ups and their seconds left, for under the objective
     public string PowerUpStatus()
     {

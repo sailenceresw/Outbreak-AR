@@ -18,7 +18,7 @@ public class HomeScreen : MonoBehaviour
     TMP_Text dexNote;
     TMP_Text missionsBadge;
     RectTransform avatarFrame;
-    Action onStore;
+    Action onStore, onNight;
     TMP_Text supplyText;
     GameObject proButton, crateBadge;
     Image xpFill;
@@ -48,7 +48,7 @@ public class HomeScreen : MonoBehaviour
     }
 
     public static HomeScreen Show(Canvas canvas, TMP_Text template, Action onPlay, Action onMap,
-        Action onLevels, Action onMissions, Action onShop, Action onDex, Action onEndless, Action onHunt, Action onStore = null)
+        Action onLevels, Action onMissions, Action onShop, Action onDex, Action onEndless, Action onHunt, Action onStore = null, Action onNight = null)
     {
         GameObject panel = new GameObject("HomeScreen", typeof(RectTransform));
         RectTransform rect = panel.GetComponent<RectTransform>();
@@ -60,6 +60,7 @@ public class HomeScreen : MonoBehaviour
         home.template = template;
         home.root = rect;
         home.onStore = onStore;
+        home.onNight = onNight;
         home.Build(onPlay, onMap, onLevels, onMissions, onShop, onDex, onEndless, onHunt);
         home.Refresh();
         return home;
@@ -197,9 +198,10 @@ public class HomeScreen : MonoBehaviour
         RectTransform modes = UIKit.Rect(page, "Modes", new Vector2(Split, 0f), new Vector2(1f, 0f));
         modes.offsetMin = new Vector2(0f, Bottom + 150f + 16f);
         modes.offsetMax = new Vector2(-Edge, Bottom + 150f + 16f + 172f);
-        AddMode(modes, 0, "WORLD MAP", "Walk to outbreaks", "Map", UIStyle.Toxic, onMap);
-        endlessNote = AddMode(modes, 1, "ENDLESS", string.Empty, "Shockwave", UIStyle.Gold, onEndless);
-        AddMode(modes, 2, "HUNT", "Find the hidden", "Radar", UIStyle.XP, onHunt);
+        AddMode(modes, 0, "NIGHT 1", NightOne.Done ? Instinct.Name(NightOne.Nature) : "No gun. Your room", "Home", UIStyle.Blood, onNight);
+        AddMode(modes, 1, "MAP", "Walk to outbreaks", "Map", UIStyle.Toxic, onMap);
+        endlessNote = AddMode(modes, 2, "ENDLESS", string.Empty, "Shockwave", UIStyle.Gold, onEndless);
+        AddMode(modes, 3, "HUNT", "Find the hidden", "Radar", UIStyle.XP, onHunt);
 
         Button play = NewButton(page, "PLAY", UIStyle.Blood, onPlay, "Play");
         play.GetComponentInChildren<TMP_Text>().fontSize = 66f;
@@ -228,7 +230,7 @@ public class HomeScreen : MonoBehaviour
     {
         Button button = NewButton(row, string.Empty, accent, onClick, null);
         button.name = label;
-        UIKit.PlaceInGrid((RectTransform)button.transform, index, 3, 1);
+        UIKit.PlaceInGrid((RectTransform)button.transform, index, 4, 1, 1f, 12f);
         UIKit.Picture(button.transform, UIStyle.Icon(icon), new Vector2(0.1f, 0.46f), new Vector2(0.9f, 0.9f), accent);
         TMP_Text name = UIKit.Heading((RectTransform)button.transform, template, label, 26f, TextAlignmentOptions.Center, new Vector2(0.04f, 0.23f), new Vector2(0.96f, 0.46f));
         name.textWrappingMode = TextWrappingModes.NoWrap;
@@ -237,6 +239,8 @@ public class HomeScreen : MonoBehaviour
         detail.textWrappingMode = TextWrappingModes.NoWrap;
         UIKit.AutoSize(detail, 13f);
         detail.color = UIStyle.Dim;
+        // on a tablet the tiles are too narrow for a second line anyone could read
+        detail.gameObject.SetActive(root.rect.width > 1400f);
         return detail;
     }
 
@@ -380,6 +384,7 @@ public class HomeScreen : MonoBehaviour
         rows.Switch("Graphics", "High graphics", "Sharper, and warms the phone more", () => GameSettings.HighQuality,
             on => GameSettings.Quality = on ? GraphicsQuality.High : GraphicsQuality.Low);
         rows.Switch("Walk", "Smooth camera", "60 fps view if your phone has it. Next fight", () => GameSettings.SmoothCamera, on => GameSettings.SmoothCamera = on);
+        rows.Switch("Profile", "Relaxed hold", "Tilt the phone down, the view stays level", () => GameSettings.RelaxedHold, on => GameSettings.RelaxedHold = on);
         rows.Switch("Home", "Ruined room", "Your room drawn as ruins", () => GameSettings.RuinedRoom, on => GameSettings.RuinedRoom = on);
         // the tips run again on the next fight on level 1
         rows.Switch("Tutorial", "Tutorial", "Tips on level 1", () => !TutorialCoach.Done, on => TutorialCoach.Done = !on);

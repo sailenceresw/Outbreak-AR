@@ -67,9 +67,18 @@ Chapter 1 runs in `Level1.unity` and chapters 2-6 in `Level2.unity`. Levels foll
 
 **Modes**
 - Campaign: 24 levels over six chapters (above).
+- Night 1: the first night of the story, with no weapon. Something breathes behind your wall, then it is in your room. Hold still, get low, move slowly, and decide whether to open the door.
 - Endless: escalating waves with a short break between them; your ten best runs are kept.
 - Hunt: zombies hide around your real room. Follow the radar and their breathing; they wake when you get close, look straight at them or shoot.
 - World map: real GPS map with outbreak sites, boss nests and supply caches around you (rare caches at real parks), and rewards for walking.
+
+**Story in the fight**
+- Mira, Asha and the others notice what you do: near death, a long run of kills, the last zombie, a silence, coming back after dying. What they say depends on your choices and on how you behaved on the first night.
+- People you knew come through the fight with their names over their heads, and someone says goodbye to them.
+- The dead stop for a moment when they first reach you. The others start to notice.
+
+**Comfort**
+- Relaxed hold: rest the phone tilted down and the view levels itself, so nobody has to hold it up at eye level. It learns the angle between levels and never pulls at the aim. Switch in the settings.
 
 **Catching and the Zombie-dex**
 - Wound a zombie and throw a trap; the catch chance rises as it weakens. Rare glowing mutants.
@@ -131,7 +140,7 @@ Keep the project outside OneDrive, Dropbox and other synced folders. Syncing cor
 
 ### Android build
 
-The build targets API 34 (Android 14) with a minimum of API 30. Build from the editor with **Build > Android APK**, or from the command line with Unity Hub open and signed in:
+The build targets API 36 (Android 16) with a minimum of API 30. Build from the editor with **Build > Android APK**, or from the command line with Unity Hub open and signed in:
 
 ```
 Unity.exe -batchmode -quit -projectPath . -buildTarget Android -executeMethod BuildAndroid.Build
@@ -145,6 +154,8 @@ On machines with 8 GB of RAM, set `BEE_BUILD_THREADS=3` first, or the native com
 |---|---|
 | `GameControllerScript` | Entry point in each scene: holds the inspector settings, adds the parts below and ticks them in order |
 | `Game/LevelFlowManager` | Game state, levels, objectives, Endless waves, win, lose and retry, score |
+| `Night/NightOne`, `Night/NightScreen` | The first night, scene by scene, and the little that is drawn over it |
+| `Night/Stalker`, `Night/StalkerMind` | The zombie that hunts by sound and sight, and the rules it follows (tested without Unity) |
 | `Game/SpawnManager` | Spawning with warnings, hordes, bosses, hunt placement |
 | `Game/WeaponSystem`, `Game/Magazine`, `Game/WeaponModels` | Ammo, reloading, firing, hit detection, grenades, aim, held gun models |
 | `Game/PlayerHealth`, `Game/PickupManager`, `Game/CaptureSystem`, `Game/HuntSystem` | Health, pickups and power-ups, traps, hunt radar |
@@ -170,6 +181,8 @@ On machines with 8 GB of RAM, set `BEE_BUILD_THREADS=3` first, or the native com
 | `SmoothCamera` | Asks ARCore for a 60 fps camera picture where the phone has one, and logs the measured rate |
 | `Money/` | Ads, purchases and the store page. Works without any of the packages; see [docs/earning.md](docs/earning.md) |
 | `GunFinish` | Finishes for the guns |
+| `Game/ThrillSystem`, `Game/Thrill` | Waves of pressure, the blood rush and the lights going out; the rules behind them |
+| `LevelStars`, `NextUnlock` | Three stars a level, and what the player unlocks next |
 | `StoryChoices`, `StoryBoard` | The choices, everything they change, and the endings; the Your Story screen |
 | `StoryScript`, `StoryPlayer` | Who is in each story scene and where; plays it with subtitles, and the journal |
 | `StoryStage`, `StorySets`, `StoryActor` | A scene's camera and lights, the sets, and the people and zombies in it |
