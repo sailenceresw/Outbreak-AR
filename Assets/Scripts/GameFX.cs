@@ -128,7 +128,15 @@ public static class GameFX
 
     public static void Sparkle(Vector3 position, Color color)
     {
-        Burst(position, Vector3.up, color, 25, 1.8f, 0.05f, 0.6f, -0.2f, 180f);
+        KeepSmall(Burst(position, Vector3.up, color, 25, 1.8f, 0.05f, 0.6f, -0.2f, 180f));
+    }
+
+    // glows and sparkles often sit on the floor right by the phone; a speck that passes a few
+    // centimetres from the lens would otherwise fill a big patch of the screen as a flat disc
+    static ParticleSystem KeepSmall(ParticleSystem system)
+    {
+        system.GetComponent<ParticleSystemRenderer>().maxParticleSize = 0.025f;
+        return system;
     }
 
     public static void Shockwave(Vector3 position, Color color)
@@ -304,6 +312,7 @@ public static class GameFX
         shape.shapeType = ParticleSystemShapeType.Sphere;
         shape.radius = 0.15f;
 
+        KeepSmall(system);
         system.Play();
         return system;
     }
@@ -343,6 +352,8 @@ public static class GameFX
 
         ParticleSystemRenderer renderer = holder.GetComponent<ParticleSystemRenderer>();
         if (ParticleMaterial != null) renderer.sharedMaterial = ParticleMaterial;
+        // no single speck bigger than a tenth of the screen, however close it drifts
+        renderer.maxParticleSize = 0.1f;
 
         return system;
     }
