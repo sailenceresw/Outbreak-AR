@@ -37,6 +37,9 @@ public class LevelFlowManager : GameSystem
     bool levelChosen;
     int levelStartScore;
     float surviveTimeLeft;
+    // sparing a boss: how long the player has held fire, and its health then
+    float heldFire, sparedHealth;
+    const float SpareBelow = 0.3f, HoldFireSeconds = 5f;
     float lastKillTime;
     Coroutine timeRoutine;
 
@@ -201,7 +204,9 @@ public class LevelFlowManager : GameSystem
     IEnumerator BeginLevel(int index, bool isRetry)
     {
         CurrentLevelIndex = index;
-        Level = Encounter != null ? Encounter.level : LevelCatalog.Get(index);
+        Level = Encounter != null ? Encounter.level : StoryChoices.Adjust(index, LevelCatalog.Get(index));
+        heldFire = 0f;
+        sparedHealth = float.MaxValue;
         SetState(GameState.LevelIntro);
         UI.SetPlanesVisible(false);
         // the HUD is hidden on the scan screen; it has to be live before the level banner starts
@@ -231,7 +236,11 @@ public class LevelFlowManager : GameSystem
 
         // the story waits for the player; a retry has already read it
         bool storyPage = Encounter == null && !isRetry;
-        if (storyPage) yield return PlayStory(StoryScript.Opening(index), (index + 1) + ". " + Level.title, "START LEVEL");
+        if (storyPage) yield return PlayStory(StoryChoices.Opening(index) ?? StoryScript.Opening(index), (index + 1) + ". " + Level.title, "START LEVEL");
+
+        // what an earlier choice does to this fight
+        string because = Encounter == null ? StoryChoices.Note(index) : null;
+        if (because != null) itemNote += "\n<color=#66E6FF>" + because + "</color>";
 
         if (Hud != null)
         {
@@ -339,8 +348,28 @@ public class LevelFlowManager : GameSystem
                     ZombieController boss = Spawner.Boss;
                     if (boss == null || boss.IsDead)
                     {
+                        if (Encounter == null && StoryChoices.SparingBoss(CurrentLevelIndex))
+                        {
+                            // meant to stop, and didn't: the story goes on from what happened, not from what was meant
+                            StoryChoices.Make(ChoiceId.Dinesh, true);
+                            ShowMessage("You didn't stop in time", 2.5f, UIStyle.Dim);
+                        }
                         CompleteLevel();
                         return;
+                    }
+                    if (Encounter == null && StoryChoices.SparingBoss(CurrentLevelIndex) && boss.HealthFraction <= SpareBelow)
+                    {
+                        // he stands there, listening; any hit starts the wait again
+                        boss.Stun(0.5f);
+                        heldFire = boss.zombieHealth < sparedHealth ? 0f : heldFire + Time.deltaTime;
+                        sparedHealth = boss.zombieHealth;
+                        if (heldFire >= HoldFireSeconds)
+                        {
+                            Spawner.SpareBoss();
+                            CompleteLevel();
+                            return;
+                        }
+                        objective = "<color=#66E6FF>HE'S LISTENING. DON'T SHOOT HIM  " + Mathf.CeilToInt(HoldFireSeconds - heldFire) + "</color>";
                     }
                     if (Hud != null) Hud.SetBoss(boss.DisplayName + (boss.IsEnraged ? "  [ENRAGED]" : ""), boss.zombieHealth / boss.MaxHealth);
                 }
@@ -418,6 +447,7 @@ public class LevelFlowManager : GameSystem
         yield return new WaitForSeconds(bannerSeconds + 0.8f);
         yield return PlayStory(StoryScript.Closing(CurrentLevelIndex), Level.title, "CONTINUE");
 
+        yield return TakeTurn();
         int next = CurrentLevelIndex + 1;
         // the first story ends with Dinesh, then Chapter 6 picks up its last line
         if (CurrentLevelIndex == LevelCatalog.DineshLevel && next < LevelCatalog.Count)
@@ -429,7 +459,7 @@ public class LevelFlowManager : GameSystem
         bool lastScene = !Scenes.HasNextChapterScene;
         if (next < LevelCatalog.Count && (next <= Game.lastLevel || lastScene))
         {
-            Player.Heal(Game.healBetweenLevels);
+            Player.Heal(Game.healBetweenLevels + StoryChoices.ExtraHealing(CurrentLevelIndex));
             yield return BeginLevel(next, false);
         }
         else if (next < LevelCatalog.Count && Scenes.HasNextChapterScene)
@@ -445,6 +475,24 @@ public class LevelFlowManager : GameSystem
         {
             yield return Victory();
         }
+    }
+
+    // what an earlier choice led to, then the next one to make
+    IEnumerator TakeTurn()
+    {
+        yield return PlayStory(StoryChoices.Aftermath(CurrentLevelIndex), Level.title, "CONTINUE");
+
+        StoryChoice choice = StoryChoices.AfterLevel(CurrentLevelIndex);
+        if (choice == null || Game.playerHealthText == null) yield break;
+        bool answered = false, first = false;
+        StoryPlayer.Ask(Game.playerHealthText, choice, Level.chapter, pick =>
+        {
+            first = pick;
+            answered = true;
+        });
+        while (!answered) yield return null;
+        StoryChoices.Make(choice.id, first);
+        yield return PlayStory(first ? choice.firstAnswer : choice.secondAnswer, first ? choice.first : choice.second, "CONTINUE");
     }
 
     // "LEVEL CLEARED" (or "CHAPTER COMPLETE") with the bonus; returns how long it stays up
@@ -520,12 +568,16 @@ public class LevelFlowManager : GameSystem
         SetState(GameState.Won);
         LifetimeStats.Add(Stat.CampaignWins);
         bool newHighScore = GameProgress.SubmitHighScore(Score);
-        yield return PlayStory(StoryScript.FinalEnding(), "The trials are over", "CONTINUE");
+        StoryEnding ending = StoryChoices.Resolve();
+        StoryChoices.MarkFound(ending);
+        yield return PlayStory(StoryChoices.Scene(ending, PlayerProfile.StoryName), StoryChoices.Name(ending), "CONTINUE");
+        // the quiet night in the radio room only follows when everyone lived to see it
+        if (ending == StoryEnding.EveryoneHome) yield return PlayStory(StoryScript.FinalEnding(), "The trials are over", "CONTINUE");
         if (Hud != null)
         {
             Hud.SetCrosshairVisible(false);
-            Hud.ShowBanner("THE TRIALS ARE OVER",
-                "Final score  " + Score.ToString("N0") +
+            Hud.ShowBanner(StoryChoices.Name(ending).ToUpper(),
+                "<color=#66E6FF>" + StoryChoices.FoundCount + " of " + StoryChoices.EndingCount + " endings found</color>\nFinal score  " + Score.ToString("N0") +
                 (newHighScore ? "\n<color=#FFC832>NEW HIGH SCORE!</color>" : "\nBest  " + GameProgress.HighScore.ToString("N0")) +
                 "\n<color=#BBBBBB>" + RunKills + " kills   " + AccuracyPercent() + "% accuracy</color>", 0f);
             Hud.SetShare(ShareChallenge.Message(ShareChallenge.Mode.Campaign, CurrentLevelIndex + 1, Score, RunKills, true));

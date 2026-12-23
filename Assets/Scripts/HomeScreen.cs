@@ -299,7 +299,9 @@ public class HomeScreen : MonoBehaviour
 
     void OpenStory()
     {
-        StoryPlayer.ShowJournal(template);
+        GameAudio.Play(GameAudio.Pickup, 0.5f, 0.9f);
+        Canvas canvas = GetComponentInParent<Canvas>();
+        if (canvas != null) StoryBoard.Show(canvas.rootCanvas, template);
     }
 
     public void SetVisible(bool visible)

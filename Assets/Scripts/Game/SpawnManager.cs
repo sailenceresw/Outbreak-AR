@@ -433,6 +433,15 @@ public class SpawnManager : GameSystem
         ZombieKilled?.Invoke(zombie);
     }
 
+    // a boss the player let live stays on his feet, does nothing more, and is gone before the next fight
+    public void SpareBoss()
+    {
+        if (boss == null) return;
+        aliveZombies.Remove(boss);
+        boss.Celebrate();
+        Destroy(boss.gameObject, 3f);
+    }
+
     // whatever is still standing collapses with the level
     public void CollapseAll()
     {

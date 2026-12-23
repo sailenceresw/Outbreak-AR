@@ -37,8 +37,8 @@ public class StoryScene
 // this only stages them. A voice whose owner isn't in the cast is heard over the radio.
 public static class StoryScript
 {
-    public const string Mira = "Mira", Suraj = "Suraj", Asha = "Asha", Dinesh = "Dinesh";
-    public static readonly string[] Characters = { Mira, Suraj, Asha, Dinesh };
+    public const string Mira = "Mira", Suraj = "Suraj", Asha = "Asha", Dinesh = "Dinesh", Kamala = "Kamala";
+    public static readonly string[] Characters = { Mira, Suraj, Asha, Dinesh, Kamala };
 
     struct Staging
     {
@@ -114,6 +114,16 @@ public static class StoryScript
     public static StoryScene FinalEnding()
     {
         return Stage(new Staging(StoryPlace.RadioRoom, Mira, Suraj, Asha), LevelCatalog.FinalEnding, (LevelCatalog.Count + 1).ToString("00"));
+    }
+
+    // a scene outside the levels' own: the choices, their answers and the endings. Its recordings would be the
+    // id and the line's number: "knock1"
+    public static StoryScene Custom(StoryPlace place, string id, string text, bool sad, bool dawn, params string[] cast)
+    {
+        Staging staging = new Staging(place, cast);
+        if (sad) staging = staging.Sad();
+        if (dawn) staging = staging.Dawn();
+        return Stage(staging, text, id);
     }
 
     static StoryScene Build(int level, int half, string text)

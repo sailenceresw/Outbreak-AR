@@ -133,6 +133,9 @@ public static class PlayerProfile
         }
     }
 
+    // how the story speaks of the player: "You" until they choose a name
+    public static string StoryName => Name == "Survivor" ? "You" : Name;
+
     // a sprite path in Resources: a Dex portrait or a gun picture the player has unlocked
     public static string Avatar
     {

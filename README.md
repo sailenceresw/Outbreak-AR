@@ -86,6 +86,7 @@ Chapter 1 runs in `Level1.unity` and chapters 2-6 in `Level2.unity`. Levels foll
 **Story**
 - Every level opens and closes with a 3D scene: Mira, Suraj, Dr Rai and Dinesh talk, gesture and blink on seven small sets, with subtitles. Tap to move on, or SKIP. STORY on the home screen replays every scene unlocked so far.
 - You are a normal person at home, and dying is part of the story. At zero health you are bitten and have 60 seconds to find the antidote in your room. Too late and you turn: the room goes red, someone comes to help, and you tap HOLD ON to keep yourself from attacking them.
+- Six choices change what happens. A neighbour knocks on the first night; a friend asks you to lie; the company behind it all makes an offer. People remember, fights change, and there are five endings. YOUR STORY on the home screen shows what became of everyone.
 - Whoever you became comes back in a later fight with your name over their head. A friend can meet them too: CHALLENGE A FRIEND sends a code, and they enter it under PROFILE, FRIEND'S CODE.
 - To check the scenes without a phone, Tools > Outbreak > Preview Story Scenes draws every line of every scene into `Logs/StoryPreview`.
 
@@ -167,6 +168,7 @@ On machines with 8 GB of RAM, set `BEE_BUILD_THREADS=3` first, or the native com
 | `Game/TurnedView` | The view from inside the zombie |
 | `FallenSelf`, `NameTag` | Who turned, kept until they are put to rest, and the name over their head |
 | `SmoothCamera` | Asks ARCore for a 60 fps camera picture where the phone has one, and logs the measured rate |
+| `StoryChoices`, `StoryBoard` | The choices, everything they change, and the endings; the Your Story screen |
 | `StoryScript`, `StoryPlayer` | Who is in each story scene and where; plays it with subtitles, and the journal |
 | `StoryStage`, `StorySets`, `StoryActor` | A scene's camera and lights, the sets, and the people and zombies in it |
 | `Editor/StoryImporter`, `Editor/StoryPreview` | Import rules for the story characters, and pictures of every scene |
