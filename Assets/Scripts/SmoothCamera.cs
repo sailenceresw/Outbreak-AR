@@ -37,7 +37,8 @@ public class SmoothCamera : MonoBehaviour
 
     IEnumerator Run()
     {
-        if (GameSettings.SmoothCamera)
+        // a phone that had to be drawn lighter has nothing to spare for this
+        if (GameSettings.SmoothCamera && GameSettings.Lighter == 0)
         {
             // the list is empty until the camera is up; changing it early costs none of the room scan
             float giveUp = Time.unscaledTime + GiveUpAfter;

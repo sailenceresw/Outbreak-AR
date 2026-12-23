@@ -77,6 +77,11 @@ Chapter 1 runs in `Level1.unity` and chapters 2-6 in `Level2.unity`. Levels foll
 - People you knew come through the fight with their names over their heads, and someone says goodbye to them.
 - The dead stop for a moment when they first reach you. The others start to notice.
 
+**First minute and slow phones**
+- The first game starts after a glance around the room. One walker comes, and the opening scene plays once it's down.
+- Every kind of zombie arrives with the level whose story introduces it.
+- Fights are timed. A phone that can't keep up is drawn lighter, and if that isn't enough it runs at a steady 30 without shadows or the ruined room.
+
 **Comfort**
 - Relaxed hold: rest the phone tilted down and the view levels itself, so nobody has to hold it up at eye level. It learns the angle between levels and never pulls at the aim. Switch in the settings.
 

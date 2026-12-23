@@ -52,6 +52,9 @@ public class LevelFlowManager : GameSystem
     {
         Spawner.ZombieKilled += OnZombieKilled;
         Capture.ZombieCaptured += OnZombieCaptured;
+        // shot or trapped, the first one is dealt with
+        Spawner.ZombieKilled += OnFirstKill;
+        Capture.ZombieCaptured += OnFirstKill;
         Player.Died += OnPlayerDied;
     }
 
@@ -109,6 +112,38 @@ public class LevelFlowManager : GameSystem
     }
 
     // ---------- Starting a run ----------
+
+    // Nobody has played here yet. They see a zombie first and find out why second: a glance around the room is enough
+    // to start, one walker comes, and the opening scene plays once it's down.
+    public bool FirstTime => Encounter == null && !Game.Night.Pending && GameProgress.UnlockedLevel == 0 && !TutorialCoach.Done;
+    // only the first walker may come until the scene has been told
+    public bool FirstTaste { get; private set; }
+    // a scene in the middle of a fight, which goes on afterwards
+    public bool Interlude { get; private set; }
+    bool openingOwed;
+
+    void OnFirstKill(ZombieController _)
+    {
+        if (FirstTaste && !Interlude) StartCoroutine(TellOpening());
+    }
+
+    IEnumerator TellOpening()
+    {
+        Interlude = true;
+        // long enough to see it fall
+        yield return new WaitForSeconds(1.8f);
+        if (IsPlaying)
+        {
+            SetState(GameState.LevelIntro);
+            yield return PlayStory(StoryScript.Opening(0), "1. " + Level.title, "CONTINUE");
+            openingOwed = false;
+            FirstTaste = false;
+            SetState(GameState.Playing);
+            ShowMessage("MORE ARE COMING", 1.6f, UIStyle.Blood);
+        }
+        FirstTaste = false;
+        Interlude = false;
+    }
 
     // the greeting's continue button: on to scanning the room
     public void EnterScanning()
@@ -220,6 +255,9 @@ public class LevelFlowManager : GameSystem
         heldFire = 0f;
         sparedHealth = float.MaxValue;
         SetState(GameState.LevelIntro);
+        Interlude = false;
+        FirstTaste = FirstTime && index == 0 && !isRetry;
+        if (FirstTaste) openingOwed = true;
         UI.SetPlanesVisible(false);
         // the HUD is hidden on the scan screen; it has to be live before the level banner starts
         if (Hud != null) Hud.SetVisible(true);
@@ -249,7 +287,8 @@ public class LevelFlowManager : GameSystem
         LevelPrepared?.Invoke(isRetry);
 
         // the story waits for the player; a retry has already read it
-        bool storyPage = Encounter == null && !isRetry;
+        bool storyPage = Encounter == null && !FirstTaste && (!isRetry || openingOwed && index == 0);
+        openingOwed = openingOwed && !storyPage;
         if (storyPage) yield return PlayStory(StoryChoices.Opening(index) ?? StoryScript.Opening(index), (index + 1) + ". " + Level.title, "START LEVEL");
 
         // what an earlier choice does to this fight
@@ -262,15 +301,15 @@ public class LevelFlowManager : GameSystem
             Hud.HideBoss();
             Hud.SetObjective(string.Empty);
             Hud.ShowBanner(Encounter != null ? Level.title.ToUpper() : "LEVEL " + (index + 1) + ": " + Level.title.ToUpper(),
-                "<color=#9A9A9A>" + Level.chapter + "</color>" + (storyPage ? string.Empty : "\n" + Level.story) +
+                "<color=#9A9A9A>" + Level.chapter + "</color>" + (storyPage || FirstTaste ? string.Empty : "\n" + Level.story) +
                 "\n\n<color=#FFC832>" + ObjectiveDescription() + "</color>" +
                 (newWeapon ? "\n<color=#FF8C32>NEW WEAPON: " + Weapons.Heavy.name.ToUpper() + "  -  tap SWAP</color>" : "") +
-                itemNote, 3.5f);
+                itemNote, FirstTaste ? 1.4f : 3.5f);
         }
         GameAudio.Play(GameAudio.Impact, 0.9f);
         if (newWeapon) GameAudio.Play(GameAudio.PowerUp, 0.7f, 0.8f);
 
-        yield return new WaitForSeconds(4.2f);
+        yield return new WaitForSeconds(FirstTaste ? 1.6f : 4.2f);
 
         SetState(GameState.Playing);
         LevelStarted?.Invoke();

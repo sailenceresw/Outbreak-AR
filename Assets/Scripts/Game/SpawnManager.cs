@@ -168,6 +168,7 @@ public class SpawnManager : GameSystem
         if (level.objective == LevelObjective.Hunt) return;
 
         if (Time.time < nextSpawnTime || Time.time < pausedUntil) return;
+        if (Flow.FirstTaste && zombiesSpawned > 0) return;
         int maxAlive = level.maxAlive + Game.Thrill.ExtraAlive + (boss != null && !boss.IsDead ? 1 : 0);
         if (aliveZombies.Count + pendingSpawns >= maxAlive) return;
         if (level.objective != LevelObjective.Survive && zombiesSpawned >= level.zombieCount) return;
@@ -232,7 +233,8 @@ public class SpawnManager : GameSystem
         // already counted toward the level when it was queued
         if (!Flow.IsPlaying) yield break;
         ZombieController zombie = SpawnZombie(type, position, false);
-        if (zombie != null) zombie.SetPatience(RollPatience());
+        // the very first one comes straight for the player instead of wandering
+        if (zombie != null) zombie.SetPatience(Flow.FirstTaste ? 0.5f : RollPatience());
     }
 
     public AudioClip GroanClip()

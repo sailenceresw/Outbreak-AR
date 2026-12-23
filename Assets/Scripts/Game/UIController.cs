@@ -585,7 +585,8 @@ public class UIController : GameSystem
             if (text.GetComponentInParent<Button>(true) != null) continue;
             text.color = Color.white;
             text.fontStyle |= FontStyles.Bold;
-            text.text = "Turn all the way round, slowly: floor, then walls.\nGreen on the ring means that side is mapped.";
+            text.text = Flow.FirstTime ? "Look slowly left and right, and show it your floor."
+                : "Turn all the way round, slowly: floor, then walls.\nGreen on the ring means that side is mapped.";
         }
         ScanGuide.Attach(Game.scanPrompt, Game.playerHealthText);
     }

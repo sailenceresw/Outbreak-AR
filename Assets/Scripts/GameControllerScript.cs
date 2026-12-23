@@ -171,6 +171,7 @@ public class GameControllerScript : MonoBehaviour
         RoomWorld.Attach(MainCamera);
         UI.FinishSetup(skipGreeting);
         IdleGuard.Attach(this);
+        AutoQuality.Attach(this);
 
         Earning.Begin();
         Progression.RefreshXP();

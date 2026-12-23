@@ -34,7 +34,7 @@ public class FightStory : GameSystem
         Flow.LevelStarted += OnLevelStarted;
         Flow.StateChanged += state =>
         {
-            if (state == GameControllerScript.GameState.Playing) return;
+            if (state == GameControllerScript.GameState.Playing || Flow.Interlude) return;
             beats = null;
             waiting.Clear();
             if (activeItem != null) Destroy(activeItem.gameObject);
@@ -64,7 +64,8 @@ public class FightStory : GameSystem
             float target = Time.time < showUntil ? 1f : 0f;
             fade.alpha = Mathf.MoveTowards(fade.alpha, target, Time.unscaledDeltaTime * 4f);
         }
-        if (beats == null || !Flow.IsPlaying) return;
+        // nobody calls before the opening scene has said who they are
+        if (beats == null || !Flow.IsPlaying || Flow.FirstTaste) return;
 
         float progress = Flow.Progress;
         if (next < beats.Length && progress >= beats[next].at)
