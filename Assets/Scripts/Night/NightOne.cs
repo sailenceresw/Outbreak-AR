@@ -15,6 +15,8 @@ public class NightOne : GameSystem
     const float KnockSeconds = 8f;
     // the head has to come down this far to count as crouching
     const float CrouchDrop = 0.35f;
+    // how far in front of the body a phone is held, from the turning point between the shoulders
+    const float ArmLength = 0.35f;
 
     public static bool Done => PlayerPrefs.GetInt(DoneKey, 0) == 1;
     public static Nature Nature => (Nature)PlayerPrefs.GetInt(NatureKey, 0);
@@ -25,7 +27,7 @@ public class NightOne : GameSystem
 
     NightScreen screen;
     Transform eye;
-    Vector3 lastEye, door, centre;
+    Vector3 lastBody, door, centre;
     float speed, standingHeight;
     float stillTime, dangerTime;
     int hunts;
@@ -45,7 +47,7 @@ public class NightOne : GameSystem
         Pending = false;
         Running = true;
         eye = MainCamera.transform;
-        lastEye = eye.position;
+        lastBody = Body();
         Flow.SetState(GameControllerScript.GameState.Night);
         UI.SetPlanesVisible(false);
         screen = NightScreen.Create(Game.playerHealthText, Leave);
@@ -68,10 +70,22 @@ public class NightOne : GameSystem
     {
         if (!Running) return;
         // smoothed over about a third of a second: tracking jitters, and hands do too
-        float now = (eye.position - lastEye).magnitude / Mathf.Max(Time.deltaTime, 0.001f);
-        lastEye = eye.position;
+        Vector3 body = Body();
+        float now = (body - lastBody).magnitude / Mathf.Max(Time.deltaTime, 0.001f);
+        lastBody = body;
         // tracking finding its place again isn't a step
         if (now < 4f) speed = Mathf.Lerp(speed, now, 1f - Mathf.Exp(-Time.deltaTime * 3.5f));
+    }
+
+    // where the player stands rather than where the phone is. The phone is held out in front, so turning on the spot
+    // to look at the thing swings it round at a walking pace while the feet stay still. Turning to watch it is allowed;
+    // stepping, swaying and walking still count.
+    Vector3 Body()
+    {
+        Vector3 ahead = Vector3.ProjectOnPlane(eye.forward, Vector3.up);
+        // looking straight down, the top of the phone points the way the player faces
+        if (ahead.sqrMagnitude < 0.04f) ahead = Vector3.ProjectOnPlane(eye.up, Vector3.up);
+        return eye.position - ahead.normalized * ArmLength;
     }
 
     // ---------- The night ----------

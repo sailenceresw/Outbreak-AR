@@ -321,7 +321,7 @@ public static class ScreenPreview
         Call(pause, "Resume");
 
         ui.ShowCombatButtons(false);
-        foreach (string button in new[] { "leftFireButton", "grenadeButton", "trapButton", "reloadButton", "aimButton", "pauseButton" }) Get<GameObject>(ui, button).SetActive(false);
+        foreach (string button in new[] { "leftFireButton", "grenadeButton", "trapButton", "gadgetButton", "reloadButton", "aimButton", "pauseButton" }) Get<GameObject>(ui, button).SetActive(false);
         game.shootButton.SetActive(false);
         foreach (string button in new[] { "homeButton", "missionsButton" }) Get<GameObject>(ui, button).SetActive(true);
         hud.ShowResults("YOU DIED", new Color(0.9f, 0.15f, 0.1f), "Score 3,300\nKills 24   Accuracy 61%\nBest combo x7\n+120 XP   +45 SP");
