@@ -48,6 +48,17 @@ public static class GameSettings
         }
     }
 
+    // the view levels itself when the phone is held low; off keeps zombies pinned exactly to the real floor
+    public static bool RelaxedHold
+    {
+        get => PlayerPrefs.GetInt("RelaxedHold", 1) == 1;
+        set
+        {
+            PlayerPrefs.SetInt("RelaxedHold", value ? 1 : 0);
+            PlayerPrefs.Save();
+        }
+    }
+
     // the scanned room is drawn as ruins; off shows the real room as the camera sees it
     public static bool RuinedRoom
     {

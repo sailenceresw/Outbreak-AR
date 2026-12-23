@@ -384,6 +384,7 @@ public class HomeScreen : MonoBehaviour
         rows.Switch("Graphics", "High graphics", "Sharper, and warms the phone more", () => GameSettings.HighQuality,
             on => GameSettings.Quality = on ? GraphicsQuality.High : GraphicsQuality.Low);
         rows.Switch("Walk", "Smooth camera", "60 fps view if your phone has it. Next fight", () => GameSettings.SmoothCamera, on => GameSettings.SmoothCamera = on);
+        rows.Switch("Profile", "Relaxed hold", "Tilt the phone down, the view stays level", () => GameSettings.RelaxedHold, on => GameSettings.RelaxedHold = on);
         rows.Switch("Home", "Ruined room", "Your room drawn as ruins", () => GameSettings.RuinedRoom, on => GameSettings.RuinedRoom = on);
         // the tips run again on the next fight on level 1
         rows.Switch("Tutorial", "Tutorial", "Tips on level 1", () => !TutorialCoach.Done, on => TutorialCoach.Done = !on);

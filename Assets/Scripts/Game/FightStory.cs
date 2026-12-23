@@ -99,6 +99,14 @@ public class FightStory : GameSystem
         Show(speaker, line);
     }
 
+    // something about what just happened; dropped if the story has more to say, because it won't be true later
+    public bool TrySay(string speaker, string line)
+    {
+        if (!Flow.IsPlaying || waiting.Count > 0 || Time.time < nextAllowed) return false;
+        Show(speaker, line);
+        return true;
+    }
+
     void DropItem(RadioBeat beat)
     {
         if (activeItem != null) Destroy(activeItem.gameObject);

@@ -93,6 +93,7 @@ public class GameControllerScript : MonoBehaviour
     public FightStory Story { get; private set; }
     public InfectionSystem Infection { get; private set; }
     public ThrillSystem Thrill { get; private set; }
+    public LivingStory Living { get; private set; }
     public NightOne Night { get; private set; }
 
     public GameState State => Flow.State;
@@ -126,11 +127,12 @@ public class GameControllerScript : MonoBehaviour
         Story = gameObject.AddComponent<FightStory>();
         Infection = gameObject.AddComponent<InfectionSystem>();
         Thrill = gameObject.AddComponent<ThrillSystem>();
+        Living = gameObject.AddComponent<LivingStory>();
         Night = gameObject.AddComponent<NightOne>();
 
         // bound in this order, which is also the order their event handlers run in
         // (a kill updates the score and combo before any power-up drops)
-        foreach (GameSystem system in new GameSystem[] { Scenes, Progression, Flow, Spawner, Pickups, Player, Weapons, Capture, Gadgets, UI, Coach, Hunt, Story, Infection, Thrill, Night })
+        foreach (GameSystem system in new GameSystem[] { Scenes, Progression, Flow, Spawner, Pickups, Player, Weapons, Capture, Gadgets, UI, Coach, Hunt, Story, Infection, Thrill, Living, Night })
         {
             system.Bind(this);
         }
@@ -162,6 +164,7 @@ public class GameControllerScript : MonoBehaviour
         ARWorld.Attach(MainCamera);
         ARLighting.Attach(MainCamera, ZombieController.CameraHeightAboveFloor);
         SmoothCamera.Attach(MainCamera);
+        RelaxedHold.Attach(this, MainCamera);
         PostFX.Create(MainCamera);
         // the scanned floor, walls and tables become part of the outbreak
         RoomScan.Attach(MainCamera);

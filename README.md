@@ -72,6 +72,14 @@ Chapter 1 runs in `Level1.unity` and chapters 2-6 in `Level2.unity`. Levels foll
 - Hunt: zombies hide around your real room. Follow the radar and their breathing; they wake when you get close, look straight at them or shoot.
 - World map: real GPS map with outbreak sites, boss nests and supply caches around you (rare caches at real parks), and rewards for walking.
 
+**Story in the fight**
+- Mira, Asha and the others notice what you do: near death, a long run of kills, the last zombie, a silence, coming back after dying. What they say depends on your choices and on how you behaved on the first night.
+- People you knew come through the fight with their names over their heads, and someone says goodbye to them.
+- The dead stop for a moment when they first reach you. The others start to notice.
+
+**Comfort**
+- Relaxed hold: rest the phone tilted down and the view levels itself, so nobody has to hold it up at eye level. It learns the angle between levels and never pulls at the aim. Switch in the settings.
+
 **Catching and the Zombie-dex**
 - Wound a zombie and throw a trap; the catch chance rises as it weakens. Rare glowing mutants.
 - The Zombie-dex shows a portrait of every kind you've met, with rarity and catch counts.
