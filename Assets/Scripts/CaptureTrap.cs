@@ -17,23 +17,38 @@ public class CaptureTrap : MonoBehaviour
     System.Action<ZombieController, bool> onResult;
     Renderer body;
     MaterialPropertyBlock block;
+    Material glow;
 
     public static void Throw(Vector3 from, ZombieController target, float catchChance,
         System.Action<ZombieController, bool> onResult)
     {
-        GameObject go = GameFX.Solid(GameObject.CreatePrimitive(PrimitiveType.Cylinder));
+        // the trap modelled in Blender (Tools~/Blender/fx.py), or a plain disc if it's missing
+        GameObject go = GameFX.NewModel("Trap");
+        bool model = go != null;
+        if (!model)
+        {
+            go = GameFX.Solid(GameObject.CreatePrimitive(PrimitiveType.Cylinder));
+            Destroy(go.GetComponent<Collider>());
+            go.transform.localScale = new Vector3(0.12f, 0.05f, 0.12f);
+        }
         go.name = "CaptureTrap";
-        Destroy(go.GetComponent<Collider>());
         go.transform.position = from;
-        go.transform.localScale = new Vector3(0.12f, 0.05f, 0.12f);
 
         CaptureTrap trap = go.AddComponent<CaptureTrap>();
         trap.target = target;
         trap.success = Random.value < catchChance;
         trap.onResult = onResult;
-        trap.body = go.GetComponent<Renderer>();
+        trap.body = go.GetComponentInChildren<Renderer>();
         trap.block = new MaterialPropertyBlock();
-        trap.SetColor(new Color(0.15f, 0.17f, 0.2f), FieldColor * 1.5f);
+        if (model)
+        {
+            // its cyan panels glow: the baked picture lights itself, so the dark body stays dark
+            Material glow = trap.glow = trap.body.material;
+            glow.EnableKeyword("_EMISSION");
+            glow.SetTexture("_EmissionMap", glow.GetTexture("_BaseMap"));
+            trap.SetColor(Color.white, FieldColor * 0.8f);
+        }
+        else trap.SetColor(new Color(0.15f, 0.17f, 0.2f), FieldColor * 1.5f);
         trap.StartCoroutine(trap.Run(from));
     }
 
@@ -112,6 +127,12 @@ public class CaptureTrap : MonoBehaviour
         }
         onResult?.Invoke(target, caught && !missed);
         Destroy(gameObject, caught ? 0.6f : 0f);
+    }
+
+    void OnDestroy()
+    {
+        // the glowing copy of the material belongs to this trap alone
+        if (glow != null) Destroy(glow);
     }
 
     void SetColor(Color baseColor, Color emission)

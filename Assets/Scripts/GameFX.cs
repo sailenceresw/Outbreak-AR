@@ -27,6 +27,35 @@ public static class GameFX
         return shape;
     }
 
+    static readonly System.Collections.Generic.Dictionary<string, GameObject> models = new System.Collections.Generic.Dictionary<string, GameObject>();
+
+    // a Blender model from Resources/FX/Models (Tools~/Blender/fx.py), under a plain parent with the model's
+    // middle at the parent's origin, so it spins about its middle; null when the model is missing
+    public static GameObject NewModel(string name)
+    {
+        if (!models.TryGetValue(name, out GameObject prefab))
+        {
+            prefab = Resources.Load<GameObject>("FX/Models/" + name);
+            models[name] = prefab;
+        }
+        if (prefab == null) return null;
+
+        GameObject root = new GameObject(name);
+        GameObject shape = Object.Instantiate(prefab, root.transform, false);
+        foreach (Collider collider in shape.GetComponentsInChildren<Collider>()) Object.Destroy(collider);
+        Bounds bounds = new Bounds();
+        bool first = true;
+        foreach (Renderer renderer in shape.GetComponentsInChildren<Renderer>())
+        {
+            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            if (first) bounds = renderer.bounds;
+            else bounds.Encapsulate(renderer.bounds);
+            first = false;
+        }
+        shape.transform.localPosition -= bounds.center;
+        return root;
+    }
+
     // ---------- Effects ----------
 
     public static void Blood(Vector3 position, Vector3 direction, bool headshot)
@@ -164,21 +193,29 @@ public static class GameFX
     // brass casing flicked out of the right side of the gun
     public static void ShellCasing(Vector3 position, Vector3 right, Vector3 up, bool shotgun)
     {
-        GameObject casing = Solid(GameObject.CreatePrimitive(PrimitiveType.Cylinder));
+        // a fired brass casing or a red shotgun shell, modelled in Blender; a plain cylinder if it's missing
+        GameObject casing = NewModel(shotgun ? "ShotgunShell" : "Casing");
+        bool model = casing != null;
+        if (!model)
+        {
+            casing = Solid(GameObject.CreatePrimitive(PrimitiveType.Cylinder));
+            Object.Destroy(casing.GetComponent<Collider>());
+            casing.transform.localScale = shotgun ? new Vector3(0.02f, 0.03f, 0.02f) : new Vector3(0.009f, 0.012f, 0.009f);
+        }
         casing.name = "FX Casing";
-        Object.Destroy(casing.GetComponent<Collider>());
         casing.transform.position = position;
-        casing.transform.localScale = shotgun ? new Vector3(0.02f, 0.03f, 0.02f) : new Vector3(0.009f, 0.012f, 0.009f);
         casing.transform.rotation = Random.rotation;
 
-        Renderer renderer = casing.GetComponent<Renderer>();
-        renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         MaterialPropertyBlock block = new MaterialPropertyBlock();
-        Color brass = shotgun ? new Color(0.7f, 0.12f, 0.1f) : new Color(0.85f, 0.65f, 0.25f);
-        block.SetColor("_BaseColor", brass);
-        block.SetFloat("_Metallic", 0.9f);
-        block.SetFloat("_Smoothness", 0.7f);
-        renderer.SetPropertyBlock(block);
+        if (!model) block.SetColor("_BaseColor", shotgun ? new Color(0.7f, 0.12f, 0.1f) : new Color(0.85f, 0.65f, 0.25f));
+        // brass shines; the shell is mostly plastic
+        block.SetFloat("_Metallic", shotgun ? 0.25f : 0.9f);
+        block.SetFloat("_Smoothness", shotgun ? 0.45f : 0.7f);
+        foreach (Renderer renderer in casing.GetComponentsInChildren<Renderer>())
+        {
+            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            renderer.SetPropertyBlock(block);
+        }
 
         Rigidbody body = casing.AddComponent<Rigidbody>();
         body.mass = 0.01f;
