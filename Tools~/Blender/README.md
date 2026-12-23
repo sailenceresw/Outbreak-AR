@@ -10,6 +10,7 @@ is one set of models:
 | `props.py` | AmmoCan, MedKit (the supply drops) | `Assets/Resources/Pickups/` |
 | `story.py` | Keycard, AcidSample, Diary (story items found during fights) | `Assets/Resources/StoryItems/` |
 | `walls.py` | Pipes, BoardedWindow, Poster, Vent (fixed to the ruined room's walls) | `Assets/Resources/WallProps/` |
+| `fx.py` | Casing, ShotgunShell, Grenade, Trap (spent shells, the thrown grenade and capture trap) | `Assets/Resources/FX/Models/` |
 
 Run one with:
 

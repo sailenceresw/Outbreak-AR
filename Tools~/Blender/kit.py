@@ -221,6 +221,7 @@ def icon(obj, name):
     radius = max((c - centre).length for c in corners)
     cam = bpy.data.cameras.new("cam")
     cam.lens = 70
+    cam.clip_start = 0.001      # small things like a 2 cm casing sit closer than the default 10 cm
     c = bpy.data.objects.new("cam", cam)
     direction = Vector((0.55, -0.75, 0.6)).normalized()
     c.location = centre + direction * radius * 4.3
