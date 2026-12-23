@@ -105,7 +105,7 @@ public class WeaponSystem : GameSystem
         }
         Flow.StateChanged += state =>
         {
-            if (state == GameControllerScript.GameState.Lost) triggerHeld = false;
+            if (state == GameControllerScript.GameState.Lost || state == GameControllerScript.GameState.Turned) triggerHeld = false;
             if (state != GameControllerScript.GameState.Playing) SetAiming(false);
         };
         Spawner.ZombieKilled += OnZombieKilled;

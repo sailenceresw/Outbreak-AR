@@ -44,7 +44,7 @@ public class LevelFlowManager : GameSystem
     {
         Spawner.ZombieKilled += OnZombieKilled;
         Capture.ZombieCaptured += OnZombieCaptured;
-        Player.Died += Lose;
+        Player.Died += OnPlayerDied;
     }
 
     public void SetState(GameState value)
@@ -544,16 +544,43 @@ public class LevelFlowManager : GameSystem
         }
     }
 
-    void Lose()
+    void OnPlayerDied()
+    {
+        if (!Game.Infection.CanTurn)
+        {
+            Lose(false);
+            return;
+        }
+        StartCoroutine(TurnThenLose());
+    }
+
+    // in the story you don't just die: you see what you become, and then how the run went
+    IEnumerator TurnThenLose()
+    {
+        StopTimeEffect();
+        SetState(GameState.Turned);
+        yield return Game.Infection.PlayTurned();
+        Lose(true);
+    }
+
+    void StopTimeEffect()
+    {
+        if (timeRoutine != null) StopCoroutine(timeRoutine);
+        timeRoutine = null;
+        Time.timeScale = 1f;
+    }
+
+    void Lose(bool turned)
     {
         SetState(GameState.Lost);
         LifetimeStats.Add(Stat.Deaths);
-        if (timeRoutine != null) StopCoroutine(timeRoutine);
-        Time.timeScale = 1f;
+        StopTimeEffect();
         bool newHighScore = GameProgress.SubmitHighScore(Score);
         SetActiveSafe(Game.youLostPrompt, true);
         if (Hud != null)
         {
+            // hidden while the player was one of them; the results need it on to fade in
+            Hud.SetVisible(true);
             Hud.HideBoss();
             Hud.HideBanner();
             Hud.SetCrosshairVisible(false);
@@ -573,7 +600,13 @@ public class LevelFlowManager : GameSystem
             {
                 fell = "Fell at " + Level.title;
             }
-            Hud.ShowResults("YOU DIED", new Color(0.93f, 0.17f, 0.11f), fell,
+            if (turned)
+            {
+                fell = "Turned on level " + (CurrentLevelIndex + 1) + ": " + Level.title + "\n<size=80%><color=#FFC832>" +
+                    (Game.Infection.Ending == TurnedEnding.GaveIn ? "You fed. You'll be stronger when you meet yourself."
+                        : "You're still out there. Next time, you'll meet yourself.") + "</color></size>";
+            }
+            Hud.ShowResults(turned ? "YOU TURNED" : "YOU DIED", new Color(0.93f, 0.17f, 0.11f), fell,
                 new GameHUD.ResultStat("Kills", RunKills.ToString("N0")),
                 new GameHUD.ResultStat("Accuracy", AccuracyPercent() + "%"),
                 new GameHUD.ResultStat("Score", Score.ToString("N0")),
@@ -583,7 +616,7 @@ public class LevelFlowManager : GameSystem
             bool endless = Level.objective == LevelObjective.Endless;
             Hud.SetShare(ShareChallenge.Message(
                 endless ? ShareChallenge.Mode.Endless : ShareChallenge.Mode.Campaign,
-                endless ? Wave : CurrentLevelIndex + 1, Score, RunKills, false));
+                endless ? Wave : CurrentLevelIndex + 1, Score, RunKills, false, turned));
         }
     }
 

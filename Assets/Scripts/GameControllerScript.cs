@@ -6,7 +6,7 @@ using TMPro;
 // and keeps the methods that scene buttons and other scripts call, forwarding them to the right part.
 public class GameControllerScript : MonoBehaviour
 {
-    public enum GameState { Intro, Scanning, LevelIntro, Playing, LevelComplete, Won, Lost }
+    public enum GameState { Intro, Scanning, LevelIntro, Playing, LevelComplete, Won, Lost, Turned }
 
     public static GameControllerScript Instance { get; private set; }
 
@@ -91,6 +91,7 @@ public class GameControllerScript : MonoBehaviour
     public TutorialCoach Coach { get; private set; }
     public HuntSystem Hunt { get; private set; }
     public FightStory Story { get; private set; }
+    public InfectionSystem Infection { get; private set; }
 
     public GameState State => Flow.State;
     public bool IsPlaying => Flow.IsPlaying;
@@ -121,10 +122,11 @@ public class GameControllerScript : MonoBehaviour
         Coach = gameObject.AddComponent<TutorialCoach>();
         Hunt = gameObject.AddComponent<HuntSystem>();
         Story = gameObject.AddComponent<FightStory>();
+        Infection = gameObject.AddComponent<InfectionSystem>();
 
         // bound in this order, which is also the order their event handlers run in
         // (a kill updates the score and combo before any power-up drops)
-        foreach (GameSystem system in new GameSystem[] { Scenes, Progression, Flow, Spawner, Pickups, Player, Weapons, Capture, Gadgets, UI, Coach, Hunt, Story })
+        foreach (GameSystem system in new GameSystem[] { Scenes, Progression, Flow, Spawner, Pickups, Player, Weapons, Capture, Gadgets, UI, Coach, Hunt, Story, Infection })
         {
             system.Bind(this);
         }
@@ -155,6 +157,7 @@ public class GameControllerScript : MonoBehaviour
         // real floor height and depth occlusion first, so everything placed on the floor uses it
         ARWorld.Attach(MainCamera);
         ARLighting.Attach(MainCamera, ZombieController.CameraHeightAboveFloor);
+        SmoothCamera.Attach(MainCamera);
         PostFX.Create(MainCamera);
         // the scanned floor, walls and tables become part of the outbreak
         RoomScan.Attach(MainCamera);
@@ -197,6 +200,11 @@ public class GameControllerScript : MonoBehaviour
             Weapons.TickReserveAmmo();
             Weapons.TickReload();
             Hunt.Tick();
+            Infection.Tick();
+        }
+        // the bite can end the fight, and then the level can't be won in the same frame
+        if (Flow.IsPlaying)
+        {
             Flow.TickObjective();
         }
         Weapons.UpdateAim();

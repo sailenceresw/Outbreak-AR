@@ -32,6 +32,9 @@ public struct RadioBeat
 
 public static class FightLines
 {
+    // the very first thing said in the game's first fight
+    public const string FirstCall = "It's Mira. You're home, right? Something's in there with you. Aim for the head!";
+
     // one list per campaign level, in level order
     public static readonly RadioBeat[][] Levels =
     {

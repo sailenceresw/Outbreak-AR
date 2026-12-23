@@ -317,6 +317,17 @@ public class SpawnManager : GameSystem
         return zombie;
     }
 
+    // someone who turned earlier, walking in with their name over their head
+    public ZombieController SpawnFallen(Fallen fallen)
+    {
+        bool inFront = Flow.CurrentLevelIndex < Game.frontSpawnLevels;
+        ZombieController zombie = SpawnZombie(fallen.gaveIn ? ZombieType.Runner : ZombieType.Walker, ChooseSpawnPoint(inFront), false);
+        if (zombie == null) return null;
+        zombie.MakeFallen(fallen, Game.playerHealthText != null ? Game.playerHealthText.font : null);
+        zombie.Alert();
+        return zombie;
+    }
+
     void SpawnBoss()
     {
         bossSpawned = true;

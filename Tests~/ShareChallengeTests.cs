@@ -61,6 +61,7 @@ public static class ShareChallengeTests
 public static class PlayerProfile
 {
     public static string Name = "Survivor";
+    public const int MaxNameLength = 16;
     // the shop's level check and purse, so Arsenal compiles
     public static int Level = 1;
     public static bool Spend(int amount) => false;

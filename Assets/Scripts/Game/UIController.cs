@@ -86,7 +86,7 @@ public class UIController : GameSystem
     // the fight's buttons go away when a run ends
     void OnStateChanged(GameState state)
     {
-        if (state != GameState.Won && state != GameState.Lost) return;
+        if (state != GameState.Won && state != GameState.Lost && state != GameState.Turned) return;
         SetActiveSafe(Game.shootButton, false);
         SetActiveSafe(leftFireButton, false);
         SetActiveSafe(swapButton, false);
@@ -95,7 +95,7 @@ public class UIController : GameSystem
         SetActiveSafe(gadgetButton, false);
         SetActiveSafe(reloadButton, false);
         SetActiveSafe(aimButton, false);
-        if (state == GameState.Lost) SetActiveSafe(Game.gun, false);
+        if (state == GameState.Lost || state == GameState.Turned) SetActiveSafe(Game.gun, false);
     }
 
     // ---------- Setup ----------
@@ -188,8 +188,8 @@ public class UIController : GameSystem
 
         SetActiveSafe(leftFireButton, Game.shootButton != null && Game.shootButton.activeSelf);
 
-        // the HUD belongs to fights; the home and scan screens stay clean
-        if (Hud != null) Hud.SetVisible(state != GameState.Intro && state != GameState.Scanning);
+        // the HUD belongs to fights; the home and scan screens stay clean, and a zombie has no use for it
+        if (Hud != null) Hud.SetVisible(state != GameState.Intro && state != GameState.Scanning && state != GameState.Turned);
 
         // the home screen has its own missions button; this one is for the end-of-run screens
         bool runOver = state == GameState.Lost || state == GameState.Won;
@@ -247,12 +247,12 @@ public class UIController : GameSystem
         {
             bool bossAlive = Spawner.BossAlive;
             bool hordeActive = Spawner.HordeActive;
-            float targetPitch = state == GameState.Lost ? 0.6f
+            float targetPitch = state == GameState.Lost || state == GameState.Turned ? 0.6f
                 : bossAlive ? 1.12f
                 : hordeActive ? 1.06f
                 : Pickups.CryoActive ? 0.85f
                 : 1f;
-            float targetVolume = state == GameState.Lost ? baseMusicVolume * 0.5f
+            float targetVolume = state == GameState.Lost || state == GameState.Turned ? baseMusicVolume * 0.5f
                 : bossAlive || hordeActive ? Mathf.Min(baseMusicVolume * 1.3f, 1f)
                 : baseMusicVolume;
             // people are talking

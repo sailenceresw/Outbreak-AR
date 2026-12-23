@@ -54,6 +54,7 @@ public class FightStory : GameSystem
         beats = FightLines.ForLevel(Flow.CurrentLevelIndex);
         // the first line waits a moment, so it doesn't land on top of the level banner
         nextAllowed = Time.time + 4f;
+        if (Flow.CurrentLevelIndex == 0) Say("MIRA", FightLines.FirstCall);
     }
 
     void Update()
@@ -91,11 +92,18 @@ public class FightStory : GameSystem
         waiting.Enqueue(new KeyValuePair<string, string>(speaker, line));
     }
 
+    // ahead of anything still waiting: it can't wait
+    public void SayNow(string speaker, string line)
+    {
+        waiting.Clear();
+        Show(speaker, line);
+    }
+
     void DropItem(RadioBeat beat)
     {
         if (activeItem != null) Destroy(activeItem.gameObject);
         Vector3 spot = SupplyDrop.FindSpot(MainCamera.transform, out Vector3 facing);
-        activeItem = StoryItem.Spawn(beat.item, spot, facing, this);
+        activeItem = StoryItem.Spawn(beat.item, spot, facing, Collected);
         activeBeat = beat;
         remindAt = Time.time + ReminderSeconds + Gap;
     }
@@ -190,11 +198,14 @@ public class FightStory : GameSystem
 public class StoryItem : MonoBehaviour
 {
     const float Scale = 2.2f;
-    static readonly Color Glow = new Color(1f, 0.85f, 0.35f);
+    static readonly Color DefaultGlow = new Color(1f, 0.85f, 0.35f);
 
     public string key;
     public float collectDistance = 0.9f;
-    FightStory story;
+    // until then it has to be walked to, and shots at it do nothing
+    public float ShotsCountFrom { get; set; }
+    System.Action<StoryItem> onCollected;
+    Color glow;
     Camera mainCamera;
     bool collected;
 
@@ -209,7 +220,7 @@ public class StoryItem : MonoBehaviour
         PlayerPrefs.Save();
     }
 
-    public static StoryItem Spawn(string key, Vector3 floor, Vector3 facing, FightStory story)
+    public static StoryItem Spawn(string key, Vector3 floor, Vector3 facing, System.Action<StoryItem> onCollected, Color? color = null)
     {
         GameObject model = Resources.Load<GameObject>("StoryItems/" + key);
         GameObject root = new GameObject("Story " + key);
@@ -254,13 +265,15 @@ public class StoryItem : MonoBehaviour
         body.isKinematic = true;
         body.useGravity = false;
 
-        GameFX.Aura(root.transform, Glow);
-        GameFX.Sparkle(floor + Vector3.up * 0.2f, Glow);
+        Color glow = color ?? DefaultGlow;
+        GameFX.Aura(root.transform, glow);
+        GameFX.Sparkle(floor + Vector3.up * 0.2f, glow);
         root.AddComponent<FloorSnap>();
 
         StoryItem pickup = root.AddComponent<StoryItem>();
         pickup.key = key;
-        pickup.story = story;
+        pickup.onCollected = onCollected;
+        pickup.glow = glow;
         return pickup;
     }
 
@@ -274,7 +287,7 @@ public class StoryItem : MonoBehaviour
         if (mainCamera == null) return;
         Vector3 offset = mainCamera.transform.position - transform.position;
         offset.y = 0f;
-        if (offset.magnitude <= collectDistance) Collect();
+        if (offset.magnitude <= collectDistance) Take();
     }
 
     void OnTriggerEnter(Collider other)
@@ -286,13 +299,19 @@ public class StoryItem : MonoBehaviour
         }
     }
 
+    // shot
     public void Collect()
+    {
+        if (Time.time >= ShotsCountFrom) Take();
+    }
+
+    void Take()
     {
         GameControllerScript game = GameControllerScript.Instance;
         if (collected || game == null || !game.IsPlaying) return;
         collected = true;
-        GameFX.Sparkle(transform.position + Vector3.up * 0.15f, Glow);
-        if (story != null) story.Collected(this);
+        GameFX.Sparkle(transform.position + Vector3.up * 0.15f, glow);
+        onCollected?.Invoke(this);
         Destroy(gameObject);
     }
 }

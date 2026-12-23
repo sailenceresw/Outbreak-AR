@@ -14,6 +14,9 @@ public class PostFX : MonoBehaviour
     ChromaticAberration aberration;
     ColorAdjustments colorAdjustments;
     float danger;
+    float infection;
+    bool turned;
+    Color roomFilter = new Color(0.95f, 1f, 0.96f);
     float jolt;
 
     public static PostFX Create(Camera camera)
@@ -82,13 +85,25 @@ public class PostFX : MonoBehaviour
     public void SetRuined(bool ruined)
     {
         colorAdjustments.postExposure.Override(ruined ? -0.3f : 0f);
-        colorAdjustments.colorFilter.Override(ruined ? new Color(0.9f, 0.98f, 0.86f) : new Color(0.95f, 1f, 0.96f));
+        roomFilter = ruined ? new Color(0.9f, 0.98f, 0.86f) : new Color(0.95f, 1f, 0.96f);
     }
 
     // 0 = safe, 1 = about to die
     public void SetDanger(float amount)
     {
         danger = Mathf.Clamp01(amount);
+    }
+
+    // 0 = well, 1 = about to turn: the room goes sour and swims
+    public void SetInfection(float amount)
+    {
+        infection = Mathf.Clamp01(amount);
+    }
+
+    // the world through a zombie's eyes
+    public void SetTurned(bool on)
+    {
+        turned = on;
     }
 
     // short lens punch for explosions and heavy hits
@@ -107,5 +122,17 @@ public class PostFX : MonoBehaviour
         colorAdjustments.saturation.Override(Mathf.Lerp(-8f, -55f, danger));
         aberration.intensity.Override(Mathf.Max(jolt, danger * 0.25f));
         bloom.intensity.Override(0.7f + jolt * 1.2f);
+        colorAdjustments.colorFilter.Override(Color.Lerp(roomFilter, new Color(0.78f, 1f, 0.5f), infection * 0.8f));
+        colorAdjustments.contrast.Override(turned ? 38f : 14f);
+        if (infection > 0f)
+        {
+            float swim = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 1.7f);
+            aberration.intensity.Override(Mathf.Max(jolt, danger * 0.25f, infection * (0.35f + 0.35f * swim)));
+        }
+        if (!turned) return;
+        colorAdjustments.colorFilter.Override(new Color(1f, 0.34f, 0.28f));
+        colorAdjustments.saturation.Override(-75f);
+        vignette.intensity.Override(0.5f);
+        aberration.intensity.Override(Mathf.Max(jolt, 0.45f));
     }
 }

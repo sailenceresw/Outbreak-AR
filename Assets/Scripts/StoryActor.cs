@@ -142,6 +142,13 @@ public class StoryActor : MonoBehaviour
         Run(place - transform.localRotation * Vector3.forward * distance, place, 4.7f, 0f, false);
     }
 
+    // turns and runs, and is gone at the end of it
+    public void RunAway(Vector3 to)
+    {
+        Act(gender + "run_fast_01");
+        Run(transform.localPosition, to, 4f, 0f, false);
+    }
+
     void KeepRunning(float step)
     {
         float length = Vector3.Distance(runFrom, runTo);

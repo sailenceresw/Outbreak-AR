@@ -13,6 +13,9 @@ public class ProfileMenu : MonoBehaviour
     TMP_Text status;
     RectTransform content;
     TouchScreenKeyboard keyboard;
+    // the keyboard is open for a friend's code, not for the name
+    bool typingCode;
+    string note;
 
     public static ProfileMenu Show(Canvas canvas, TMP_Text template, Action onClosed)
     {
@@ -31,7 +34,8 @@ public class ProfileMenu : MonoBehaviour
         {
             if (keyboard.status == TouchScreenKeyboard.Status.Done)
             {
-                PlayerProfile.Name = keyboard.text;
+                if (typingCode) note = TakeCode(keyboard.text);
+                else PlayerProfile.Name = keyboard.text;
                 keyboard = null;
                 Rebuild();
             }
@@ -48,20 +52,26 @@ public class ProfileMenu : MonoBehaviour
     {
         if (content != null) Destroy(content.gameObject);
         content = UIKit.Rect(body, "Content", Vector2.zero, Vector2.one);
-        status.text = PlayerProfile.SupplyPoints.ToString("N0") + " supply points";
+        status.text = note ?? PlayerProfile.SupplyPoints.ToString("N0") + " supply points";
 
         BuildHeader();
         BuildAvatarPicker();
         BuildStats();
 
         Button achievements = UIStyle.NewButton(content, template,
-            "ACHIEVEMENTS   <color=#FFB540>" + Achievements.UnlockedCount + " / " + Achievements.All.Length + "</color>", UIStyle.Gold, 30f, () =>
+            "ACHIEVEMENTS\n<color=#FFB540>" + Achievements.UnlockedCount + " / " + Achievements.All.Length + "</color>", UIStyle.Gold, 26f, () =>
             {
                 Canvas canvas = GetComponentInParent<Canvas>();
                 if (canvas != null) AchievementsMenu.Show(canvas.rootCanvas, template, Rebuild);
             });
-        UIKit.Stretch((RectTransform)achievements.transform, Vector2.zero, new Vector2(LeftSide, 0.16f));
+        UIKit.Stretch((RectTransform)achievements.transform, Vector2.zero, new Vector2(LeftSide * 0.49f, 0.16f));
         UIStyle.AddIcon(achievements, "Achievements", UIStyle.Gold);
+
+        bool waiting = FallenSelf.TryFriend(out Fallen friend);
+        Button code = UIStyle.NewButton(content, template,
+            "FRIEND'S CODE\n<color=#B0A99D>" + (waiting ? friend.name + " is coming" : "Meet their zombie") + "</color>", UIStyle.Blood, 26f, EnterCode);
+        UIKit.Stretch((RectTransform)code.transform, new Vector2(LeftSide * 0.51f, 0f), new Vector2(LeftSide, 0.16f));
+        UIStyle.AddIcon(code, "Outbreak", UIStyle.Blood);
     }
 
     // how much of the width the player's own half takes; the stats have the rest
@@ -92,8 +102,34 @@ public class ProfileMenu : MonoBehaviour
     void EditName()
     {
         if (!TouchScreenKeyboard.isSupported) return;
+        typingCode = false;
         keyboard = TouchScreenKeyboard.Open(PlayerProfile.Name, TouchScreenKeyboardType.Default, false, false, false, false,
             "Survivor name", PlayerProfile.MaxNameLength);
+    }
+
+    // ---------- A friend's code ----------
+
+    void EnterCode()
+    {
+        if (!TouchScreenKeyboard.isSupported) return;
+        typingCode = true;
+        // already copied from the message? then it only needs confirming
+        string copied = GUIUtility.systemCopyBuffer;
+        if (!ShareChallenge.TryReadFallen(copied, out _)) copied = string.Empty;
+        keyboard = TouchScreenKeyboard.Open(copied, TouchScreenKeyboardType.Default, false, false, false, false, "OAR-XXXXXXXX", 0);
+    }
+
+    // what to say about it at the top of the screen
+    static string TakeCode(string text)
+    {
+        if (!ShareChallenge.TryReadFallen(text, out Fallen friend))
+        {
+            GameAudio.Play(GameAudio.DryFire, 0.7f);
+            return "That code doesn't work. Check it and try again.";
+        }
+        FallenSelf.SaveFriend(friend);
+        GameAudio.Play(GameAudio.PowerUp, 0.7f, 0.7f);
+        return friend.name + " will find you in your next fight";
     }
 
     // ---------- Avatar ----------
