@@ -131,7 +131,7 @@ public class MissionBoard : MonoBehaviour
             row.claim.targetGraphic.enabled = claimable || swappable;
             row.claim.transform.Find("Rim").gameObject.SetActive(claimable || swappable);
             row.claimLabel.text = mission.claimed ? "DONE" : mission.Complete ? "CLAIM" : swappable ? "SWAP" : Mathf.FloorToInt(100f * mission.progress / mission.target) + "%";
-            if (!claimable) row.claimLabel.color = mission.claimed ? UIStyle.Toxic : UIStyle.Dim;
+            if (!claimable) row.claimLabel.color = mission.claimed ? UIStyle.Toxic : swappable ? UIStyle.Bone : UIStyle.Dim;
         }
     }
 

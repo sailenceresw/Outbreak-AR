@@ -21,6 +21,8 @@ In the editor, press Play. For a phone, use Build > Android APK, test ads and sh
 
 There are no ads during a fight or a story scene, no banners over the camera, and no random boxes. The pacing is in `AdRules.cs`.
 
+Outbreak > Store setup in the Unity menu lists every step below, what is already done, and does the ones a button can do.
+
 ## Set up purchases
 
 1. Window > Package Manager > Unity Registry > In-App Purchasing > Install. Version 5 or newer.
@@ -50,6 +52,6 @@ Never tap your own real ads. Google closes accounts for it. Tester builds always
 
 ## Before publishing
 
-- Google Play needs a privacy policy page, the Data safety form (ads collect device identifiers), the "contains ads" box ticked, and an age rating.
+- Google Play needs a privacy policy page (`docs/privacy-policy.md` is written, and has to be put on a web address), the Data safety form (ads collect device identifiers), the "contains ads" box ticked, and an age rating.
 - New apps must target Android 16 (API 36). The project already does.
 - Purchases are checked by the phone's shop, not by a server. A server check is worth adding once there is money to protect.

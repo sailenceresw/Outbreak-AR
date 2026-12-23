@@ -15,6 +15,7 @@ public static class Earning
         if (purchases != null)
         {
             purchases.Granted += Products.Grant;
+            purchases.Granted += (id, paid) => { if (paid) Track.Event("bought", "product", id); };
             purchases.Begin(Array.ConvertAll(Products.All, product => (product.id, product.kept)));
         }
     }
@@ -40,7 +41,8 @@ public static class Earning
     // "WATCH AD" on the button only when there is one to watch
     public static string RewardLabel(string label) => Products.HasPro ? label : label + "\n<size=62%>Watch an ad</size>";
 
-    public static void Reward(Action earned)
+    // place: where the offer was, for the play report
+    public static void Reward(Action earned, string place)
     {
         if (Products.HasPro)
         {
@@ -53,6 +55,7 @@ public static class Earning
         {
             Quiet(false);
             AdRules.AdShown(Time.realtimeSinceStartup);
+            Track.Event("reward_ad", "place", place, "watched", watched);
             if (watched) earned();
         });
     }
@@ -73,6 +76,7 @@ public static class Earning
         {
             Quiet(false);
             AdRules.AdShown(Time.realtimeSinceStartup);
+            Track.Event("full_ad", "level", GameProgress.UnlockedLevel + 1);
             next();
         });
     }

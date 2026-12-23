@@ -372,7 +372,10 @@ public class HomeScreen : MonoBehaviour
         settingsPanel = panel.gameObject;
         RectTransform cardRect = UIKit.Header(panel, template, "SETTINGS", () => Destroy(settingsPanel), out _);
 
-        SettingRows rows = new SettingRows(cardRect, template, 5);
+        // up to eleven of them, depending on which kits are installed
+        bool ads = MoneyServices.Ads != null && MoneyServices.Ads.HasPrivacyChoices;
+        int count = 8 + (Earning.HasShop ? 1 : 0) + (ads ? 1 : 0) + (Track.Possible ? 1 : 0);
+        SettingRows rows = new SettingRows(cardRect, template, Mathf.Max(5, (count + 1) / 2));
         rows.Switch("Sound", "Sound", "Music, zombies and guns", () => GameSettings.Sound, on => GameSettings.Sound = on);
         rows.Switch("Vibration", "Vibration", "Felt when you're hit", () => GameSettings.Vibration, on =>
         {
@@ -400,7 +403,8 @@ public class HomeScreen : MonoBehaviour
                 });
             });
         }
-        if (MoneyServices.Ads != null && MoneyServices.Ads.HasPrivacyChoices)
+        if (Track.Possible) rows.Switch("Missions", "Play report", "Crashes and levels. Never who you are", () => Track.Allowed, Track.Allow);
+        if (ads)
             rows.Action("Profile", "Ad choices", "What ads may use about you", "CHANGE", UIStyle.Steel, _ => MoneyServices.Ads.ShowPrivacyChoices());
         bool sure = false;
         rows.Action("Outbreak", "Reset progress", "Erases this phone's save. Purchases stay", "ERASE", UIStyle.Blood, note =>

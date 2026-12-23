@@ -173,6 +173,7 @@ public class GameControllerScript : MonoBehaviour
         IdleGuard.Attach(this);
         AutoQuality.Attach(this);
 
+        Track.Begin();
         Earning.Begin();
         Earning.BeginAds();
         Reminder.Renew();
