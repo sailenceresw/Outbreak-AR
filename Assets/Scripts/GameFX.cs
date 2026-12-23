@@ -3,7 +3,7 @@ using UnityEngine;
 // Particle effects and textures built at runtime from one shared particle material.
 public static class GameFX
 {
-    static Material particleMaterial;
+    static Material particleMaterial, solidMaterial;
     static Texture2D whiteTexture, ringTexture, arrowTexture, vignetteTexture, topShadeTexture;
     static Texture2D[] splatTextures;
     static Sprite whiteSprite, ringSprite, arrowSprite;
@@ -15,6 +15,16 @@ public static class GameFX
             if (particleMaterial == null) particleMaterial = Resources.Load<Material>("FX/FX_Particle");
             return particleMaterial;
         }
+    }
+
+    // a shape made with CreatePrimitive gets Unity's built-in default material, which has no shader in a
+    // URP phone build and draws bright pink; this gives it a plain URP Lit one (colour it with _BaseColor)
+    public static GameObject Solid(GameObject shape)
+    {
+        if (solidMaterial == null) solidMaterial = Resources.Load<Material>("FX/FX_Solid");
+        Renderer renderer = shape.GetComponent<Renderer>();
+        if (renderer != null && solidMaterial != null) renderer.sharedMaterial = solidMaterial;
+        return shape;
     }
 
     // ---------- Effects ----------
@@ -154,7 +164,7 @@ public static class GameFX
     // brass casing flicked out of the right side of the gun
     public static void ShellCasing(Vector3 position, Vector3 right, Vector3 up, bool shotgun)
     {
-        GameObject casing = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+        GameObject casing = Solid(GameObject.CreatePrimitive(PrimitiveType.Cylinder));
         casing.name = "FX Casing";
         Object.Destroy(casing.GetComponent<Collider>());
         casing.transform.position = position;

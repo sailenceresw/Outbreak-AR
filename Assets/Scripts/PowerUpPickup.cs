@@ -41,7 +41,7 @@ public class PowerUpPickup : MonoBehaviour
 
     public static PowerUpPickup Spawn(PowerUpType type, Vector3 position)
     {
-        GameObject orb = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        GameObject orb = GameFX.Solid(GameObject.CreatePrimitive(PrimitiveType.Sphere));
         orb.name = "PowerUp " + type;
         orb.transform.position = position;
         orb.transform.localScale = Vector3.one * 0.22f;

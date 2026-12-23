@@ -102,6 +102,8 @@ public class StoryPlayer : MonoBehaviour
         Canvas canvas = gameObject.AddComponent<Canvas>();
         canvas.renderMode = RenderMode.ScreenSpaceOverlay;
         canvas.sortingOrder = 40;
+        // TextMesh Pro reads each letter's size from these; the scene's canvas passes them too
+        canvas.additionalShaderChannels = AdditionalCanvasShaderChannels.TexCoord1 | AdditionalCanvasShaderChannels.Normal | AdditionalCanvasShaderChannels.Tangent;
         ScreenLayout.Apply(gameObject.AddComponent<CanvasScaler>());
         gameObject.AddComponent<GraphicRaycaster>();
         RectTransform root = (RectTransform)transform;

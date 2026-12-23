@@ -102,7 +102,6 @@ public static class UIStyle
             text.color = Color.white;
             text.fontStyle = FontStyles.Bold;
             text.characterSpacing = 4f;
-            AddTextShadow(text);
         }
         foreach (Text text in button.GetComponentsInChildren<Text>(true))
         {
@@ -110,32 +109,6 @@ public static class UIStyle
             text.color = Color.white;
             text.fontStyle = FontStyle.Bold;
         }
-    }
-
-    // a dark underlay under button text, so it stays readable on the brighter faces
-    // one shadowed copy per font material, shared by every label so they still draw together
-    static readonly System.Collections.Generic.Dictionary<Material, Material> shadowed = new System.Collections.Generic.Dictionary<Material, Material>();
-
-    static void AddTextShadow(TMP_Text text)
-    {
-        Material shared = text.fontSharedMaterial;
-        if (shared == null || shadowed.ContainsValue(shared)) return;
-        if (!shadowed.TryGetValue(shared, out Material material))
-        {
-            material = null;
-            if (shared.HasProperty(ShaderUtilities.ID_UnderlayColor))
-            {
-                material = new Material(shared) { name = shared.name + " (shadow)" };
-                material.EnableKeyword(ShaderUtilities.Keyword_Underlay);
-                material.SetColor(ShaderUtilities.ID_UnderlayColor, new Color(0f, 0f, 0f, 0.6f));
-                material.SetFloat(ShaderUtilities.ID_UnderlayOffsetX, 0.4f);
-                material.SetFloat(ShaderUtilities.ID_UnderlayOffsetY, -0.4f);
-                material.SetFloat(ShaderUtilities.ID_UnderlaySoftness, 0.2f);
-                material.SetFloat(ShaderUtilities.ID_UnderlayDilate, 0f);
-            }
-            shadowed[shared] = material;
-        }
-        if (material != null) text.fontSharedMaterial = material;
     }
 
     // a round, see-through fight button: a big icon with a small name under it

@@ -216,7 +216,7 @@ public class StoryItem : MonoBehaviour
         root.transform.position = floor;
         root.transform.rotation = Quaternion.LookRotation(-facing) * Quaternion.Euler(0f, Random.Range(-30f, 30f), 0f);
 
-        GameObject item = model != null ? Instantiate(model, root.transform) : GameObject.CreatePrimitive(PrimitiveType.Cube);
+        GameObject item = model != null ? Instantiate(model, root.transform) : GameFX.Solid(GameObject.CreatePrimitive(PrimitiveType.Cube));
         if (model == null)
         {
             item.transform.SetParent(root.transform, false);

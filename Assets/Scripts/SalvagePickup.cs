@@ -30,7 +30,7 @@ public class SalvagePickup : MonoBehaviour
     {
         Preload();
         GameObject model = models[(int)type];
-        GameObject item = model != null ? Instantiate(model) : GameObject.CreatePrimitive(PrimitiveType.Cube);
+        GameObject item = model != null ? Instantiate(model) : GameFX.Solid(GameObject.CreatePrimitive(PrimitiveType.Cube));
         item.name = "Salvage " + type;
         item.transform.position = floor;
         item.transform.rotation = Quaternion.Euler(0f, Random.Range(0f, 360f), 0f);

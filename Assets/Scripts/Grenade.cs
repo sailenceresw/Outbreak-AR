@@ -16,7 +16,7 @@ public class Grenade : MonoBehaviour
 
     public static Grenade Throw(Vector3 from, Vector3 target, float flightTime, Action<Vector3> onExplode)
     {
-        GameObject go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        GameObject go = GameFX.Solid(GameObject.CreatePrimitive(PrimitiveType.Sphere));
         go.name = "Grenade";
         // damage comes from the blast radius, so the shell must not block shots
         Destroy(go.GetComponent<Collider>());

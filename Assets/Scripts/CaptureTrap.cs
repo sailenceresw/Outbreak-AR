@@ -21,7 +21,7 @@ public class CaptureTrap : MonoBehaviour
     public static void Throw(Vector3 from, ZombieController target, float catchChance,
         System.Action<ZombieController, bool> onResult)
     {
-        GameObject go = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+        GameObject go = GameFX.Solid(GameObject.CreatePrimitive(PrimitiveType.Cylinder));
         go.name = "CaptureTrap";
         Destroy(go.GetComponent<Collider>());
         go.transform.position = from;
