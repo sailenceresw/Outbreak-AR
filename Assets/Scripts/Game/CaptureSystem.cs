@@ -84,7 +84,7 @@ public class CaptureSystem : GameSystem
         LifetimeStats.Add(Stat.Catches);
         if (zombie.IsMutant) LifetimeStats.Add(Stat.MutantsCaught);
         MissionSystem.Report(MissionType.CatchZombies);
-        if (zombie.IsMutant || zombie.Type == ZombieType.Spitter || zombie.Type == ZombieType.Brute)
+        if (zombie.IsMutant || ZombieDex.Get(zombie.Type).rarity >= Rarity.Rare)
         {
             MissionSystem.Report(MissionType.CatchRare);
         }

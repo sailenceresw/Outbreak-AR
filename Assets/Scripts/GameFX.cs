@@ -29,18 +29,19 @@ public static class GameFX
 
     static readonly System.Collections.Generic.Dictionary<string, GameObject> models = new System.Collections.Generic.Dictionary<string, GameObject>();
 
-    // a Blender model from Resources/FX/Models (Tools~/Blender/fx.py), under a plain parent with the model's
-    // middle at the parent's origin, so it spins about its middle; null when the model is missing
+    // a Blender model from Resources/FX/Models (Tools~/Blender/fx.py), or from another Resources folder when
+    // the name has one ("ZombieGear/RiotVest"), under a plain parent with the model's middle at the parent's
+    // origin, so it spins about its middle; null when the model is missing
     public static GameObject NewModel(string name)
     {
         if (!models.TryGetValue(name, out GameObject prefab))
         {
-            prefab = Resources.Load<GameObject>("FX/Models/" + name);
+            prefab = Resources.Load<GameObject>(name.Contains("/") ? name : "FX/Models/" + name);
             models[name] = prefab;
         }
         if (prefab == null) return null;
 
-        GameObject root = new GameObject(name);
+        GameObject root = new GameObject(prefab.name);
         GameObject shape = Object.Instantiate(prefab, root.transform, false);
         foreach (Collider collider in shape.GetComponentsInChildren<Collider>()) Object.Destroy(collider);
         Bounds bounds = new Bounds();

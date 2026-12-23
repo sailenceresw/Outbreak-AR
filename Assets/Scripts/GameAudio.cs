@@ -11,7 +11,7 @@ public static class GameAudio
     static readonly System.Random noiseRandom = new System.Random(1234);
 
     static AudioClip heartbeat, hitMarker, killMarker, dryFire, pickup, powerUp, siren, fanfare, impact, explosion, throwWhoosh;
-    static AudioClip footstep, ambience, spit, acidSplash, radio, twang;
+    static AudioClip footstep, ambience, spit, acidSplash, radio, twang, shriek;
 
     // a radio opening: a short burst of static and a click-beep
     public static AudioClip Radio => radio != null ? radio : radio = Build("Radio", 0.32f, t =>
@@ -97,6 +97,15 @@ public static class GameAudio
         + Mathf.Sin(TwoPi * 330f * t) * Mathf.Exp(-t * 16f) * 0.25f
         + Noise() * Mathf.Exp(-t * 12f) * 0.25f * Mathf.Clamp01(t * 30f));
 
+    // a screamer's shriek: a wavering high cry over a raw, breathy rasp
+    public static AudioClip Shriek => shriek != null ? shriek : shriek = Build("Shriek", 1.3f, t =>
+    {
+        float envelope = Mathf.Clamp01(t * 10f) * Mathf.Clamp01((1.3f - t) * 3f);
+        float pitch = 820f + 140f * t + 60f * Mathf.Sin(TwoPi * 6.5f * t);
+        float cry = Mathf.Sin(TwoPi * pitch * t) + 0.45f * Mathf.Sin(TwoPi * pitch * 2.01f * t);
+        return (cry * 0.55f + Noise() * 0.5f) * envelope;
+    });
+
     // acid sizzle on impact
     public static AudioClip AcidSplash => acidSplash != null ? acidSplash : acidSplash = Build("AcidSplash", 0.7f, t =>
         Noise() * Mathf.Exp(-t * 5f) * (0.5f + 0.5f * Mathf.Abs(Mathf.Sin(TwoPi * 90f * t)))
@@ -108,7 +117,7 @@ public static class GameAudio
         Func<AudioClip>[] clips =
         {
             () => Footstep, () => HitMarker, () => KillMarker, () => DryFire, () => Impact, () => Explosion, () => Throw,
-            () => Heartbeat, () => Pickup, () => PowerUp, () => Siren, () => Fanfare, () => Spit, () => AcidSplash, () => Twang,
+            () => Heartbeat, () => Pickup, () => PowerUp, () => Siren, () => Fanfare, () => Spit, () => AcidSplash, () => Twang, () => Shriek,
         };
         foreach (Func<AudioClip> clip in clips)
         {

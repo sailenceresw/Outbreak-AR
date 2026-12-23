@@ -250,6 +250,12 @@ public class SpawnManager : GameSystem
         float roll = Random.value;
         float threshold = level.bruteChance;
         if (roll < threshold) return ZombieType.Brute;
+        threshold += level.riotChance;
+        if (roll < threshold) return ZombieType.Riot;
+        threshold += level.bloaterChance;
+        if (roll < threshold) return ZombieType.Bloater;
+        threshold += level.screamerChance;
+        if (roll < threshold) return ZombieType.Screamer;
         threshold += level.spitterChance;
         if (roll < threshold) return ZombieType.Spitter;
         threshold += level.crawlerChance;
@@ -298,6 +304,12 @@ public class SpawnManager : GameSystem
         // rare glowing mutants of the catchable kinds; map sites are where they gather
         float chance = encounter != null ? encounter.mutantChance : Game.mutantChance;
         if (ZombieDex.Get(type).catchable && Random.value < chance) zombie.MakeMutant();
+        // the first one ever met gets a warning and a tip
+        DexEntry entry = ZombieDex.Get(type);
+        if (ZombieDex.Seen(type) == 0 && entry.type == type && entry.tip.Length > 0 && Hud != null)
+        {
+            Hud.ShowBanner("NEW: " + entry.name.ToUpper(), entry.tip, 2.5f);
+        }
         ZombieDex.RecordSeen(type);
 
         aliveZombies.Add(zombie);

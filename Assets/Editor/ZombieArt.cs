@@ -32,6 +32,9 @@ public static class ZombieArt
         new Portrait { type = ZombieType.Crawler, model = "warzombie", state = "Crawl", time = 0.4f, tint = Realistic(new Color(0.78f, 0.74f, 0.72f)), rim = new Color(0.9f, 0.6f, 0.3f), turn = 35f },
         new Portrait { type = ZombieType.Spitter, model = "girl", state = "Scream", time = 0.55f, tint = Realistic(new Color(0.62f, 0.95f, 0.5f)), rim = new Color(0.5f, 1f, 0.3f), turn = 20f },
         new Portrait { type = ZombieType.Brute, model = "warzombie", state = "Attack", time = 0.3f, tint = Realistic(new Color(0.72f, 0.62f, 0.58f)), rim = new Color(1f, 0.55f, 0.2f), turn = -20f },
+        new Portrait { type = ZombieType.Riot, model = "warzombie", state = "Z_Walk1_InPlace 0", time = 0.3f, tint = Realistic(new Color(0.8f, 0.8f, 0.86f)), rim = new Color(0.4f, 0.6f, 1f), turn = 25f },
+        new Portrait { type = ZombieType.Bloater, model = "warzombie", state = "Idle", time = 0.5f, tint = Realistic(new Color(0.86f, 0.9f, 0.55f)), rim = new Color(0.6f, 1f, 0.2f), turn = 30f },
+        new Portrait { type = ZombieType.Screamer, model = "girl", state = "Scream", time = 0.5f, tint = Realistic(new Color(0.86f, 0.76f, 0.95f)), rim = new Color(0.8f, 0.5f, 1f), turn = 15f },
         new Portrait { type = ZombieType.Boss, model = "warzombie", state = "Scream", time = 0.6f, tint = Realistic(new Color(0.6f, 0.8f, 0.55f)), rim = new Color(1f, 0.15f, 0.1f), turn = 15f },
     };
 
@@ -76,6 +79,8 @@ public static class ZombieArt
         GameObject zombie = Object.Instantiate(model);
         zombie.transform.position = new Vector3(0f, -500f, 0f);
         zombie.transform.rotation = Quaternion.Euler(0f, 180f + portrait.turn, 0f);
+        // gear first, while the model is still in its rest pose (as in the game)
+        ZombieController.Dress(portrait.type, zombie.transform);
         foreach (Transform t in zombie.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = Layer;
 
         // pose it with the state's Mixamo clip, sampled the way the Animation window does in edit mode

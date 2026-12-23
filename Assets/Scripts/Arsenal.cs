@@ -118,7 +118,7 @@ public static class Arsenal
             range = 50f, falloffStart = 45f, recoilAngle = 22f, shake = 4f,
             startAmmo = 10, ammoPerCrate = 5, cost = 4200, requiredLevel = 18,
             soundPitch = 0.75f, soundVolume = 1f,
-            description = "One shot through three zombies. Cracks riot armour and drops a brute in two.",
+            description = "Five rounds that punch through three zombies. Drops a brute in two shots.",
         },
     };
 

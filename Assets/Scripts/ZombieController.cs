@@ -2,9 +2,11 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
-public enum ZombieType { Walker, Runner, Brute, Boss, Spitter, Crawler }
+// only ever add new kinds at the end
+public enum ZombieType { Walker, Runner, Brute, Boss, Spitter, Crawler, Riot, Bloater, Screamer }
 
-public class ZombieController : MonoBehaviour
+// the later kinds (Riot, Bloater, Screamer) are in ZombieKinds.cs
+public partial class ZombieController : MonoBehaviour
 {
     // zombies walk on an imaginary floor this far below the AR camera
     public const float CameraHeightAboveFloor = 1.25f;
@@ -292,6 +294,46 @@ public class ZombieController : MonoBehaviour
                 baseTint = new Color(0.62f, 0.95f, 0.5f, 1f);
                 nextSpitTime = Time.time + Random.Range(2.5f, 4f);
                 break;
+            case ZombieType.Riot:
+                DisplayName = "Riot";
+                moveState = "Z_Walk1_InPlace 0";
+                scale = 1.05f;
+                speedFactor = 0.8f;
+                MaxHealth = 150f;
+                damagePerSecond = 14f;
+                knockbackDistance = 0.06f;
+                ScoreValue = 275;
+                stepInterval = 0.6f;
+                stepPitch = 0.85f;
+                baseTint = new Color(0.8f, 0.8f, 0.86f, 1f);
+                break;
+            case ZombieType.Bloater:
+                DisplayName = "Bloater";
+                moveState = "Z_Walk1_InPlace 0";
+                scale = 1.12f;
+                speedFactor = 0.7f;
+                animSpeed = 0.85f;
+                MaxHealth = 110f;
+                damagePerSecond = 12f;
+                knockbackDistance = 0.02f;
+                ScoreValue = 250;
+                stepInterval = 0.7f;
+                stepPitch = 0.75f;
+                // jaundiced, stretched skin
+                baseTint = new Color(0.86f, 0.9f, 0.55f, 1f);
+                break;
+            case ZombieType.Screamer:
+                DisplayName = "Screamer";
+                moveState = "Z_Walk_InPlace";
+                speedFactor = 1.05f;
+                MaxHealth = 65f;
+                damagePerSecond = 7f;
+                ScoreValue = 225;
+                stepInterval = 0.45f;
+                stepPitch = 1.1f;
+                // bruised violet around the mouth and throat
+                baseTint = new Color(0.86f, 0.76f, 0.95f, 1f);
+                break;
             case ZombieType.Boss:
                 // the last one is Dinesh Karki, the story's patient zero, swollen by the fever but still himself
                 bool dinesh = finalBoss && modelPrefab != null && modelPrefab == FinalBossModel;
@@ -329,6 +371,7 @@ public class ZombieController : MonoBehaviour
         baseAnimSpeed = animSpeed;
         if (animator != null) animator.speed = animSpeed;
         SetTint(baseTint);
+        DressForType();
     }
 
     // realistic Mixamo characters in Resources/ZombieModels, when they've been added
@@ -373,6 +416,7 @@ public class ZombieController : MonoBehaviour
         {
             case ZombieType.Runner:
             case ZombieType.Spitter:
+            case ZombieType.Screamer:
                 return girl;
             case ZombieType.Walker:
                 return Random.value < 0.5f ? warzombie : girl;
@@ -700,6 +744,8 @@ public class ZombieController : MonoBehaviour
         if (animator != null) animator.speed = baseAnimSpeed * slow * (IsEnraged ? 1.4f : 1f);
 
         if (IsBoss) UpdateBoss(game);
+        // a screamer mid-shriek stands its ground
+        if (screaming) return;
         if (!aware && NoticesPlayer())
         {
             Notice();
@@ -707,6 +753,7 @@ public class ZombieController : MonoBehaviour
         }
         if (aware) MoveZombieTowardsCamera(slow);
         else Wander(slow);
+        if (aware && Type == ZombieType.Screamer) UpdateScreamer(game);
 
         // random groans keep the player on edge
         if (Time.time >= nextGroanTime)
@@ -869,6 +916,7 @@ public class ZombieController : MonoBehaviour
         if (isDead) return false;
 
         zombieHealth -= damage;
+        if (screaming) screamCut = true;
         StopCoroutine(nameof(HitFlash));
         StartCoroutine(nameof(HitFlash));
 
@@ -948,6 +996,7 @@ public class ZombieController : MonoBehaviour
         bool hitFromFront = Vector3.Dot(transform.forward, hitDirection) < 0f;
         PlayAnim(hitFromFront ? DieBackState : DieForwardState);
 
+        if (Type == ZombieType.Bloater) Burst();
         if (IsBoss) GameFX.Dust(transform.position, 3f);
         GameFX.BloodPool(transform.position, transform.localScale.x);
 

@@ -81,6 +81,7 @@ public class WeaponSystem : GameSystem
     const float SidearmNoise = 2.5f;
     const float HeavyNoise = 4.5f;
     const float SilentNoise = 0.6f;
+    float nextArmourHint;
     const float GrenadeNoise = 6f;
 
     protected override void OnBind()
@@ -466,6 +467,20 @@ public class WeaponSystem : GameSystem
 
     void ApplyHit(ZombieController zombie, float damage, Vector3 point, Vector3 direction, bool headshot)
     {
+        // a riot vest takes most of a body shot, with a spark and a clank, until it breaks
+        float soaked = zombie.SoakShot(damage, headshot);
+        if (soaked > 0f)
+        {
+            damage -= soaked;
+            GameFX.Sparkle(point, new Color(1f, 0.85f, 0.5f));
+            GameAudio.Play(GameAudio.DryFire, 0.7f, 0.6f);
+            if (!zombie.HasArmour) ShowMessage("ARMOUR BROKEN!", 1.2f, new Color(0.7f, 0.85f, 1f));
+            else if (Time.time >= nextArmourHint)
+            {
+                nextArmourHint = Time.time + 5f;
+                ShowMessage("Armoured! Aim for the head", 1.2f, new Color(0.7f, 0.85f, 1f));
+            }
+        }
         CurrentDamageSource = DamageSource.Gun;
         zombie.AddWound(point, direction);
         bool killed = zombie.TakeDamage(damage, direction);

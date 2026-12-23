@@ -70,7 +70,8 @@ public class PickupManager : GameSystem
     {
         if (!Flow.IsPlaying) return;
 
-        float dropChance = zombie.Type == ZombieType.Brute ? Game.bruteDropChance : Game.powerUpDropChance;
+        bool big = zombie.Type == ZombieType.Brute || zombie.Type == ZombieType.Riot;
+        float dropChance = big ? Game.bruteDropChance : Game.powerUpDropChance;
         if (!zombie.IsBoss && Random.value < dropChance)
         {
             PowerUpType type = (PowerUpType)Random.Range(0, 4);

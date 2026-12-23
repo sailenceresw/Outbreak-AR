@@ -24,6 +24,10 @@ public class LevelDefinition
     public float spitterChance;
     // fast, low crawlers you have to aim down at
     public float crawlerChance;
+    // the later kinds: armoured riot police, bursting bloaters, and screamers that call the horde
+    public float riotChance;
+    public float bloaterChance;
+    public float screamerChance;
     // periodic bursts of zombies with a siren warning
     public bool hordeEvents;
     public int bonusAmmo;
@@ -203,6 +207,18 @@ public static class LevelCatalog
             maxAlive = 6, runnerChance = 0.45f, bruteChance = 0.2f, spitterChance = 0.15f, bonusAmmo = 30,
         },
     };
+
+    // the later kinds join as the story goes on: bloaters from level 4, screamers from 7, riot police from 10
+    static LevelCatalog()
+    {
+        for (int i = 0; i < Levels.Length; i++)
+        {
+            LevelDefinition level = Levels[i];
+            if (i >= 3) level.bloaterChance = Mathf.Min(0.05f + (i - 3) * 0.003f, 0.08f);
+            if (i >= 6) level.screamerChance = Mathf.Min(0.04f + (i - 6) * 0.002f, 0.06f);
+            if (i >= 9) level.riotChance = Mathf.Min(0.06f + (i - 9) * 0.004f, 0.1f);
+        }
+    }
 
     // first level of each chapter scene, in build order
     static readonly int[] ChapterFirstLevels = { 0, 4 };
