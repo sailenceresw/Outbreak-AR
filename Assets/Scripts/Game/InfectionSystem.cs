@@ -267,6 +267,7 @@ public class InfectionSystem : GameSystem
         else if (fallenKind == Kind.Own) FallenSelf.ClearOwn();
         PlayerProfile.AddSupply(FallenSupply);
         Weapons.AddAmmo(Game.lowAmmoThreshold * 2);
-        ShowMessage((fallenKind == Kind.Own ? "YOU CAN REST NOW" : fallenKind == Kind.Friend ? "YOUR FRIEND CAN REST" : "SHE CAN REST NOW") + "\n<size=70%>+" + FallenSupply + " SP and their ammo</size>", 2.5f, UIStyle.Gold);
+        if (fallenKind == Kind.Visitor && StoryChoices.Farewell(zombie.DisplayName, out string speaker, out string line)) Game.Story.TrySay(speaker, line);
+        ShowMessage((fallenKind == Kind.Own ? "YOU CAN REST NOW" : fallenKind == Kind.Friend ? "YOUR FRIEND CAN REST" : zombie.DisplayName.ToUpper() + " CAN REST NOW") + "\n<size=70%>+" + FallenSupply + " SP and their ammo</size>", 2.5f, UIStyle.Gold);
     }
 }
