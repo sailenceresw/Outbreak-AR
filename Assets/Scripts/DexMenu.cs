@@ -113,7 +113,7 @@ public class DexMenu : MonoBehaviour
         rarity.characterSpacing = 4f;
 
         string stats = !entry.catchable ? (known ? "<color=#FFB040>Can't be trapped</color>" : string.Empty)
-            : "Caught  <b>" + caught + "</b>" + (mutants > 0 ? "\n<color=#C080FF>Mutant  x" + mutants + "</color>" : "\n<color=#555555>Mutant not found</color>");
+            : "Caught  <b>" + caught + "</b>" + (mutants > 0 ? "\n<color=#C080FF>Mutant  x" + mutants + "</color>" : "\n<color=#555555>Mutant not caught yet</color>");
         TMP_Text statsText = NewText(rect, stats, 18f, FontStyles.Normal, new Vector2(0.48f, 0.36f), new Vector2(0.97f, 0.6f));
         statsText.enableAutoSizing = true;
         statsText.fontSizeMin = 12f;

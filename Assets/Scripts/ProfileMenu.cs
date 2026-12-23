@@ -146,7 +146,7 @@ public class ProfileMenu : MonoBehaviour
 
     void BuildAvatarPicker()
     {
-        TMP_Text heading = NewText(content, "AVATAR  <size=70%><color=#888888>unlock more by owning guns and finding zombies</color></size>",
+        TMP_Text heading = NewText(content, "AVATAR  <size=70%><color=#888888>Unlock more by owning guns and finding zombies</color></size>",
             20f, FontStyles.Bold, new Vector2(0.045f, 0.625f), new Vector2(0.49f, 0.69f));
         heading.alignment = TextAlignmentOptions.MidlineLeft;
 

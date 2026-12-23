@@ -40,7 +40,7 @@ public static class ZombieDex
             description = "Police, turned on duty. The vest soaks body shots until it breaks. The visor is cracked.",
             tip = "Body armour: aim for the head, or throw a grenade" },
         new DexEntry { type = ZombieType.Boss, name = "Boss", rarity = Rarity.Legendary, catchable = false,
-            description = "The Brute King, and Dinesh Karki, Patient Zero. Too strong to trap." },
+            description = "The Brute King, the Commander and Dinesh Karki, Patient Zero. Too strong to trap." },
     };
 
     const string SeenPrefix = "Dex_Seen_";

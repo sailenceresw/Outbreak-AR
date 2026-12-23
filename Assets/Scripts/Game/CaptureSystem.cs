@@ -31,7 +31,7 @@ public class CaptureSystem : GameSystem
         if (Inventory.Count(ItemId.Trap) <= 0)
         {
             GameAudio.Play(GameAudio.DryFire, 0.8f, 1.3f);
-            ShowMessage("No traps left! Get more in the shop");
+            ShowMessage("No traps left! Craft or buy more in SHOP & CRAFT");
             return;
         }
 

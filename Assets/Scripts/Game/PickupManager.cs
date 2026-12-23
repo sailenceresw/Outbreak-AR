@@ -108,7 +108,7 @@ public class PickupManager : GameSystem
         {
             PlayerPrefs.SetInt(HintKey, 1);
             PlayerPrefs.Save();
-            ShowMessage("+1 " + Salvage.Name(type).ToUpper() + "\nMake things with it: Arsenal > Workbench", 3.5f);
+            ShowMessage("+1 " + Salvage.Name(type).ToUpper() + "\nCraft with it: SHOP & CRAFT > WORKBENCH", 3.5f);
         }
         else ShowMessage("+1 " + Salvage.Name(type).ToUpper() + "  (" + Salvage.Count(type) + ")");
     }

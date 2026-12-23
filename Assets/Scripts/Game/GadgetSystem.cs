@@ -64,7 +64,7 @@ public class GadgetSystem : GameSystem
         ItemId id = Selected;
         if (!Inventory.Use(id))
         {
-            ShowMessage("No gadgets left. Make them at the workbench", 1.8f, new Color(1f, 0.6f, 0.1f));
+            ShowMessage("No gadgets left. Craft or buy more in SHOP & CRAFT", 1.8f, new Color(1f, 0.6f, 0.1f));
             GameAudio.Play(GameAudio.DryFire, 0.8f);
             return;
         }

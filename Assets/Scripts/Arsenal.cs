@@ -100,7 +100,7 @@ public static class Arsenal
             range = 40f, falloffStart = 30f, pierceCount = 1, recoilAngle = 14f, shake = 3f,
             startAmmo = 18, ammoPerCrate = 10, cost = 3200, requiredLevel = 12,
             soundPitch = 0.9f, soundVolume = 0.85f,
-            description = "Precise high-caliber shots pierce one zombie and deal 3x headshot damage.",
+            description = "Precise high-calibre shots pierce one zombie and deal 3x headshot damage.",
         },
         new WeaponDefinition
         {
