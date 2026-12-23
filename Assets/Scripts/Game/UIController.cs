@@ -86,7 +86,7 @@ public class UIController : GameSystem
     // the fight's buttons go away when a run ends
     void OnStateChanged(GameState state)
     {
-        if (state != GameState.Won && state != GameState.Lost) return;
+        if (state != GameState.Won && state != GameState.Lost && state != GameState.Turned) return;
         SetActiveSafe(Game.shootButton, false);
         SetActiveSafe(leftFireButton, false);
         SetActiveSafe(swapButton, false);
@@ -95,7 +95,7 @@ public class UIController : GameSystem
         SetActiveSafe(gadgetButton, false);
         SetActiveSafe(reloadButton, false);
         SetActiveSafe(aimButton, false);
-        if (state == GameState.Lost) SetActiveSafe(Game.gun, false);
+        if (state == GameState.Lost || state == GameState.Turned) SetActiveSafe(Game.gun, false);
     }
 
     // ---------- Setup ----------
@@ -105,6 +105,8 @@ public class UIController : GameSystem
     {
         Canvas scene = SceneCanvas;
         if (scene != null) ScreenLayout.Apply(scene.rootCanvas.GetComponent<CanvasScaler>());
+        // before anything is copied from it, so every label in the game gets the same font
+        UIStyle.ApplyFont(Game.playerHealthText);
         PlaceShootButton();
         CreateSwapButton();
         CreateLeftFireButton();
@@ -186,8 +188,8 @@ public class UIController : GameSystem
 
         SetActiveSafe(leftFireButton, Game.shootButton != null && Game.shootButton.activeSelf);
 
-        // the HUD belongs to fights; the home and scan screens stay clean
-        if (Hud != null) Hud.SetVisible(state != GameState.Intro && state != GameState.Scanning);
+        // the HUD belongs to fights; the home and scan screens stay clean, and a zombie has no use for it
+        if (Hud != null) Hud.SetVisible(state != GameState.Intro && state != GameState.Scanning && state != GameState.Turned && state != GameState.Night);
 
         // the home screen has its own missions button; this one is for the end-of-run screens
         bool runOver = state == GameState.Lost || state == GameState.Won;
@@ -245,12 +247,14 @@ public class UIController : GameSystem
         {
             bool bossAlive = Spawner.BossAlive;
             bool hordeActive = Spawner.HordeActive;
-            float targetPitch = state == GameState.Lost ? 0.6f
+            float targetPitch = state == GameState.Lost || state == GameState.Turned ? 0.6f
                 : bossAlive ? 1.12f
-                : hordeActive ? 1.06f
+                : Game.Thrill.Rushing ? 1.14f
+                : hordeActive || Game.Thrill.Peaking ? 1.06f
                 : Pickups.CryoActive ? 0.85f
                 : 1f;
-            float targetVolume = state == GameState.Lost ? baseMusicVolume * 0.5f
+            float targetVolume = state == GameState.Night ? 0f
+                : state == GameState.Lost || state == GameState.Turned ? baseMusicVolume * 0.5f
                 : bossAlive || hordeActive ? Mathf.Min(baseMusicVolume * 1.3f, 1f)
                 : baseMusicVolume;
             // people are talking
@@ -321,7 +325,7 @@ public class UIController : GameSystem
             {
                 shownOtherWeapon = other;
                 shownOtherRounds = otherRounds;
-                swapButtonLabel.text = other.name.ToUpper() + "\n<size=150%>" + otherRounds + "</size>";
+                swapButtonLabel.text = ShortGunName(other) + "\n<size=150%>" + otherRounds + "</size>";
             }
         }
         if (reloadRing != null && reloadButton.activeSelf)
@@ -457,7 +461,7 @@ public class UIController : GameSystem
             homeScreen = HomeScreen.Show(canvas.rootCanvas, Game.playerHealthText,
                 () => Flow.ChooseLevel(GameProgress.UnlockedLevel), OpenMap, ShowLevelPicker,
                 Progression.OpenMissionBoard, OpenShop, OpenDex,
-                () => Scenes.StartEncounter(GameModes.Endless()), () => Scenes.StartEncounter(GameModes.Hunt()));
+                () => Scenes.StartEncounter(GameModes.Endless()), () => Scenes.StartEncounter(GameModes.Hunt()), OpenStore, Game.Night.Choose);
         }
         homeScreen.SetVisible(true);
     }
@@ -493,7 +497,10 @@ public class UIController : GameSystem
         DexMenu.Show(canvas.rootCanvas, Game.playerHealthText, null);
     }
 
-    void OpenShop()
+    void OpenShop() => OpenShop(false);
+    void OpenStore() => OpenShop(true);
+
+    void OpenShop(bool store)
     {
         Canvas canvas = SceneCanvas;
         if (canvas == null) return;
@@ -501,7 +508,7 @@ public class UIController : GameSystem
         {
             Weapons.LoadEquipped();
             RefreshHomeScreen();
-        });
+        }, store);
     }
 
     public void OpenPauseMenu()
@@ -522,7 +529,8 @@ public class UIController : GameSystem
         TMP_FontAsset font = playerHealthText.font;
         foreach (TMP_Text text in playerHealthText.canvas.rootCanvas.GetComponentsInChildren<TMP_Text>(true))
         {
-            if (text.font != font) text.font = font;
+            // titles keep their own
+            if (!UIStyle.IsGameFont(text.font)) text.font = font;
         }
     }
 
@@ -547,11 +555,17 @@ public class UIController : GameSystem
     {
         RectTransform parent = CanvasRoot();
         if (parent == null) return;
-        Button button = UIStyle.NewButton(parent, Game.playerHealthText, "HOME", UIStyle.Blood, 28f, Scenes.GoHome);
+        Button button = UIStyle.NewButton(parent, Game.playerHealthText, "HOME", UIStyle.Steel, 30f, () =>
+        {
+            // leaving the scan screen isn't the end of a fight
+            if (Flow.State == GameState.Scanning) Scenes.GoHome();
+            else Earning.Between(Scenes.GoHome);
+        });
         RectTransform rect = (RectTransform)button.transform;
         rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0f);
-        rect.sizeDelta = new Vector2(300f, 90f);
-        rect.anchoredPosition = new Vector2(-400f, 40f);
+        // HOME, the share button and MISSIONS fit side by side even on a 4:3 tablet
+        rect.sizeDelta = new Vector2(260f, 90f);
+        rect.anchoredPosition = new Vector2(-360f, 40f);
         homeButton = button.gameObject;
         homeButton.SetActive(false);
     }
@@ -580,13 +594,14 @@ public class UIController : GameSystem
     void StyleSceneButtons()
     {
         StyleFightButtons();
-        StyleButtonObject(missionsButton, UIStyle.Gold);
+        StyleButtonObject(missionsButton, UIStyle.Steel);
         StyleScanText();
 
         foreach (GameObject prompt in new[] { Game.greetingPrompt, Game.scanPrompt, Game.youLostPrompt, Game.youWonPrompt })
         {
             if (prompt == null) continue;
-            foreach (Button button in prompt.GetComponentsInChildren<Button>(true)) UIStyle.StyleButton(button, UIStyle.Toxic);
+            // START, RESTART: the one thing to do on these screens
+            foreach (Button button in prompt.GetComponentsInChildren<Button>(true)) UIStyle.Primary(button, UIStyle.Blood);
             foreach (Image image in prompt.GetComponentsInChildren<Image>(true))
             {
                 // dark backing panels, not the buttons we just styled
@@ -605,7 +620,7 @@ public class UIController : GameSystem
     // round and see-through, so the fight shows between the thumbs
     void StyleFightButtons()
     {
-        Color cyan = new Color(0.3f, 0.9f, 1f);
+        Color cyan = UIStyle.XP;
         StyleRound(Game.shootButton, UIStyle.Blood, "Ammo", "FIRE");
         StyleRound(leftFireButton, UIStyle.Blood, "Ammo", "FIRE");
         StyleRound(aimButton, UIStyle.Gold, "Fire", "AIM");
@@ -616,7 +631,7 @@ public class UIController : GameSystem
         if (Game.shootButton != null)
         {
             TMP_Text label = Game.shootButton.GetComponentInChildren<TMP_Text>(true);
-            if (label != null) label.fontSize = 24f;
+            if (label != null) label.fontSize = 28f;
         }
         if (aimButton != null)
         {
@@ -657,18 +672,22 @@ public class UIController : GameSystem
         if (swapButton != null)
         {
             UIStyle.StyleButton(swapButton.GetComponent<Button>(), UIStyle.Steel);
-            swapButton.GetComponent<Image>().color = new Color(0.05f, 0.06f, 0.06f, 0.6f);
+            swapButton.GetComponent<Image>().color = new Color(UIStyle.Ink.r, UIStyle.Ink.g, UIStyle.Ink.b, 0.6f);
         }
         if (swapButtonLabel != null)
         {
             swapButtonLabel.enableAutoSizing = false;
-            swapButtonLabel.fontSize = 13f;
+            swapButtonLabel.font = Game.playerHealthText != null ? Game.playerHealthText.font : swapButtonLabel.font;
+            swapButtonLabel.fontSize = 19f;
             swapButtonLabel.characterSpacing = 0f;
             swapButtonLabel.alignment = TextAlignmentOptions.Center;
             swapButtonLabel.textWrappingMode = TextWrappingModes.NoWrap;
             swapButtonLabel.overflowMode = TextOverflowModes.Truncate;
         }
     }
+
+    // "Pump Shotgun" is too long for the small box: its last word is enough beside the full name in the gun box
+    static string ShortGunName(WeaponDefinition weapon) => weapon.name.Substring(weapon.name.LastIndexOf(' ') + 1);
 
     static void StyleRound(GameObject target, Color accent, string icon, string label)
     {
@@ -706,7 +725,7 @@ public class UIController : GameSystem
     void CreateMissionsButton()
     {
         missionsButton = CloneShootButton("MissionsButton", Progression.OpenMissionBoard, new Vector2(0.5f, 0f),
-            new Vector2(400f, 40f), new Vector2(300f, 90f), "MISSIONS", out missionsButtonLabel);
+            new Vector2(360f, 40f), new Vector2(260f, 90f), "MISSIONS", out missionsButtonLabel);
         if (missionsButton != null)
         {
             Image background = missionsButton.GetComponent<Image>();

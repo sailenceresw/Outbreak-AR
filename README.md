@@ -67,9 +67,18 @@ Chapter 1 runs in `Level1.unity` and chapters 2-6 in `Level2.unity`. Levels foll
 
 **Modes**
 - Campaign: 24 levels over six chapters (above).
+- Night 1: the first night of the story, with no weapon. Something breathes behind your wall, then it is in your room. Hold still, get low, move slowly, and decide whether to open the door.
 - Endless: escalating waves with a short break between them; your ten best runs are kept.
 - Hunt: zombies hide around your real room. Follow the radar and their breathing; they wake when you get close, look straight at them or shoot.
 - World map: real GPS map with outbreak sites, boss nests and supply caches around you (rare caches at real parks), and rewards for walking.
+
+**Story in the fight**
+- Mira, Asha and the others notice what you do: near death, a long run of kills, the last zombie, a silence, coming back after dying. What they say depends on your choices and on how you behaved on the first night.
+- People you knew come through the fight with their names over their heads, and someone says goodbye to them.
+- The dead stop for a moment when they first reach you. The others start to notice.
+
+**Comfort**
+- Relaxed hold: rest the phone tilted down and the view levels itself, so nobody has to hold it up at eye level. It learns the angle between levels and never pulls at the aim. Switch in the settings.
 
 **Catching and the Zombie-dex**
 - Wound a zombie and throw a trap; the catch chance rises as it weakens. Rare glowing mutants.
@@ -85,6 +94,9 @@ Chapter 1 runs in `Level1.unity` and chapters 2-6 in `Level2.unity`. Levels foll
 
 **Story**
 - Every level opens and closes with a 3D scene: Mira, Suraj, Dr Rai and Dinesh talk, gesture and blink on seven small sets, with subtitles. Tap to move on, or SKIP. STORY on the home screen replays every scene unlocked so far.
+- You are a normal person at home, and dying is part of the story. At zero health you are bitten and have 60 seconds to find the antidote in your room. Too late and you turn: the room goes red, someone comes to help, and you tap HOLD ON to keep yourself from attacking them.
+- Six choices change what happens. A neighbour knocks on the first night; a friend asks you to lie; the company behind it all makes an offer. People remember, fights change, and there are five endings. YOUR STORY on the home screen shows what became of everyone.
+- Whoever you became comes back in a later fight with your name over their head. A friend can meet them too: CHALLENGE A FRIEND sends a code, and they enter it under PROFILE, FRIEND'S CODE.
 - To check the scenes without a phone, Tools > Outbreak > Preview Story Scenes draws every line of every scene into `Logs/StoryPreview`.
 
 **Enemies**
@@ -128,7 +140,7 @@ Keep the project outside OneDrive, Dropbox and other synced folders. Syncing cor
 
 ### Android build
 
-The build targets API 34 (Android 14) with a minimum of API 30. Build from the editor with **Build > Android APK**, or from the command line with Unity Hub open and signed in:
+The build targets API 36 (Android 16) with a minimum of API 30. Build from the editor with **Build > Android APK**, or from the command line with Unity Hub open and signed in:
 
 ```
 Unity.exe -batchmode -quit -projectPath . -buildTarget Android -executeMethod BuildAndroid.Build
@@ -142,6 +154,8 @@ On machines with 8 GB of RAM, set `BEE_BUILD_THREADS=3` first, or the native com
 |---|---|
 | `GameControllerScript` | Entry point in each scene: holds the inspector settings, adds the parts below and ticks them in order |
 | `Game/LevelFlowManager` | Game state, levels, objectives, Endless waves, win, lose and retry, score |
+| `Night/NightOne`, `Night/NightScreen` | The first night, scene by scene, and the little that is drawn over it |
+| `Night/Stalker`, `Night/StalkerMind` | The zombie that hunts by sound and sight, and the rules it follows (tested without Unity) |
 | `Game/SpawnManager` | Spawning with warnings, hordes, bosses, hunt placement |
 | `Game/WeaponSystem`, `Game/Magazine`, `Game/WeaponModels` | Ammo, reloading, firing, hit detection, grenades, aim, held gun models |
 | `Game/PlayerHealth`, `Game/PickupManager`, `Game/CaptureSystem`, `Game/HuntSystem` | Health, pickups and power-ups, traps, hunt radar |
@@ -158,8 +172,18 @@ On machines with 8 GB of RAM, set `BEE_BUILD_THREADS=3` first, or the native com
 | `HomeScreen`, `ShopMenu`, `MissionBoard`, `PauseMenu`, `LevelSelectMenu` | Runtime menus |
 | `GameHUD` | Health and ammo panels, crosshair, threat arrows, damage numbers, screen blood, boss bar, banners, results card |
 | `ARWorld`, `ARLighting` | Real floor, depth occlusion, light estimation and floor shadows |
-| `PostFX`, `GameFX`, `GameAudio`, `UIStyle` | Post-processing, particles, generated sound and UI style |
+| `UIStyle`, `UIKit`, `UIMotion` | Fonts, colours and shapes; the header, cards, bars and pips every menu is built from; press and opening motion |
+| `PostFX`, `GameFX`, `GameAudio` | Post-processing, particles and generated sound |
 | `Editor/BuildAndroid` | Command-line and menu Android build |
+| `Game/InfectionSystem`, `Game/Infection` | The bite, the hunt for the antidote and the fallen coming back; the rules behind them |
+| `Game/TurnedView` | The view from inside the zombie |
+| `FallenSelf`, `NameTag` | Who turned, kept until they are put to rest, and the name over their head |
+| `SmoothCamera` | Asks ARCore for a 60 fps camera picture where the phone has one, and logs the measured rate |
+| `Money/` | Ads, purchases and the store page. Works without any of the packages; see [docs/earning.md](docs/earning.md) |
+| `GunFinish` | Finishes for the guns |
+| `Game/ThrillSystem`, `Game/Thrill` | Waves of pressure, the blood rush and the lights going out; the rules behind them |
+| `LevelStars`, `NextUnlock` | Three stars a level, and what the player unlocks next |
+| `StoryChoices`, `StoryBoard` | The choices, everything they change, and the endings; the Your Story screen |
 | `StoryScript`, `StoryPlayer` | Who is in each story scene and where; plays it with subtitles, and the journal |
 | `StoryStage`, `StorySets`, `StoryActor` | A scene's camera and lights, the sets, and the people and zombies in it |
 | `Editor/StoryImporter`, `Editor/StoryPreview` | Import rules for the story characters, and pictures of every scene |
@@ -186,6 +210,7 @@ GitHub Actions runs these on every pull request (`.github/workflows/logic-tests.
 - Revolver, shotgun, SMG and rifle models: [Ultimate Gun Pack](https://quaternius.com) by Quaternius (CC0).
 - Story voices: spoken in Nepali by Google's Gemini speech voices (`gemini-3.8-flash-tts`). The words, how each line is spoken, and the scripts that make the recordings are in `Tools~/StoryVoices`.
 - Crowd in the panic scenes (`Assets/Resources/StorySounds`): the shouts are made with ten more Gemini voices; the screams are CC0 recordings from [Wikimedia Commons](https://commons.wikimedia.org/): "VOXScrm Man eaten by alligator; screams" (Sheb Wooley, USC), "ahhh" (UncleSigmund) and "Demonic Woman Scream" (nick121087). `Tools~/StoryVoices/crowd.js` mixes them.
+- Fonts: [Oswald](https://github.com/googlefonts/OswaldFont) and [Barlow Condensed](https://github.com/jpt/barlow), SIL Open Font License 1.1. The licence is in `Assets/Resources/Fonts/OFL.txt`.
 - Icons: [game-icons.net](https://game-icons.net) by Lorc, Delapouite, Skoll, sbed, Guard13007 and Zeromancer, licensed [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Per-icon credits are in `Assets/Resources/Icons/CREDITS.txt`.
 - Map tiles: © Esri, HERE, Garmin; map data © OpenStreetMap contributors.
 - The original zombie pack, the PT-9M pistol, the music and the gunshot sound are third-party assets owned by their respective creators.

@@ -61,7 +61,7 @@ public class StoryActor : MonoBehaviour
     // model, how tall next to the original, and whose clips and textures it uses
     static bool Casting(string character, out string gender, out float scale)
     {
-        gender = character == StoryScript.Mira || character == StoryScript.Asha ? "f_" : "m_";
+        gender = character == StoryScript.Mira || character == StoryScript.Asha || character == StoryScript.Kamala ? "f_" : "m_";
         // the two teenagers are a little shorter than the adults they were modelled as
         scale = character == StoryScript.Mira ? 0.92f : character == StoryScript.Suraj ? 0.96f : 1f;
         return System.Array.IndexOf(StoryScript.Characters, character) >= 0;
@@ -71,7 +71,8 @@ public class StoryActor : MonoBehaviour
     public static StoryActor Person(string character, Transform parent, Vector3 position, float turn, StoryPose pose,
         bool sad, bool infected, Shader shader)
     {
-        GameObject model = Load<GameObject>("StoryCharacters/" + character);
+        // Kamala is played by one of the townspeople
+        GameObject model = Load<GameObject>("StoryCharacters/" + (character == StoryScript.Kamala ? "Town1" : character));
         if (model == null || !Casting(character, out string gender, out float scale)) return null;
 
         StoryActor actor = Spawn(model, parent, position, turn, scale);
@@ -140,6 +141,13 @@ public class StoryActor : MonoBehaviour
         arriving = true;
         Act(gender + "run_fast_01");
         Run(place - transform.localRotation * Vector3.forward * distance, place, 4.7f, 0f, false);
+    }
+
+    // turns and runs, and is gone at the end of it
+    public void RunAway(Vector3 to)
+    {
+        Act(gender + "run_fast_01");
+        Run(transform.localPosition, to, 4f, 0f, false);
     }
 
     void KeepRunning(float step)

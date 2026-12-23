@@ -1,0 +1,35 @@
+{
+    "name": "Outbreak.Money.GoogleAds",
+    "references": [
+        "Outbreak.Money",
+        "GoogleMobileAds",
+        "GoogleMobileAds.Api",
+        "GoogleMobileAds.Core",
+        "GoogleMobileAds.Common",
+        "GoogleMobileAds.Ump",
+        "GoogleMobileAds.Ump.Api",
+        "GoogleMobileAds.Ump.Core"
+    ],
+    "includePlatforms": [
+        "Android",
+        "iOS",
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": false,
+    "defineConstraints": [
+        "OUTBREAK_GOOGLE_ADS",
+        "!UNITY_EDITOR"
+    ],
+    "versionDefines": [
+        {
+            "name": "com.google.ads.mobile",
+            "expression": "",
+            "define": "OUTBREAK_GOOGLE_ADS"
+        }
+    ],
+    "noEngineReferences": false
+}

@@ -75,6 +75,8 @@ public partial class ZombieController : MonoBehaviour
     float stunnedUntil;
     // degrees the body leans back after a hit, easing back to upright
     float flinch;
+    // which way the hit turned the body, -1 to 1
+    float flinchTwist;
     Quaternion modelRestRotation = Quaternion.identity;
     int woundCount;
     const int MaxWounds = 6;
@@ -95,6 +97,9 @@ public partial class ZombieController : MonoBehaviour
     float weavePhase;
     // attack: a short roar and wind-up before the first claw lands
     float attackReadyTime = -1f;
+    const float PauseSeconds = 1.1f;
+    bool hasPaused;
+    float pausedUntil;
     // spitter: keeps its distance and lobs acid
     float nextSpitTime;
     const float SpitterRange = 3.6f;
@@ -187,7 +192,7 @@ public partial class ZombieController : MonoBehaviour
         if (flinch > 0f && animator != null)
         {
             flinch = Mathf.MoveTowards(flinch, 0f, Time.deltaTime * 60f);
-            animator.transform.localRotation = modelRestRotation * Quaternion.Euler(-flinch, 0f, 0f);
+            animator.transform.localRotation = modelRestRotation * Quaternion.Euler(-flinch, flinch * flinchTwist, 0f);
         }
     }
 
@@ -680,6 +685,19 @@ public partial class ZombieController : MonoBehaviour
         shape.radius = 0.35f;
     }
 
+    // a survivor who turned, the player's own last self or a friend's: tougher, and named
+    public void MakeFallen(Fallen fallen, TMPro.TMP_FontAsset font)
+    {
+        DisplayName = fallen.name;
+        MaxHealth *= fallen.gaveIn ? 3.5f : 2.5f;
+        zombieHealth = MaxHealth;
+        ScoreValue *= 4;
+        baseTint = new Color(1f, 0.86f, 0.62f, 1f);
+        SetTint(baseTint);
+        float top = bodyCollider != null ? bodyCollider.center.y + bodyCollider.size.y * 0.5f : 1.8f;
+        NameTag.Attach(this, fallen.name, top + 0.18f, font);
+    }
+
     // pinned by a trap: stop moving and attacking until the trap decides
     public void BeginCapture()
     {
@@ -832,6 +850,23 @@ public partial class ZombieController : MonoBehaviour
 
         if (distance <= attackRange)
         {
+            // The first time it gets to the player it stops, head low, and its breath goes quiet. The whole story
+            // turns on why. It costs the zombie a moment and gives the player one.
+            if (!lured && !hasPaused && !IsBoss && !IsEnraged && Time.time >= rageUntil)
+            {
+                hasPaused = true;
+                pausedUntil = Time.time + PauseSeconds;
+                if (zombieAudioSource != null) zombieAudioSource.Stop();
+                GameControllerScript.Instance?.Living.OnPaused(this);
+            }
+            if (!lured && Time.time < pausedUntil)
+            {
+                PlayAnim(IdleState);
+                transform.position = position;
+                FaceCamera();
+                return;
+            }
+
             PlayAnim(attackState);
             // clawing at the decoy hurts nobody
             if (lured)
@@ -970,7 +1005,9 @@ public partial class ZombieController : MonoBehaviour
         // stagger: small zombies stop and rock back, the big ones barely notice
         float stagger = IsBoss ? 0.04f : Type == ZombieType.Brute ? 0.1f : 0.35f;
         staggerUntil = Mathf.Max(staggerUntil, Time.time + stagger);
-        flinch = Mathf.Max(flinch, IsBoss ? 3f : Type == ZombieType.Brute ? 6f : 10f);
+        flinch = Mathf.Max(flinch, IsBoss ? 4f : Type == ZombieType.Brute ? 9f : 17f);
+        // one shoulder thrown back, never the same twice running
+        flinchTwist = (flinchTwist > 0f ? -1f : 1f) * Random.Range(0.5f, 1.1f);
         // a real hit reaction for the smaller types (crawlers are already on the floor)
         if (!IsBoss && Type != ZombieType.Brute && Type != ZombieType.Crawler)
         {
@@ -1000,6 +1037,11 @@ public partial class ZombieController : MonoBehaviour
     public void Celebrate()
     {
         isCelebrating = true;
+    }
+
+    public void Resume()
+    {
+        isCelebrating = false;
     }
 
     // killed by a level event rather than by the player

@@ -24,7 +24,12 @@ public static class SupplyDrop
     // and walls. Tries a dozen; if none passes it takes the first, so a drop still comes.
     public static Vector3 FindSpot(Transform camera, out Vector3 facing)
     {
-        Vector3 forward = camera.forward;
+        return FindSpot(camera.position, camera.forward, 1.3f, 2.4f, out facing);
+    }
+
+    // the same in any direction from the player, between two distances
+    public static Vector3 FindSpot(Vector3 from, Vector3 forward, float near, float far, out Vector3 facing)
+    {
         forward.y = 0f;
         if (forward.sqrMagnitude < 0.01f) forward = Vector3.forward;
         forward.Normalize();
@@ -35,7 +40,7 @@ public static class SupplyDrop
             // start close to straight ahead and widen the search with each try
             float spread = 25f + i * 6f;
             Vector3 direction = Quaternion.Euler(0f, Random.Range(-spread, spread), 0f) * forward;
-            Vector3 spot = camera.position + direction * Random.Range(1.3f, 2.4f);
+            Vector3 spot = from + direction * Random.Range(near, far);
             spot.y = ARWorld.FloorY;
             if (i == 0)
             {

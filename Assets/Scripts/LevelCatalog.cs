@@ -36,6 +36,8 @@ public class LevelDefinition
     public string bossName;
     public string bossGoal;
 
+    public LevelDefinition Copy() => (LevelDefinition)MemberwiseClone();
+
     // the chances stack, so past 1 some kinds could never spawn: shrink them all alike, leaving a few walkers
     public void FitChances()
     {
