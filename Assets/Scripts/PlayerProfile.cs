@@ -33,6 +33,15 @@ public static class PlayerProfile
         return 100 + 50 * (level - 1);
     }
 
+    // XP still needed to reach a later level
+    public static int XPUntil(int target)
+    {
+        int level = LevelFromXP(TotalXP, out int intoLevel);
+        int needed = -intoLevel;
+        for (; level < target && level < MaxLevel; level++) needed += XPToNext(level);
+        return needed > 0 ? needed : 0;
+    }
+
     static int LevelFromXP(int xp, out int intoLevel)
     {
         int level = 1;

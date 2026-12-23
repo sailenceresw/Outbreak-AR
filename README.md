@@ -131,7 +131,7 @@ Keep the project outside OneDrive, Dropbox and other synced folders. Syncing cor
 
 ### Android build
 
-The build targets API 34 (Android 14) with a minimum of API 30. Build from the editor with **Build > Android APK**, or from the command line with Unity Hub open and signed in:
+The build targets API 36 (Android 16) with a minimum of API 30. Build from the editor with **Build > Android APK**, or from the command line with Unity Hub open and signed in:
 
 ```
 Unity.exe -batchmode -quit -projectPath . -buildTarget Android -executeMethod BuildAndroid.Build
@@ -170,6 +170,8 @@ On machines with 8 GB of RAM, set `BEE_BUILD_THREADS=3` first, or the native com
 | `SmoothCamera` | Asks ARCore for a 60 fps camera picture where the phone has one, and logs the measured rate |
 | `Money/` | Ads, purchases and the store page. Works without any of the packages; see [docs/earning.md](docs/earning.md) |
 | `GunFinish` | Finishes for the guns |
+| `Game/ThrillSystem`, `Game/Thrill` | Waves of pressure, the blood rush and the lights going out; the rules behind them |
+| `LevelStars`, `NextUnlock` | Three stars a level, and what the player unlocks next |
 | `StoryChoices`, `StoryBoard` | The choices, everything they change, and the endings; the Your Story screen |
 | `StoryScript`, `StoryPlayer` | Who is in each story scene and where; plays it with subtitles, and the journal |
 | `StoryStage`, `StorySets`, `StoryActor` | A scene's camera and lights, the sets, and the people and zombies in it |

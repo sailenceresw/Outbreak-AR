@@ -9,7 +9,6 @@ public static class BuildAndroid
 {
     const string OutputPath = "Builds/Android/OutbreakAR.apk";
     const string TestersPath = "Builds/Android/OutbreakAR-testers.apk";
-    const int PlayTarget = 36;
     const string BundlePath = "Builds/Android/OutbreakAR.aab";
 
     [MenuItem("Build/Android APK")]
@@ -30,18 +29,7 @@ public static class BuildAndroid
     [MenuItem("Build/Android App Bundle (Play Store)")]
     public static void BuildBundle()
     {
-        // Google Play takes nothing below Android 16 since 31 August 2026. Unity offers to install that SDK if it's
-        // missing. Builds for your own phone keep the project's setting.
-        AndroidSdkVersions before = PlayerSettings.Android.targetSdkVersion;
-        PlayerSettings.Android.targetSdkVersion = (AndroidSdkVersions)PlayTarget;
-        try
-        {
-            Run(BundlePath, true);
-        }
-        finally
-        {
-            PlayerSettings.Android.targetSdkVersion = before;
-        }
+        Run(BundlePath, true);
     }
 
     static void Run(string outputPath, bool appBundle, params string[] defines)

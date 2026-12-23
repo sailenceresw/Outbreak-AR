@@ -38,6 +38,9 @@ public class LevelFlowManager : GameSystem
     bool gotUp;
     bool levelChosen;
     int levelStartScore;
+    int levelStartShots, levelStartHits;
+    // stars just earned, for the banner
+    int newStars;
     float surviveTimeLeft;
     // sparing a boss: how long the player has held fire, and its health then
     float heldFire, sparedHealth;
@@ -223,6 +226,8 @@ public class LevelFlowManager : GameSystem
         string itemNote = isRetry ? string.Empty : Weapons.UseLevelStartItems();
 
         levelStartScore = Score;
+        levelStartShots = ShotsFired;
+        levelStartHits = ShotsHit;
         Weapons.SnapshotLevelStart();
 
         ZombiesKilled = 0;
@@ -501,7 +506,7 @@ public class LevelFlowManager : GameSystem
     // "LEVEL CLEARED" (or "CHAPTER COMPLETE") with the bonus; returns how long it stays up
     float ShowLevelClearedBanner(int healthBonus)
     {
-        const float seconds = 2.5f;
+        const float seconds = 3.6f;
         if (Hud == null) return seconds;
 
         // the story's chapters don't line up with scenes, so a chapter can end mid-scene
@@ -511,8 +516,36 @@ public class LevelFlowManager : GameSystem
         Hud.HideBoss();
         Hud.SetObjective(string.Empty);
         Hud.ShowBanner(chapterEnds ? "CHAPTER COMPLETE" : "LEVEL CLEARED",
-            "Health bonus  +" + healthBonus + "\nScore  " + Score.ToString("N0"), seconds);
+            "Score  " + Score.ToString("N0") + "   <color=#9A9A9A>health bonus " + healthBonus + "</color>" + StarLine() +
+            "\n<color=#78C2F2>" + NextUnlock.Line() + "</color>", seconds);
         return seconds;
+    }
+
+    // how many stars this level has now, and what the next one takes
+    string StarLine()
+    {
+        string next = LevelStars.Next(CurrentLevelIndex);
+        return "\n<color=#FFC832>" + LevelStars.Count(CurrentLevelIndex) + " of " + LevelStars.PerLevel + " stars" +
+            (newStars > 0 ? "  +" + newStars * LevelStars.SupplyPerStar + " SP" : string.Empty) + "</color>" +
+            (next != null ? "   <color=#9A9A9A>Next star: " + next + "</color>" : string.Empty);
+    }
+
+    // how near it was, when it was near; dying two zombies from the end is a reason to try again
+    string SoClose()
+    {
+        if (Progress < 0.6f) return string.Empty;
+        switch (Level.objective)
+        {
+            case LevelObjective.Survive:
+                return "   <color=#FFC832>" + Mathf.CeilToInt(Mathf.Max(surviveTimeLeft, 1f)) + " seconds from the end</color>";
+            case LevelObjective.Boss:
+                return Spawner.BossAlive ? "   <color=#FFC832>The boss had " + Mathf.CeilToInt(Spawner.Boss.HealthFraction * 100f) + "% left</color>" : string.Empty;
+            case LevelObjective.Endless:
+                return string.Empty;
+            default:
+                int left = Mathf.Max(Level.zombieCount - ZombiesKilled, 1);
+                return "   <color=#FFC832>" + (left == 1 ? "One zombie" : left + " zombies") + " from the end</color>";
+        }
     }
 
     // score, unlocks, missions, stats and XP for a cleared campaign level; returns the health bonus
@@ -524,6 +557,9 @@ public class LevelFlowManager : GameSystem
 
         GameProgress.SubmitLevelScore(CurrentLevelIndex, Score - levelStartScore);
         GameProgress.Unlock(CurrentLevelIndex + 1);
+        int shots = ShotsFired - levelStartShots;
+        newStars = LevelStars.Finish(CurrentLevelIndex, Player.Current / Mathf.Max(Player.Max, 1f), shots > 0 ? (ShotsHit - levelStartHits) / (float)shots : 1f);
+        PlayerProfile.AddSupply(newStars * LevelStars.SupplyPerStar);
 
         MissionSystem.Report(MissionType.ClearLevels);
         LifetimeStats.Add(Stat.LevelsCleared);
@@ -668,12 +704,14 @@ public class LevelFlowManager : GameSystem
             {
                 fell = "Fell at " + Level.title;
             }
+            if (Level.objective != LevelObjective.Endless) fell += SoClose();
             if (turned)
             {
-                fell = "Turned on level " + (CurrentLevelIndex + 1) + ": " + Level.title + "\n<size=80%><color=#FFC832>" +
+                fell = "Turned on level " + (CurrentLevelIndex + 1) + ": " + Level.title + SoClose() + "\n<size=80%><color=#FFC832>" +
                     (Game.Infection.Ending == TurnedEnding.GaveIn ? "You fed. You'll be stronger when you meet yourself."
                         : "You're still out there. Next time, you'll meet yourself.") + "</color></size>";
             }
+            else fell += "\n<size=80%><color=#78C2F2>" + NextUnlock.Line() + "</color></size>";
             Hud.ShowResults(turned ? "YOU TURNED" : "YOU DIED", new Color(0.93f, 0.17f, 0.11f), fell,
                 new GameHUD.ResultStat("Kills", RunKills.ToString("N0")),
                 new GameHUD.ResultStat("Accuracy", AccuracyPercent() + "%"),
@@ -766,6 +804,7 @@ public class LevelFlowManager : GameSystem
     public void RecordShot(bool hitZombie)
     {
         ShotsFired++;
+        Game.Thrill.OnShot();
         LifetimeStats.Add(Stat.ShotsFired, 1, false);
         if (hitZombie)
         {
@@ -791,7 +830,7 @@ public class LevelFlowManager : GameSystem
 
         Combo = Time.time - lastKillTime <= ComboWindow ? Mathf.Min(Combo + 1, MaxCombo) : 1;
         lastKillTime = Time.time;
-        AddScore(zombie.ScoreValue * Combo);
+        AddScore(zombie.ScoreValue * Combo * (Game.Thrill.Rushing ? 2 : 1));
         if (Combo >= 3) ShowMessage(Combo + "x COMBO!", 1.5f, new Color(1f, 0.55f, 0.15f));
 
         MissionSystem.Report(MissionType.KillZombies);

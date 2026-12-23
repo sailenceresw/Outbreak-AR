@@ -38,6 +38,8 @@ public class InfectionSystem : GameSystem
     bool InStory => Flow.Encounter == null && Flow.Level != null
         && Flow.Level.objective != LevelObjective.Endless && Flow.Level.objective != LevelObjective.Hunt;
 
+    public bool Bitten => clock.Running;
+
     // death here is followed by the zombie's side of it
     public bool CanTurn => InStory;
     public TurnedEnding Ending { get; private set; }

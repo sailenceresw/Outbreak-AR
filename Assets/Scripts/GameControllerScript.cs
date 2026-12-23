@@ -92,6 +92,7 @@ public class GameControllerScript : MonoBehaviour
     public HuntSystem Hunt { get; private set; }
     public FightStory Story { get; private set; }
     public InfectionSystem Infection { get; private set; }
+    public ThrillSystem Thrill { get; private set; }
 
     public GameState State => Flow.State;
     public bool IsPlaying => Flow.IsPlaying;
@@ -123,10 +124,11 @@ public class GameControllerScript : MonoBehaviour
         Hunt = gameObject.AddComponent<HuntSystem>();
         Story = gameObject.AddComponent<FightStory>();
         Infection = gameObject.AddComponent<InfectionSystem>();
+        Thrill = gameObject.AddComponent<ThrillSystem>();
 
         // bound in this order, which is also the order their event handlers run in
         // (a kill updates the score and combo before any power-up drops)
-        foreach (GameSystem system in new GameSystem[] { Scenes, Progression, Flow, Spawner, Pickups, Player, Weapons, Capture, Gadgets, UI, Coach, Hunt, Story, Infection })
+        foreach (GameSystem system in new GameSystem[] { Scenes, Progression, Flow, Spawner, Pickups, Player, Weapons, Capture, Gadgets, UI, Coach, Hunt, Story, Infection, Thrill })
         {
             system.Bind(this);
         }
@@ -196,6 +198,7 @@ public class GameControllerScript : MonoBehaviour
         if (Flow.IsPlaying)
         {
             LifetimeStats.AddPlayTime(Time.unscaledDeltaTime);
+            Thrill.Tick();
             Spawner.Tick();
             Pickups.Tick();
             Weapons.TickReserveAmmo();

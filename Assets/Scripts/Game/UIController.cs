@@ -249,7 +249,8 @@ public class UIController : GameSystem
             bool hordeActive = Spawner.HordeActive;
             float targetPitch = state == GameState.Lost || state == GameState.Turned ? 0.6f
                 : bossAlive ? 1.12f
-                : hordeActive ? 1.06f
+                : Game.Thrill.Rushing ? 1.14f
+                : hordeActive || Game.Thrill.Peaking ? 1.06f
                 : Pickups.CryoActive ? 0.85f
                 : 1f;
             float targetVolume = state == GameState.Lost || state == GameState.Turned ? baseMusicVolume * 0.5f

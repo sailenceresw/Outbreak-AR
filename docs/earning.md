@@ -53,5 +53,5 @@ Never tap your own real ads. Google closes accounts for it. Tester builds always
 ## Before publishing
 
 - Google Play needs a privacy policy page, the Data safety form (ads collect device identifiers), the "contains ads" box ticked, and an age rating.
-- New apps must target Android 16 (API 36). Build > Android App Bundle (Play Store) does this. Test that build on a phone, as it behaves slightly differently from the APK.
+- New apps must target Android 16 (API 36). The project already does.
 - Purchases are checked by the phone's shop, not by a server. A server check is worth adding once there is money to protect.

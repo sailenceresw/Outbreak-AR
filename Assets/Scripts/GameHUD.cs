@@ -103,6 +103,7 @@ public class GameHUD : MonoBehaviour
     float damageAlpha;
     float lowHealthAmount;
     float crosshairPunch;
+    Image rushRing;
     Color crosshairFlashColor = Color.white;
     float shakeAmount;
     Coroutine bannerRoutine;
@@ -159,6 +160,13 @@ public class GameHUD : MonoBehaviour
         crosshair = crosshairImage.rectTransform;
         crosshair.sizeDelta = new Vector2(56f, 56f);
         crosshairImage.color = new Color(1f, 1f, 1f, 0.85f);
+        // the blood rush fills as a ring round the crosshair, where the eyes already are
+        rushRing = NewImage("RushRing", UIStyle.CircleOutline);
+        rushRing.rectTransform.sizeDelta = new Vector2(104f, 104f);
+        rushRing.type = Image.Type.Filled;
+        rushRing.fillMethod = Image.FillMethod.Radial360;
+        rushRing.fillOrigin = 2;
+        rushRing.enabled = false;
         // the scenes still carry the first version's crosshair, a black dot that showed on every screen
         GameObject oldCrosshair = GameObject.Find("CrossHair");
         if (oldCrosshair != null) oldCrosshair.SetActive(false);
@@ -838,6 +846,14 @@ public class GameHUD : MonoBehaviour
     public void SetCrosshairVisible(bool visible)
     {
         crosshair.gameObject.SetActive(visible);
+    }
+
+    // the blood rush: how full it is, or how much is left while it runs
+    public void SetRush(float amount, bool active)
+    {
+        rushRing.enabled = amount > 0.02f && crosshair.gameObject.activeSelf;
+        rushRing.fillAmount = amount;
+        rushRing.color = active ? UIStyle.Gold : new Color(0.95f, 0.25f, 0.15f, 0.35f + 0.4f * amount);
     }
 
     // a wider ring shows the shotgun's pellet spread
