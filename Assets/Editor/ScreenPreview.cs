@@ -246,6 +246,45 @@ public static class ScreenPreview
         for (float end = Time.realtimeSinceStartup + 0.5f; Time.realtimeSinceStartup < end;) yield return null;
         yield return Capture("12d-drops");
         foreach (GameObject piece in pieces) Object.Destroy(piece);
+
+        // the ruined room: a made-up rectangular room around the player, its walls as RoomScan
+        // would measure them, with the floor where the phone is held at 1.3 m
+        ARWorld world = ARWorld.Instance;
+        if (world != null && RoomScan.Instance != null)
+        {
+            System.Reflection.FieldInfo hasFloor = typeof(ARWorld).GetField("hasFloor", Hidden);
+            System.Reflection.FieldInfo floorY = typeof(ARWorld).GetField("floorY", Hidden);
+            hasFloor.SetValue(world, true);
+            RoomWorld.ShowForPreview = true;
+            floorY.SetValue(world, lens.transform.position.y - 1.3f);
+            float yaw = lensWas.eulerAngles.y;
+            RoomScan.Instance.Preview(lens.transform.position, bin =>
+            {
+                Vector3 d = Quaternion.Euler(0f, -yaw, 0f) * RoomScan.Direction(bin);
+                float front = d.z > 0f ? 2.6f / d.z : d.z < 0f ? 2.2f / -d.z : 99f;
+                float side = d.x > 0f ? 2.0f / d.x : d.x < 0f ? 1.9f / -d.x : 99f;
+                return Mathf.Min(front, side);
+            });
+            lens.transform.rotation = Quaternion.Euler(8f, yaw + 25f, 0f);
+            for (float end = Time.realtimeSinceStartup + 1.2f; Time.realtimeSinceStartup < end;) yield return null;
+            RoomWorld room = Object.FindAnyObjectByType<RoomWorld>();
+            if (room != null)
+            {
+                MeshFilter ring = room.GetType().GetField("walls", Hidden).GetValue(room) as MeshFilter;
+                GameObject ground = room.GetType().GetField("floor", Hidden).GetValue(room) as GameObject;
+                Debug.Log("ScreenPreview room: visible=" + room.GetType().GetField("visible", Hidden).GetValue(room) +
+                    " ruined=" + GameSettings.RuinedRoom + " state=" + game.State + " floor=" + (ground != null && ground.activeInHierarchy) +
+                    " wall vertices=" + (ring != null ? ring.sharedMesh.vertexCount : -1) + " known=" + RoomScan.KnownFraction() +
+                    " realFloor=" + ARWorld.HasRealFloor + " floorY=" + ARWorld.FloorY + " lens=" + lens.transform.position + " cullingMask=" + lens.cullingMask);
+            }
+            else Debug.Log("ScreenPreview room: no RoomWorld");
+            yield return Capture("12f-room");
+            lens.transform.rotation = Quaternion.Euler(8f, yaw - 140f, 0f);
+            for (float end = Time.realtimeSinceStartup + 0.4f; Time.realtimeSinceStartup < end;) yield return null;
+            yield return Capture("12g-room-behind");
+            hasFloor.SetValue(world, false);
+            RoomWorld.ShowForPreview = false;
+        }
         phone.transform.position = phoneWas;
         lens.transform.rotation = lensWas;
         // the level 1 scene has its own copy of the FIRE button
@@ -319,7 +358,8 @@ public static class ScreenPreview
             if (!canvas.isRootCanvas || canvas.renderMode != RenderMode.ScreenSpaceOverlay) continue;
             canvas.renderMode = RenderMode.ScreenSpaceCamera;
             canvas.worldCamera = lens;
-            canvas.planeDistance = 10f;
+            // just past the near plane, so the controls stay in front of the room as on the phone
+            canvas.planeDistance = lens.nearClipPlane + 0.05f;
         }
         // the canvases settle on the new size
         for (int i = 0; i < 6; i++) yield return null;

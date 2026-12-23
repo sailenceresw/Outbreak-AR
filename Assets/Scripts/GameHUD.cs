@@ -154,6 +154,9 @@ public class GameHUD : MonoBehaviour
         crosshair = crosshairImage.rectTransform;
         crosshair.sizeDelta = new Vector2(56f, 56f);
         crosshairImage.color = new Color(1f, 1f, 1f, 0.85f);
+        // the scenes still carry the first version's crosshair, a black dot that showed on every screen
+        GameObject oldCrosshair = GameObject.Find("CrossHair");
+        if (oldCrosshair != null) oldCrosshair.SetActive(false);
 
         for (int i = 0; i < MaxThreatArrows; i++)
         {

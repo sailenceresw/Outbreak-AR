@@ -21,6 +21,7 @@ public class DexMenu : MonoBehaviour
         Image dim = panel.AddComponent<Image>();
         dim.sprite = GameFX.WhiteSprite;
         dim.color = new Color(0.02f, 0.02f, 0.03f, 1f);
+        UIStyle.AddBackdrop(panel.transform, 0.22f);
 
         DexMenu menu = panel.AddComponent<DexMenu>();
         menu.template = template;

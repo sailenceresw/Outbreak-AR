@@ -279,5 +279,24 @@ public class ScanGuide : MonoBehaviour
             float spread = Mathf.Atan2(reach, offset.magnitude) * Mathf.Rad2Deg;
             for (float a = -spread; a <= spread; a += SectorAngle / 2f) mapped[SectorOf(Yaw(offset) + a)] = true;
         }
+        MarkWalls();
+    }
+
+    // plain walls ARCore can't track as planes are still measured by depth: a side is mapped once two
+    // of its directions have a wall
+    readonly int[] wallHits = new int[Sectors];
+
+    void MarkWalls()
+    {
+        System.Array.Clear(wallHits, 0, Sectors);
+        for (int bin = 0; bin < RoomScan.Bins; bin++)
+        {
+            if (!RoomScan.TryGetWallPoint(bin, out Vector3 wall)) continue;
+            Vector3 offset = wall - centre;
+            offset.y = 0f;
+            if (offset.sqrMagnitude < 0.04f) continue;
+            int sector = SectorOf(Yaw(offset));
+            if (++wallHits[sector] >= 2) mapped[sector] = true;
+        }
     }
 }

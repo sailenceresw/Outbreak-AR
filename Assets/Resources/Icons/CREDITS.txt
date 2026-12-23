@@ -37,3 +37,6 @@ Score.png: star-medal by Delapouite
 Play.png: raise-zombie by Skoll
 Arrow.png: plain-arrow by Delapouite
 Radar.png: radar-sweep by Lorc
+Story.png: open-book by Lorc
+Tutorial.png: graduate-cap by Delapouite
+The game-icons.net icons are shaded for depth by Tools~/Blender/icons.py (all but Outbreak.png).

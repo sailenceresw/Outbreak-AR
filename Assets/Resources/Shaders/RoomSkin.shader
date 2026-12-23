@@ -5,6 +5,8 @@ Shader "Outbreak/RoomSkin"
     Properties
     {
         _MainTex ("Texture", 2D) = "gray" {}
+        // the surface's bumps: bricks, cracks, chipped plaster; flat when missing
+        _BumpMap ("Normal Map", 2D) = "bump" {}
         _Opacity ("Opacity", Range(0, 1)) = 0.95
         // metres the surface is pulled toward the camera when it's compared with the real room's depth
         _Bias ("Depth Bias", Float) = 0.12
@@ -32,6 +34,8 @@ Shader "Outbreak/RoomSkin"
 
             TEXTURE2D(_MainTex);
             SAMPLER(sampler_MainTex);
+            TEXTURE2D(_BumpMap);
+            SAMPLER(sampler_BumpMap);
 
             CBUFFER_START(UnityPerMaterial)
                 float4 _MainTex_ST;
@@ -42,6 +46,8 @@ Shader "Outbreak/RoomSkin"
             struct Attributes
             {
                 float4 positionOS : POSITION;
+                float3 normalOS : NORMAL;
+                float4 tangentOS : TANGENT;
                 float2 uv : TEXCOORD0;
                 half4 color : COLOR;
             };
@@ -51,6 +57,9 @@ Shader "Outbreak/RoomSkin"
                 float4 positionCS : SV_POSITION;
                 float2 uv : TEXCOORD0;
                 half alpha : TEXCOORD1;
+                half3 normalWS : TEXCOORD2;
+                half4 tangentWS : TEXCOORD3;
+                float3 toCamera : TEXCOORD4;
             };
 
             Varyings Vert(Attributes input)
@@ -71,15 +80,33 @@ Shader "Outbreak/RoomSkin"
 
                 output.uv = input.uv;
                 output.alpha = input.color.a * _Opacity;
+                VertexNormalInputs normals = GetVertexNormalInputs(input.normalOS, input.tangentOS);
+                output.normalWS = normals.normalWS;
+                output.tangentWS = half4(normals.tangentWS, input.tangentOS.w * GetOddNegativeScale());
+                output.toCamera = _WorldSpaceCameraPos - world;
                 return output;
             }
 
-            half4 Frag(Varyings input) : SV_Target
+            half4 Frag(Varyings input, bool front : SV_IsFrontFace) : SV_Target
             {
                 half3 color = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, input.uv).rgb;
+                half3 bump = UnpackNormal(SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, input.uv));
+                half3 n = normalize(input.normalWS);
+                half3 t = normalize(input.tangentWS.xyz);
+                half3 b = cross(n, t) * input.tangentWS.w;
+                n = normalize(bump.x * t + bump.y * b + bump.z * n);
+                // the surfaces are drawn from both sides
+                n = front ? n : -n;
+
                 // follow the real room's brightness, so the ruins don't glow in the dark
-                half light = saturate(dot(GetMainLight().color, half3(0.33h, 0.33h, 0.33h)));
-                return half4(color * (0.55h + 0.75h * light), input.alpha);
+                Light main = GetMainLight();
+                half light = saturate(dot(main.color, half3(0.33h, 0.33h, 0.33h)));
+                // lit partly from the room's light and partly from the player, so bricks and cracks
+                // stand out from wherever they're seen
+                half3 view = normalize(input.toCamera);
+                half3 from = normalize(view * 0.7h + main.direction * 0.3h + half3(0, 0.35h, 0));
+                half shade = 0.35h + 0.65h * saturate(dot(n, from));
+                return half4(color * (0.45h + 0.9h * light) * shade * 1.15h, input.alpha);
             }
             ENDHLSL
         }

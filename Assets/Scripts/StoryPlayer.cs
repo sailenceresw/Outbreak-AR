@@ -42,6 +42,15 @@ public class StoryPlayer : MonoBehaviour
     public static StoryPlayer Show(TMP_Text template, StoryScene scene, string header, string title, string button,
         Action onNext, Action onClose = null)
     {
+        // one scene at a time: a scene already showing closes first, or the two would draw over each other
+        if (playing != null)
+        {
+            StoryPlayer old = playing;
+            playing = null;
+            old.ShowGame();
+            old.gameObject.SetActive(false);
+            Destroy(old.gameObject);
+        }
         GameObject root = new GameObject("StoryPlayer", typeof(RectTransform));
         StoryPlayer player = root.AddComponent<StoryPlayer>();
         player.scene = scene;

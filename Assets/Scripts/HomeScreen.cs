@@ -57,23 +57,28 @@ public class HomeScreen : MonoBehaviour
 
     void Build(Action onPlay, Action onMap, Action onLevels, Action onMissions, Action onShop, Action onDex, Action onEndless, Action onHunt)
     {
-        // darken the camera behind the menu so it reads, but keep the room visible
-        RawImage shade = NewShade(new Vector2(0f, 0f), new Vector2(1f, 1f), new Color(0f, 0f, 0f, 0.55f));
+        // a burning street at night (rendered in Blender by Tools~/Blender/backdrop.py) fills the screen;
+        // without it the camera shows through, darkened so the menu reads
+        bool backdrop = UIStyle.AddBackdrop(root, 1f) != null;
+        RawImage shade = NewShade(new Vector2(0f, 0f), new Vector2(1f, 1f), new Color(0f, 0f, 0f, backdrop ? 0.5f : 0.55f),
+            backdrop ? 0.1f : 0.35f);
         shade.raycastTarget = true;
+        // a dark fade under the buttons, so the street shows on the left and the buttons read on the right
+        NewFade(new Vector2(0.4f, 0f), new Vector2(1f, 1f), 0.8f);
 
-        // key art: a horde rendered from the game's zombies, rising behind the menu
+        // key art: a horde rendered from the game's zombies, standing in the street behind the survivor card
         Sprite hordeArt = Resources.Load<Sprite>("Art/HomeHorde");
         if (hordeArt != null)
         {
             GameObject art = new GameObject("KeyArt", typeof(RectTransform));
             RectTransform artRect = art.GetComponent<RectTransform>();
             artRect.SetParent(root, false);
-            Stretch(artRect, new Vector2(-0.02f, 0f), new Vector2(0.5f, 0.66f));
+            Stretch(artRect, new Vector2(0f, 0.1f), new Vector2(0.5f, 0.7f));
             Image artImage = art.AddComponent<Image>();
             artImage.sprite = hordeArt;
             artImage.preserveAspect = true;
             artImage.raycastTarget = false;
-            artImage.color = new Color(1f, 1f, 1f, 0.85f);
+            artImage.color = new Color(0.9f, 0.85f, 0.82f, 1f);
         }
 
         // logo: a faint biohazard emblem behind the title, which glows blood red over a dark outline
@@ -102,7 +107,7 @@ public class HomeScreen : MonoBehaviour
         GameObject card = new GameObject("SurvivorCard", typeof(RectTransform));
         RectTransform cardRect = card.GetComponent<RectTransform>();
         cardRect.SetParent(root, false);
-        Stretch(cardRect, new Vector2(0.05f, 0.44f), new Vector2(0.45f, 0.66f));
+        Stretch(cardRect, new Vector2(0.05f, 0.08f), new Vector2(0.45f, 0.28f));
         Image cardImage = UIStyle.AddPanel(card, UIStyle.Panel);
 
         // tapping the card opens the full profile
@@ -143,28 +148,20 @@ public class HomeScreen : MonoBehaviour
         AddButton("HUNT", new Color(0.85f, 0.2f, 0.2f), 22f, 0.435f, 0.545f, onHunt, 0.735f, 0.95f, "Radar");
         AddButton("LEVELS", UIStyle.Steel, 22f, 0.305f, 0.415f, onLevels, 0.51f, 0.725f, "Levels");
         missionsLabel = AddButton("MISSIONS", UIStyle.Gold, 22f, 0.305f, 0.415f, onMissions, 0.735f, 0.95f, "Missions").GetComponentInChildren<TMP_Text>();
-        AddButton("SHOP", UIStyle.Gold, 22f, 0.175f, 0.285f, onShop, 0.51f, 0.725f, "Shop");
+        AddButton("SHOP & CRAFT", UIStyle.Gold, 22f, 0.175f, 0.285f, onShop, 0.51f, 0.725f, "Shop");
         dexLabel = AddButton("ZOMBIE-DEX", new Color(0.3f, 0.9f, 1f), 22f, 0.175f, 0.285f, onDex, 0.735f, 0.95f, "Dex").GetComponentInChildren<TMP_Text>();
-        AddButton("STORY", UIStyle.Blood, 20f, 0.05f, 0.155f, OpenStory, 0.51f, 0.725f, "Missions");
+        AddButton("STORY", UIStyle.Blood, 20f, 0.05f, 0.155f, OpenStory, 0.51f, 0.725f, "Story");
         AddButton("SETTINGS", UIStyle.Steel, 20f, 0.05f, 0.155f, ShowSettings, 0.735f, 0.95f, "Settings");
 
-        TMP_Text hint = NewText(root, "Find a clear floor space. Zombies will rise from it.", 18f, FontStyles.Normal, new Vector2(0.05f, 0.03f), new Vector2(0.45f, 0.1f));
-        hint.color = new Color(1f, 1f, 1f, 0.55f);
+        TMP_Text hint = NewText(root, "Find a clear floor space. Zombies will rise from it.", 16f, FontStyles.Normal, new Vector2(0.05f, 0.005f), new Vector2(0.45f, 0.075f));
+        hint.color = new Color(1f, 1f, 1f, 0.6f);
     }
 
-    // a dark outline and a soft red glow underneath, on this text's own material copy
+    // a dark outline; the font's letter cells are too tight for a glow, which shows as a box per letter
     static void StyleLogo(TMP_Text title)
     {
-        Material material = title.fontMaterial;
         title.outlineWidth = 0.18f;
         title.outlineColor = new Color32(10, 0, 0, 255);
-        if (material.HasProperty(ShaderUtilities.ID_UnderlayColor))
-        {
-            material.EnableKeyword(ShaderUtilities.Keyword_Underlay);
-            material.SetColor(ShaderUtilities.ID_UnderlayColor, new Color(1f, 0.05f, 0.02f, 0.75f));
-            material.SetFloat(ShaderUtilities.ID_UnderlaySoftness, 0.85f);
-            material.SetFloat(ShaderUtilities.ID_UnderlayDilate, 0.4f);
-        }
     }
 
     public void Refresh()
@@ -280,7 +277,7 @@ public class HomeScreen : MonoBehaviour
             TutorialCoach.Done = false;
             tutorial.GetComponentInChildren<TMP_Text>().text = "TUTORIAL: ON  <size=70%>(play level 1)</size>";
         });
-        UIStyle.AddIcon(tutorial, "Missions");
+        UIStyle.AddIcon(tutorial, "Tutorial");
         reset = CardButton(cardRect, "RESET PROGRESS", UIStyle.Blood, 1, 0.25f, () =>
         {
             // two taps so it can't happen by accident
@@ -333,7 +330,33 @@ public class HomeScreen : MonoBehaviour
         return button;
     }
 
-    RawImage NewShade(Vector2 min, Vector2 max, Color color)
+    static Texture2D fadeTexture;
+
+    // black fading in from clear at the left edge of the box
+    void NewFade(Vector2 min, Vector2 max, float strength)
+    {
+        if (fadeTexture == null)
+        {
+            fadeTexture = new Texture2D(64, 1, TextureFormat.RGBA32, false);
+            fadeTexture.wrapMode = TextureWrapMode.Clamp;
+            for (int x = 0; x < 64; x++)
+            {
+                float t = Mathf.Clamp01(x / 40f);
+                fadeTexture.SetPixel(x, 0, new Color(0f, 0f, 0f, t * t * (3f - 2f * t)));
+            }
+            fadeTexture.Apply();
+        }
+        GameObject go = new GameObject("Fade", typeof(RectTransform));
+        RectTransform rect = go.GetComponent<RectTransform>();
+        rect.SetParent(root, false);
+        Stretch(rect, min, max);
+        RawImage image = go.AddComponent<RawImage>();
+        image.texture = fadeTexture;
+        image.color = new Color(1f, 1f, 1f, strength);
+        image.raycastTarget = false;
+    }
+
+    RawImage NewShade(Vector2 min, Vector2 max, Color color, float flatDim)
     {
         GameObject go = new GameObject("Shade", typeof(RectTransform));
         RectTransform rect = go.GetComponent<RectTransform>();
@@ -347,7 +370,7 @@ public class HomeScreen : MonoBehaviour
         flat.rectTransform.SetParent(rect, false);
         Stretch(flat.rectTransform, Vector2.zero, Vector2.one);
         flat.sprite = GameFX.WhiteSprite;
-        flat.color = new Color(0f, 0f, 0f, 0.35f);
+        flat.color = new Color(0f, 0f, 0f, flatDim);
         flat.raycastTarget = false;
         return image;
     }

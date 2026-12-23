@@ -26,6 +26,7 @@ public class LevelSelectMenu : MonoBehaviour
         dim.sprite = GameFX.WhiteSprite;
         // the home menu sits right behind the list
         dim.color = new Color(0.02f, 0.02f, 0.02f, 1f);
+        UIStyle.AddBackdrop(panel.transform, 0.22f);
 
         LevelSelectMenu menu = panel.AddComponent<LevelSelectMenu>();
         menu.onSelect = onSelect;
@@ -80,11 +81,16 @@ public class LevelSelectMenu : MonoBehaviour
         Stretch(rect, min, max);
 
         Image background = go.AddComponent<Image>();
-        background.sprite = GameFX.WhiteSprite;
+        // the same raised face as the buttons, with a drop shadow
+        background.sprite = UIStyle.Raised;
+        background.type = Image.Type.Sliced;
         bool boss = level.objective == LevelObjective.Boss;
-        background.color = !unlocked ? new Color(0.15f, 0.15f, 0.15f, 0.9f)
-            : boss ? new Color(0.45f, 0.08f, 0.08f, 0.95f)
-            : new Color(0.12f, 0.22f, 0.12f, 0.95f);
+        background.color = !unlocked ? new Color(0.34f, 0.34f, 0.36f, 0.9f)
+            : boss ? new Color(0.72f, 0.12f, 0.1f, 0.97f)
+            : new Color(0.2f, 0.42f, 0.2f, 0.97f);
+        Shadow shadow = go.AddComponent<Shadow>();
+        shadow.effectColor = new Color(0f, 0f, 0f, 0.55f);
+        shadow.effectDistance = new Vector2(0f, -5f);
 
         Button button = go.AddComponent<Button>();
         button.targetGraphic = background;

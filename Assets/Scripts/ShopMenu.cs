@@ -29,6 +29,7 @@ public class ShopMenu : MonoBehaviour
         Image dim = panel.AddComponent<Image>();
         dim.sprite = GameFX.WhiteSprite;
         dim.color = new Color(0.02f, 0.02f, 0.02f, 1f);
+        UIStyle.AddBackdrop(panel.transform, 0.22f);
 
         ShopMenu shop = panel.AddComponent<ShopMenu>();
         shop.template = template;
