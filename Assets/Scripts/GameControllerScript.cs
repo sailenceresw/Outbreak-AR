@@ -6,7 +6,7 @@ using TMPro;
 // and keeps the methods that scene buttons and other scripts call, forwarding them to the right part.
 public class GameControllerScript : MonoBehaviour
 {
-    public enum GameState { Intro, Scanning, LevelIntro, Playing, LevelComplete, Won, Lost, Turned }
+    public enum GameState { Intro, Scanning, LevelIntro, Playing, LevelComplete, Won, Lost, Turned, Night }
 
     public static GameControllerScript Instance { get; private set; }
 
@@ -92,6 +92,9 @@ public class GameControllerScript : MonoBehaviour
     public HuntSystem Hunt { get; private set; }
     public FightStory Story { get; private set; }
     public InfectionSystem Infection { get; private set; }
+    public ThrillSystem Thrill { get; private set; }
+    public LivingStory Living { get; private set; }
+    public NightOne Night { get; private set; }
 
     public GameState State => Flow.State;
     public bool IsPlaying => Flow.IsPlaying;
@@ -123,10 +126,13 @@ public class GameControllerScript : MonoBehaviour
         Hunt = gameObject.AddComponent<HuntSystem>();
         Story = gameObject.AddComponent<FightStory>();
         Infection = gameObject.AddComponent<InfectionSystem>();
+        Thrill = gameObject.AddComponent<ThrillSystem>();
+        Living = gameObject.AddComponent<LivingStory>();
+        Night = gameObject.AddComponent<NightOne>();
 
         // bound in this order, which is also the order their event handlers run in
         // (a kill updates the score and combo before any power-up drops)
-        foreach (GameSystem system in new GameSystem[] { Scenes, Progression, Flow, Spawner, Pickups, Player, Weapons, Capture, Gadgets, UI, Coach, Hunt, Story, Infection })
+        foreach (GameSystem system in new GameSystem[] { Scenes, Progression, Flow, Spawner, Pickups, Player, Weapons, Capture, Gadgets, UI, Coach, Hunt, Story, Infection, Thrill, Living, Night })
         {
             system.Bind(this);
         }
@@ -158,6 +164,7 @@ public class GameControllerScript : MonoBehaviour
         ARWorld.Attach(MainCamera);
         ARLighting.Attach(MainCamera, ZombieController.CameraHeightAboveFloor);
         SmoothCamera.Attach(MainCamera);
+        RelaxedHold.Attach(this, MainCamera);
         PostFX.Create(MainCamera);
         // the scanned floor, walls and tables become part of the outbreak
         RoomScan.Attach(MainCamera);
@@ -165,6 +172,7 @@ public class GameControllerScript : MonoBehaviour
         UI.FinishSetup(skipGreeting);
         IdleGuard.Attach(this);
 
+        Earning.Begin();
         Progression.RefreshXP();
         UI.RefreshHud();
         Progression.ShowStreakBonus(streakBonus);
@@ -195,6 +203,7 @@ public class GameControllerScript : MonoBehaviour
         if (Flow.IsPlaying)
         {
             LifetimeStats.AddPlayTime(Time.unscaledDeltaTime);
+            Thrill.Tick();
             Spawner.Tick();
             Pickups.Tick();
             Weapons.TickReserveAmmo();
@@ -238,7 +247,7 @@ public class GameControllerScript : MonoBehaviour
     {
         if (Flow.State == GameState.Lost)
         {
-            Flow.RetryLevel();
+            Earning.Between(Flow.RetryLevel);
             return;
         }
         Scenes.RestartCampaign();

@@ -153,6 +153,8 @@ public static class StoryChoices
 
     public static StoryChoice AfterLevel(int level)
     {
+        // whoever played the first night has already answered her knock
+        if (level == 0 && UnityEngine.PlayerPrefs.GetInt("Night1_Done", 0) == 1) return null;
         foreach (StoryChoice choice in All) if (choice.afterLevel == level) return choice;
         return null;
     }
@@ -231,8 +233,45 @@ public static class StoryChoices
     {
         who = new Fallen { name = "Kamala", level = 1 };
         line = null;
+        // people from the player's street, whatever they chose
+        if (level == 4 && Made(ChoiceId.Knock))
+        {
+            who.name = "Hari";
+            line = OpenedDoor ? "Kamala's husband. He's still in his slippers." : "Kamala's husband. She told you they got him.";
+        }
+        if (level == 6 && Made(ChoiceId.Lila))
+        {
+            who.name = "Raju";
+            line = "He drove the school bus. He always waited for Mira.";
+        }
+        if (level == 13 && Made(ChoiceId.Suraj))
+        {
+            who.name = "Nima";
+            line = "Asha's lab assistant. She's still wearing her badge.";
+        }
         if (level == 2 && ShutDoor) line = "She only wanted to be let in.";
         else if (level == 9 && OpenedDoor) line = "She left so she wouldn't hurt you. She came back anyway.";
+        return line != null;
+    }
+
+    // what's said over someone the player knew, once they're down
+    public static bool Farewell(string name, out string speaker, out string line)
+    {
+        speaker = "MIRA";
+        line = null;
+        switch (name)
+        {
+            case "Hari":
+                speaker = OpenedDoor ? "KAMALA" : "MIRA";
+                line = OpenedDoor ? "Thank you. He hated being a bother to anyone. Leave him the slippers." : "That was Mr Hari. He fixed my bike once and wouldn't take money.";
+                break;
+            case "Raju": line = "He never once drove off without me. Not once, and I was always late."; break;
+            case "Kamala": line = "She used to say goodnight through the wall. Say it back. Please."; break;
+            case "Nima":
+                speaker = "ASHA";
+                line = "She labelled every dose. All two hundred. She'd have known the number by heart.";
+                break;
+        }
         return line != null;
     }
 

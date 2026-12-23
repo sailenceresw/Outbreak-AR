@@ -18,8 +18,8 @@ public static class UIStyle
     public static readonly Color Dim = new Color(0.95f, 0.92f, 0.86f, 0.68f);
     public static readonly Color Line = new Color(0.95f, 0.92f, 0.86f, 0.16f);
     public static readonly Color Track = new Color(0.95f, 0.92f, 0.86f, 0.13f);
-    // behind pictures of guns
-    public static readonly Color Plate = new Color(0.4f, 0.36f, 0.31f, 1f);
+    // the light behind pictures of guns, which are nearly black
+    public static readonly Color Spot = new Color(0.66f, 0.57f, 0.46f, 1f);
     // red: danger and the main action. Gold: anything earned. Green: done or healthy. Blue: experience
     public static readonly Color Blood = new Color(0.8f, 0.13f, 0.09f, 1f);
     public static readonly Color Toxic = new Color(0.58f, 0.8f, 0.3f, 1f);
@@ -81,7 +81,7 @@ public static class UIStyle
     const float Cut = 16f;
     const float Border = 24f;
 
-    static Sprite rounded, roundedOutline, raised, circle, circleOutline;
+    static Sprite rounded, roundedOutline, raised, solid, circle, circleOutline, spotlight, sheen, star;
 
     // 9-sliced panel with two cut corners; stretch it to any size
     public static Sprite Rounded => rounded != null ? rounded : rounded = BuildSprite(false);
@@ -91,6 +91,16 @@ public static class UIStyle
 
     // a button face: the panel, a touch lighter towards the top
     public static Sprite Raised => raised != null ? raised : raised = BuildSprite(false, true);
+
+    // the main action's face: lit from above, with a darker lip along the bottom like a key you can press
+    public static Sprite Solid => solid != null ? solid : solid = BuildSprite(false, true, true);
+
+    // a soft pool of light, for behind a picture
+    public static Sprite Spotlight => spotlight != null ? spotlight : spotlight = BuildGlow();
+    // a slanted streak of light, faint at both sides
+    public static Sprite Sheen => sheen != null ? sheen : sheen = BuildSheen();
+
+    public static Sprite Star => star != null ? star : star = BuildStar();
 
     // for the round buttons and the mini-map of a fight
     public static Sprite Circle => circle != null ? circle : circle = BuildCircle(false);
@@ -134,8 +144,12 @@ public static class UIStyle
     {
         StyleButton(button, accent);
         Image background = button.targetGraphic as Image;
-        if (background != null) background.color = accent;
-        AddRim(button.transform, new Color(1f, 1f, 1f, 0.22f));
+        if (background != null)
+        {
+            background.sprite = Solid;
+            background.color = accent;
+        }
+        AddRim(button.transform, new Color(1f, 1f, 1f, 0.45f));
         // light faces need dark lettering
         bool light = accent.r * 0.3f + accent.g * 0.59f + accent.b * 0.11f > 0.5f;
         Color lettering = light ? Ink : Color.white;
@@ -143,6 +157,43 @@ public static class UIStyle
         Transform icon = button.transform.Find("Icon");
         if (icon != null) icon.GetComponent<Image>().color = lettering;
         return button;
+    }
+
+    // a short bright bar on a card's top edge: this one is chosen, owned or worth a look
+    public static void AddTick(Transform card, Color color)
+    {
+        GameObject go = new GameObject("Tick", typeof(RectTransform));
+        RectTransform rect = go.GetComponent<RectTransform>();
+        rect.SetParent(card, false);
+        rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0f, 1f);
+        rect.anchoredPosition = new Vector2(Cut + 8f, 0f);
+        rect.sizeDelta = new Vector2(72f, 5f);
+        Image image = go.AddComponent<Image>();
+        image.sprite = GameFX.WhiteSprite;
+        image.color = color;
+        image.raycastTarget = false;
+    }
+
+    // light that crosses a button every few seconds; for one button on a screen, not for all of them
+    public static void AddSheen(Button button)
+    {
+        GameObject window = new GameObject("Sheen", typeof(RectTransform));
+        RectTransform rect = window.GetComponent<RectTransform>();
+        rect.SetParent(button.transform, false);
+        rect.SetSiblingIndex(1);
+        rect.anchorMin = Vector2.zero;
+        rect.anchorMax = Vector2.one;
+        // inside the cut corners
+        rect.offsetMin = new Vector2(Cut, 3f);
+        rect.offsetMax = new Vector2(-Cut, -3f);
+        window.AddComponent<RectMask2D>();
+        GameObject streak = new GameObject("Streak", typeof(RectTransform));
+        streak.transform.SetParent(rect, false);
+        Image image = streak.AddComponent<Image>();
+        image.sprite = Sheen;
+        image.color = new Color(1f, 1f, 1f, 0.2f);
+        image.raycastTarget = false;
+        window.AddComponent<UISheen>().streak = image.rectTransform;
     }
 
     // restyle any existing uGUI button (including the scene's template buttons): a dark face whose edge and
@@ -157,10 +208,10 @@ public static class UIStyle
         {
             background.sprite = Raised;
             background.type = Image.Type.Sliced;
-            background.color = new Color(0.1f + accent.r * 0.1f, 0.085f + accent.g * 0.1f, 0.075f + accent.b * 0.1f, 0.94f);
+            background.color = new Color(0.115f + accent.r * 0.1f, 0.1f + accent.g * 0.1f, 0.09f + accent.b * 0.1f, 0.95f);
             background.raycastTarget = true;
         }
-        Image rim = AddRim(button.transform, new Color(accent.r, accent.g, accent.b, 0.42f));
+        Image rim = AddRim(button.transform, new Color(accent.r, accent.g, accent.b, 0.62f));
 
         // on a short button the cut corners would meet; shrink them to fit
         float height = ((RectTransform)button.transform).rect.height;
@@ -206,7 +257,7 @@ public static class UIStyle
             background.type = Image.Type.Simple;
             // FIRE is the only solid one, so the thumb finds it without looking
             bool solid = accent == Blood;
-            background.color = solid ? new Color(accent.r, accent.g, accent.b, 0.78f) : new Color(Ink.r, Ink.g, Ink.b, 0.62f);
+            background.color = solid ? new Color(accent.r * 1.1f, accent.g * 1.1f, accent.b * 1.1f, 0.88f) : new Color(0.12f, 0.105f, 0.095f, 0.72f);
             // the scene's button leaves presses to its label, which is only a strip here
             background.raycastTarget = true;
             background.raycastPadding = Vector4.zero;
@@ -217,7 +268,7 @@ public static class UIStyle
         button.colors = colors;
 
         Image rim = AddRoundPart(button, "Rim", CircleOutline, Vector2.zero, Vector2.one);
-        rim.color = accent == Blood ? new Color(1f, 1f, 1f, 0.45f) : new Color(accent.r, accent.g, accent.b, 0.6f);
+        rim.color = accent == Blood ? new Color(1f, 1f, 1f, 0.7f) : new Color(accent.r, accent.g, accent.b, 0.85f);
         Image icon = AddRoundPart(button, "Icon", Icon(iconName), new Vector2(0.22f, 0.34f), new Vector2(0.78f, 0.88f));
         icon.preserveAspect = true;
         icon.color = accent == Blood ? Color.white : Color.Lerp(accent, Color.white, 0.35f);
@@ -399,7 +450,10 @@ public static class UIStyle
             {
                 float outside = new Vector2(x + 0.5f - half, y + 0.5f - half).magnitude - (half - 1f);
                 float fill = Mathf.Clamp01(0.5f - outside);
-                pixels[y * size + x] = new Color(1f, 1f, 1f, outlineOnly ? fill * Mathf.Clamp01(outside + 3.2f) : fill);
+                // lit from above like the square ones: the face darkens downwards and the ring catches light at the top
+                float up = (y + 0.5f) / size;
+                float tone = outlineOnly ? 1f : Mathf.Lerp(0.6f, 1f, up) * (outside > -7f && outside < -4f ? 0.82f : 1f);
+                pixels[y * size + x] = new Color(tone, tone, tone, outlineOnly ? fill * Mathf.Clamp01(outside + 3.6f) * Mathf.Lerp(0.4f, 1f, up) : fill);
             }
         }
         texture.SetPixels(pixels);
@@ -407,7 +461,80 @@ public static class UIStyle
         return Sprite.Create(texture, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect);
     }
 
-    static Sprite BuildSprite(bool outlineOnly, bool shaded = false)
+    static Sprite BuildGlow()
+    {
+        const int size = 64;
+        Texture2D texture = new Texture2D(size, size, TextureFormat.RGBA32, false);
+        texture.wrapMode = TextureWrapMode.Clamp;
+        Color[] pixels = new Color[size * size];
+        for (int y = 0; y < size; y++)
+        {
+            for (int x = 0; x < size; x++)
+            {
+                float away = new Vector2((x + 0.5f) / size * 2f - 1f, (y + 0.5f) / size * 2f - 1f).magnitude;
+                float light = Mathf.Clamp01(1f - away);
+                pixels[y * size + x] = new Color(1f, 1f, 1f, light * light * (3f - 2f * light));
+            }
+        }
+        texture.SetPixels(pixels);
+        texture.Apply();
+        return Sprite.Create(texture, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect);
+    }
+
+    static Sprite BuildStar()
+    {
+        const int size = 64, samples = 3;
+        Texture2D texture = new Texture2D(size, size, TextureFormat.RGBA32, false);
+        texture.wrapMode = TextureWrapMode.Clamp;
+        Color[] pixels = new Color[size * size];
+        for (int y = 0; y < size; y++)
+        {
+            for (int x = 0; x < size; x++)
+            {
+                int hit = 0;
+                for (int i = 0; i < samples * samples; i++)
+                {
+                    float px = (x + (i % samples + 0.5f) / samples) / size * 2f - 1f;
+                    float py = (y + (i / samples + 0.5f) / samples) / size * 2f - 0.92f;
+                    // folded into one of the ten equal slices from a point to the notch beside it
+                    float slice = Mathf.PI / 5f;
+                    float angle = Mathf.Abs(Mathf.Repeat(Mathf.Atan2(px, py) + slice, slice * 2f) - slice);
+                    float away = Mathf.Sqrt(px * px + py * py);
+                    float ax = away * Mathf.Sin(angle), ay = away * Mathf.Cos(angle);
+                    // the edge runs from the point (0, 1) to the notch
+                    float nx = 0.42f * Mathf.Sin(slice), ny = 0.42f * Mathf.Cos(slice);
+                    if (nx * (ay - 1f) - (ny - 1f) * ax < 0f) hit++;
+                }
+                pixels[y * size + x] = new Color(1f, 1f, 1f, hit / (float)(samples * samples));
+            }
+        }
+        texture.SetPixels(pixels);
+        texture.Apply();
+        return Sprite.Create(texture, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect);
+    }
+
+    static Sprite BuildSheen()
+    {
+        const int size = 64;
+        Texture2D texture = new Texture2D(size, size, TextureFormat.RGBA32, false);
+        texture.wrapMode = TextureWrapMode.Clamp;
+        Color[] pixels = new Color[size * size];
+        for (int y = 0; y < size; y++)
+        {
+            for (int x = 0; x < size; x++)
+            {
+                // leans to the right
+                float across = (x - y * 0.45f) / (size * 0.55f) * 2f - 1f;
+                float light = Mathf.Clamp01(1f - Mathf.Abs(across));
+                pixels[y * size + x] = new Color(1f, 1f, 1f, light * light);
+            }
+        }
+        texture.SetPixels(pixels);
+        texture.Apply();
+        return Sprite.Create(texture, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect);
+    }
+
+    static Sprite BuildSprite(bool outlineOnly, bool shaded = false, bool key = false)
     {
         Texture2D texture = new Texture2D(TextureSize, TextureSize, TextureFormat.RGBA32, false);
         texture.wrapMode = TextureWrapMode.Clamp;
@@ -428,8 +555,11 @@ public static class UIStyle
 
                 float alpha = Mathf.Clamp01(inside + 0.5f);
                 // the edge is a canvas unit and a half wide
-                if (outlineOnly) alpha *= Mathf.Clamp01(1.5f * scale - inside + 0.5f);
-                float tone = shaded ? Mathf.Lerp(0.86f, 1f, py / TextureSize) : 1f;
+                // and catches the light at the top left, fading towards the bottom right
+                if (outlineOnly) alpha *= Mathf.Clamp01(1.5f * scale - inside + 0.5f) * Mathf.Lerp(0.3f, 1f, (TextureSize - px + py) / (2f * TextureSize));
+                float up = py / TextureSize;
+                float tone = outlineOnly ? 1f : key ? Mathf.Lerp(0.7f, 1f, up) : Mathf.Lerp(shaded ? 0.7f : 0.78f, 1f, up);
+                if (key && py < 6f * scale) tone *= 0.62f;
                 pixels[y * TextureSize + x] = new Color(tone, tone, tone, alpha);
             }
         }

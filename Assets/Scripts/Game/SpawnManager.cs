@@ -11,8 +11,6 @@ public class SpawnManager : GameSystem
 
     // how long a spawn spot is marked before the zombie rises
     const float SpawnWarningSeconds = 1.5f;
-    // quiet time between arrivals, on top of each level's own interval
-    const float CalmFactor = 1.5f;
 
     readonly List<ZombieController> aliveZombies = new List<ZombieController>();
     int zombiesSpawned;
@@ -170,7 +168,7 @@ public class SpawnManager : GameSystem
         if (level.objective == LevelObjective.Hunt) return;
 
         if (Time.time < nextSpawnTime || Time.time < pausedUntil) return;
-        int maxAlive = level.maxAlive + (boss != null && !boss.IsDead ? 1 : 0);
+        int maxAlive = level.maxAlive + Game.Thrill.ExtraAlive + (boss != null && !boss.IsDead ? 1 : 0);
         if (aliveZombies.Count + pendingSpawns >= maxAlive) return;
         if (level.objective != LevelObjective.Survive && zombiesSpawned >= level.zombieCount) return;
 
@@ -179,7 +177,7 @@ public class SpawnManager : GameSystem
         bool inFront = Flow.CurrentLevelIndex < Game.frontSpawnLevels;
         StartCoroutine(SpawnWithWarning(RollZombieType(), ChooseSpawnPoint(inFront)));
         zombiesSpawned++;
-        nextSpawnTime = Time.time + Random.Range(level.spawnInterval.x, level.spawnInterval.y) * CalmFactor;
+        nextSpawnTime = Time.time + Random.Range(level.spawnInterval.x, level.spawnInterval.y) * Game.Thrill.SpawnGap;
     }
 
     // where the camera faces on the floor plane, in radians (matching RingPosition's angle)
@@ -315,6 +313,14 @@ public class SpawnManager : GameSystem
         aliveZombies.Add(zombie);
         if (countsTowardLevel) zombiesSpawned++;
         return zombie;
+    }
+
+    // one of the level's own zombies, sooner than it was due and from out of view; its spot is marked like any other
+    public void ComeFromBehind()
+    {
+        if (Flow.Level.objective != LevelObjective.Survive && zombiesSpawned >= Flow.Level.zombieCount) return;
+        StartCoroutine(SpawnWithWarning(ZombieType.Walker, ChooseSpawnPoint(false)));
+        zombiesSpawned++;
     }
 
     // someone who turned earlier, walking in with their name over their head
@@ -457,6 +463,15 @@ public class SpawnManager : GameSystem
         foreach (ZombieController zombie in aliveZombies)
         {
             if (zombie != null) zombie.Celebrate();
+        }
+    }
+
+    // the player got up again: back to it
+    public void ResumeAll()
+    {
+        foreach (ZombieController zombie in aliveZombies)
+        {
+            if (zombie != null) zombie.Resume();
         }
     }
 

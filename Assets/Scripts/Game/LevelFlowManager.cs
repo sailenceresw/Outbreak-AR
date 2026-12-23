@@ -34,8 +34,13 @@ public class LevelFlowManager : GameSystem
     public int ShotsHit { get; private set; }
 
     int startLevelIndex;
+    // getting up again is offered once per attempt
+    bool gotUp;
     bool levelChosen;
     int levelStartScore;
+    int levelStartShots, levelStartHits;
+    // stars just earned, for the banner
+    int newStars;
     float surviveTimeLeft;
     // sparing a boss: how long the player has held fire, and its health then
     float heldFire, sparedHealth;
@@ -119,6 +124,12 @@ public class LevelFlowManager : GameSystem
     {
         if (state != GameState.Intro && state != GameState.Scanning) return;
         SetActiveSafe(Game.scanPrompt, false);
+        // the first night only needed the room
+        if (Game.Night.Pending)
+        {
+            Game.Night.Begin();
+            return;
+        }
 
         // returning players pick where to start; first-timers go straight in
         Canvas canvas = Game.playerHealthText != null ? Game.playerHealthText.canvas : null;
@@ -205,6 +216,7 @@ public class LevelFlowManager : GameSystem
     {
         CurrentLevelIndex = index;
         Level = Encounter != null ? Encounter.level : StoryChoices.Adjust(index, LevelCatalog.Get(index));
+        gotUp = false;
         heldFire = 0f;
         sparedHealth = float.MaxValue;
         SetState(GameState.LevelIntro);
@@ -220,6 +232,8 @@ public class LevelFlowManager : GameSystem
         string itemNote = isRetry ? string.Empty : Weapons.UseLevelStartItems();
 
         levelStartScore = Score;
+        levelStartShots = ShotsFired;
+        levelStartHits = ShotsHit;
         Weapons.SnapshotLevelStart();
 
         ZombiesKilled = 0;
@@ -498,7 +512,7 @@ public class LevelFlowManager : GameSystem
     // "LEVEL CLEARED" (or "CHAPTER COMPLETE") with the bonus; returns how long it stays up
     float ShowLevelClearedBanner(int healthBonus)
     {
-        const float seconds = 2.5f;
+        const float seconds = 3.6f;
         if (Hud == null) return seconds;
 
         // the story's chapters don't line up with scenes, so a chapter can end mid-scene
@@ -508,8 +522,36 @@ public class LevelFlowManager : GameSystem
         Hud.HideBoss();
         Hud.SetObjective(string.Empty);
         Hud.ShowBanner(chapterEnds ? "CHAPTER COMPLETE" : "LEVEL CLEARED",
-            "Health bonus  +" + healthBonus + "\nScore  " + Score.ToString("N0"), seconds);
+            "Score  " + Score.ToString("N0") + "   <color=#9A9A9A>health bonus " + healthBonus + "</color>" + StarLine() +
+            "\n<color=#78C2F2>" + NextUnlock.Line() + "</color>", seconds);
         return seconds;
+    }
+
+    // how many stars this level has now, and what the next one takes
+    string StarLine()
+    {
+        string next = LevelStars.Next(CurrentLevelIndex);
+        return "\n<color=#FFC832>" + LevelStars.Count(CurrentLevelIndex) + " of " + LevelStars.PerLevel + " stars" +
+            (newStars > 0 ? "  +" + newStars * LevelStars.SupplyPerStar + " SP" : string.Empty) + "</color>" +
+            (next != null ? "   <color=#9A9A9A>Next star: " + next + "</color>" : string.Empty);
+    }
+
+    // how near it was, when it was near; dying two zombies from the end is a reason to try again
+    string SoClose()
+    {
+        if (Progress < 0.6f) return string.Empty;
+        switch (Level.objective)
+        {
+            case LevelObjective.Survive:
+                return "   <color=#FFC832>" + Mathf.CeilToInt(Mathf.Max(surviveTimeLeft, 1f)) + " seconds from the end</color>";
+            case LevelObjective.Boss:
+                return Spawner.BossAlive ? "   <color=#FFC832>The boss had " + Mathf.CeilToInt(Spawner.Boss.HealthFraction * 100f) + "% left</color>" : string.Empty;
+            case LevelObjective.Endless:
+                return string.Empty;
+            default:
+                int left = Mathf.Max(Level.zombieCount - ZombiesKilled, 1);
+                return "   <color=#FFC832>" + (left == 1 ? "One zombie" : left + " zombies") + " from the end</color>";
+        }
     }
 
     // score, unlocks, missions, stats and XP for a cleared campaign level; returns the health bonus
@@ -521,6 +563,9 @@ public class LevelFlowManager : GameSystem
 
         GameProgress.SubmitLevelScore(CurrentLevelIndex, Score - levelStartScore);
         GameProgress.Unlock(CurrentLevelIndex + 1);
+        int shots = ShotsFired - levelStartShots;
+        newStars = LevelStars.Finish(CurrentLevelIndex, Player.Current / Mathf.Max(Player.Max, 1f), shots > 0 ? (ShotsHit - levelStartHits) / (float)shots : 1f);
+        PlayerProfile.AddSupply(newStars * LevelStars.SupplyPerStar);
 
         MissionSystem.Report(MissionType.ClearLevels);
         LifetimeStats.Add(Stat.LevelsCleared);
@@ -543,7 +588,9 @@ public class LevelFlowManager : GameSystem
         }
         if (Encounter.nest) LifetimeStats.Add(Stat.NestsDestroyed);
         if (hunt) LifetimeStats.Add(Stat.HuntsCompleted);
-        PlayerProfile.AddSupply(Encounter.rewardSupply);
+        int supply = Products.Bonus(Encounter.rewardSupply);
+        PlayerProfile.AddSupply(supply);
+        AdRules.FightFinished();
         if (Encounter.rewardTraps > 0) Inventory.Add(ItemId.Trap, Encounter.rewardTraps);
         Progression.AwardXP(Encounter.rewardXP);
         GameProgress.SubmitHighScore(Score);
@@ -557,9 +604,19 @@ public class LevelFlowManager : GameSystem
             Hud.SetObjective(string.Empty);
             Hud.SetCrosshairVisible(false);
             Hud.ShowBanner(Encounter.nest ? "NEST DESTROYED" : hunt ? "HUNT COMPLETE" : "SITE CLEARED",
-                "<color=#FFC832>+" + Encounter.rewardSupply + " SP</color>   <color=#5AB4FF>+" + Encounter.rewardXP + " XP</color>" +
+                "<color=#FFC832>+" + supply + " SP</color>   <color=#5AB4FF>+" + Encounter.rewardXP + " XP</color>" +
                 (Encounter.rewardTraps > 0 ? "\n<color=#66E6FF>+" + Encounter.rewardTraps + " traps</color>" : string.Empty) +
                 "\n\n<size=80%><color=#999999>Tap HOME to return</color></size>", 0f);
+            // Pro already has its share on top
+            if (!Products.HasPro && Earning.RewardReady)
+            {
+                Hud.SetOffer(Earning.RewardLabel("DOUBLE THE SUPPLY"), () => Earning.Reward(() =>
+                {
+                    PlayerProfile.AddSupply(supply);
+                    GameAudio.Play(GameAudio.PowerUp, 0.8f);
+                    ShowMessage("+" + supply + " SP", 2f, UIStyle.Gold);
+                }));
+            }
         }
     }
 
@@ -626,6 +683,7 @@ public class LevelFlowManager : GameSystem
     {
         SetState(GameState.Lost);
         LifetimeStats.Add(Stat.Deaths);
+        AdRules.FightFinished();
         StopTimeEffect();
         bool newHighScore = GameProgress.SubmitHighScore(Score);
         SetActiveSafe(Game.youLostPrompt, true);
@@ -652,12 +710,14 @@ public class LevelFlowManager : GameSystem
             {
                 fell = "Fell at " + Level.title;
             }
+            if (Level.objective != LevelObjective.Endless) fell += SoClose();
             if (turned)
             {
-                fell = "Turned on level " + (CurrentLevelIndex + 1) + ": " + Level.title + "\n<size=80%><color=#FFC832>" +
+                fell = "Turned on level " + (CurrentLevelIndex + 1) + ": " + Level.title + SoClose() + "\n<size=80%><color=#FFC832>" +
                     (Game.Infection.Ending == TurnedEnding.GaveIn ? "You fed. You'll be stronger when you meet yourself."
                         : "You're still out there. Next time, you'll meet yourself.") + "</color></size>";
             }
+            else fell += "\n<size=80%><color=#78C2F2>" + NextUnlock.Line() + "</color></size>";
             Hud.ShowResults(turned ? "YOU TURNED" : "YOU DIED", new Color(0.93f, 0.17f, 0.11f), fell,
                 new GameHUD.ResultStat("Kills", RunKills.ToString("N0")),
                 new GameHUD.ResultStat("Accuracy", AccuracyPercent() + "%"),
@@ -666,10 +726,37 @@ public class LevelFlowManager : GameSystem
                     : new GameHUD.ResultStat("Your best", GameProgress.HighScore.ToString("N0")));
 
             bool endless = Level.objective == LevelObjective.Endless;
+            // an Endless run is already on the board, so it stays over
+            if (!gotUp && !endless && Earning.RewardReady)
+                Hud.SetOffer(Earning.RewardLabel("GET UP AGAIN"), () => Earning.Reward(GetUpAgain));
             Hud.SetShare(ShareChallenge.Message(
                 endless ? ShareChallenge.Mode.Endless : ShareChallenge.Mode.Campaign,
                 endless ? Wave : CurrentLevelIndex + 1, Score, RunKills, false, turned));
         }
+    }
+
+    // back into the same fight where it was lost, with some health and room to breathe
+    void GetUpAgain()
+    {
+        // the ad may have been watched to the end after the player already chose something else
+        if (state != GameState.Lost || gotUp) return;
+        gotUp = true;
+        SetActiveSafe(Game.youLostPrompt, false);
+        SetActiveSafe(Game.gun, true);
+        SetActiveSafe(Game.shootButton, true);
+        UI.ShowCombatButtons(Weapons.HeavyUnlocked);
+        if (Hud != null)
+        {
+            Hud.HideResults();
+            Hud.SetCrosshairVisible(true);
+        }
+        Player.SetHealth(0.6f);
+        // they never turned after all
+        if (Encounter == null) FallenSelf.ClearOwn();
+        SetState(GameState.Playing);
+        Spawner.ResumeAll();
+        Pickups.ActivatePowerUp(PowerUpType.Shockwave);
+        ShowMessage("ON YOUR FEET!", 1.5f, UIStyle.Toxic);
     }
 
     // retry the current level in place, so the player doesn't have to rescan the room
@@ -723,6 +810,7 @@ public class LevelFlowManager : GameSystem
     public void RecordShot(bool hitZombie)
     {
         ShotsFired++;
+        Game.Thrill.OnShot();
         LifetimeStats.Add(Stat.ShotsFired, 1, false);
         if (hitZombie)
         {
@@ -748,7 +836,7 @@ public class LevelFlowManager : GameSystem
 
         Combo = Time.time - lastKillTime <= ComboWindow ? Mathf.Min(Combo + 1, MaxCombo) : 1;
         lastKillTime = Time.time;
-        AddScore(zombie.ScoreValue * Combo);
+        AddScore(zombie.ScoreValue * Combo * (Game.Thrill.Rushing ? 2 : 1));
         if (Combo >= 3) ShowMessage(Combo + "x COMBO!", 1.5f, new Color(1f, 0.55f, 0.15f));
 
         MissionSystem.Report(MissionType.KillZombies);

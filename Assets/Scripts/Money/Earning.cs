@@ -1,0 +1,87 @@
+using System;
+using UnityEngine;
+
+// The moments money comes into the game, for the rest of the game to call. Every one of them works without an ad
+// network or a shop: offers are then simply not made, and nothing ever waits.
+public static class Earning
+{
+    static bool began;
+
+    public static void Begin()
+    {
+        if (began) return;
+        began = true;
+        IPurchases purchases = MoneyServices.Purchases;
+        if (purchases != null)
+        {
+            purchases.Granted += Products.Grant;
+            purchases.Begin(Array.ConvertAll(Products.All, product => (product.id, product.kept)));
+        }
+        MoneyServices.Ads?.Begin();
+    }
+
+    public static bool HasShop => MoneyServices.Purchases != null;
+    // the store page is worth opening
+    public static bool HasAnything => HasShop || MoneyServices.Ads != null;
+
+    // ---------- Rewards ----------
+
+    // Pro gets every reward without watching anything
+    public static bool RewardReady => Products.HasPro || MoneyServices.Ads != null && MoneyServices.Ads.RewardedReady;
+
+    // "WATCH AD" on the button only when there is one to watch
+    public static string RewardLabel(string label) => Products.HasPro ? label : label + "\n<size=62%>Watch an ad</size>";
+
+    public static void Reward(Action earned)
+    {
+        if (Products.HasPro)
+        {
+            earned();
+            return;
+        }
+        if (!RewardReady) return;
+        Quiet(true);
+        MoneyServices.Ads.ShowRewarded(watched =>
+        {
+            Quiet(false);
+            AdRules.AdShown(Time.realtimeSinceStartup);
+            if (watched) earned();
+        });
+    }
+
+    // ---------- Between fights ----------
+
+    // carries on straight away unless an ad is due and ready
+    public static void Between(Action next)
+    {
+        IAds ads = MoneyServices.Ads;
+        if (ads == null || !AdRules.FullScreenAllowed(Time.realtimeSinceStartup) || !ads.FullScreenReady)
+        {
+            next();
+            return;
+        }
+        Quiet(true);
+        ads.ShowFullScreen(() =>
+        {
+            Quiet(false);
+            AdRules.AdShown(Time.realtimeSinceStartup);
+            next();
+        });
+    }
+
+    // the horde shouldn't groan over an advert
+    static void Quiet(bool on)
+    {
+        AudioListener.pause = on;
+    }
+
+    // ---------- Shop ----------
+
+    public static string Price(string id) => MoneyServices.Purchases?.Price(id);
+
+    public static void Buy(string id, Action<bool> finished)
+    {
+        if (MoneyServices.Purchases == null) finished(false);
+        else MoneyServices.Purchases.Buy(id, finished);
+    }
+}

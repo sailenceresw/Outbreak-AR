@@ -1,0 +1,30 @@
+{
+    "name": "Outbreak.Money.UnityPurchases",
+    "references": [
+        "Outbreak.Money",
+        "Unity.Purchasing",
+        "Unity.Purchasing.Stores"
+    ],
+    "includePlatforms": [
+        "Android",
+        "iOS",
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": false,
+    "defineConstraints": [
+        "OUTBREAK_UNITY_PURCHASES",
+        "!UNITY_EDITOR"
+    ],
+    "versionDefines": [
+        {
+            "name": "com.unity.purchasing",
+            "expression": "5.0.0",
+            "define": "OUTBREAK_UNITY_PURCHASES"
+        }
+    ],
+    "noEngineReferences": false
+}
