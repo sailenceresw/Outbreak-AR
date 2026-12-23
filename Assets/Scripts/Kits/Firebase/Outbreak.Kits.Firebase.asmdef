@@ -1,0 +1,22 @@
+{
+    "name": "Outbreak.Kits.Firebase",
+    "references": [
+        "Outbreak.Kits"
+    ],
+    "includePlatforms": [
+        "Android",
+        "iOS",
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": false,
+    "defineConstraints": [
+        "OUTBREAK_FIREBASE",
+        "!UNITY_EDITOR"
+    ],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

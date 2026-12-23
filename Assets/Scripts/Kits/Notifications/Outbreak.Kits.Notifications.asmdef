@@ -1,0 +1,29 @@
+{
+    "name": "Outbreak.Kits.Notifications",
+    "references": [
+        "Outbreak.Kits",
+        "Unity.Notifications.Unified"
+    ],
+    "includePlatforms": [
+        "Android",
+        "iOS",
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": false,
+    "defineConstraints": [
+        "OUTBREAK_NOTIFICATIONS",
+        "!UNITY_EDITOR"
+    ],
+    "versionDefines": [
+        {
+            "name": "com.unity.mobile.notifications",
+            "expression": "2.3.0",
+            "define": "OUTBREAK_NOTIFICATIONS"
+        }
+    ],
+    "noEngineReferences": false
+}

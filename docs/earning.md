@@ -13,13 +13,15 @@ In the editor, press Play. For a phone, use Build > Android APK, test ads and sh
 | Reward ad: get up again | YOU DIED or YOU TURNED, on story levels, map sites and hunts | Once per attempt, only if the player taps it |
 | Reward ad: double the supply | After clearing a map site or hunt | Once per fight |
 | Reward ad: free crate, 150 SP | Shop, STORE | Three a day |
-| Full-screen ad | When leaving the results screen | Never in the first 4 fights, then at most one every 2 fights and 4 minutes |
+| Full-screen ad | Between story levels, and when leaving a cleared site or hunt | Only after a win. Never before level 5 or in the first 4 fights, then at most one every 2 fights and 4 minutes |
 | Outbreak Pro | Shop, STORE | One payment: no ads, rewards without watching, 50% more supply from sites and hunts, Black Gold finish |
 | No Ads | Shop, STORE | One payment: no full-screen ads |
 | Starter Pack | Shop, STORE | One payment: 1,500 SP, 2 Adrenaline Shots, Hazard finish |
-| Supply, three sizes | Shop, STORE | Can be bought again. The exact amount is on the card |
+| Supply Crate, 1,000 SP | Shop, STORE | Can be bought again. The exact amount is on the card |
 
 There are no ads during a fight or a story scene, no banners over the camera, and no random boxes. The pacing is in `AdRules.cs`.
+
+Outbreak > Store setup in the Unity menu lists every step below, what is already done, and does the ones a button can do.
 
 ## Set up purchases
 
@@ -32,8 +34,6 @@ There are no ads during a fight or a story scene, no banners over the camera, an
 | `no_ads` | One-time, kept | £1.99 |
 | `starter_pack` | One-time, kept | £1.99 |
 | `supply_small` | One-time, consumable | £0.99 |
-| `supply_medium` | One-time, consumable | £2.49 |
-| `supply_large` | One-time, consumable | £4.99 |
 
 The game shows the store's own price in the player's currency.
 
@@ -46,12 +46,12 @@ The game shows the store's own price in the player's currency.
 3. Window > Package Manager > My Registries > Google Mobile Ads for Unity > Install.
 4. Assets > Google Mobile Ads > Settings: paste your AdMob **app ID**. The build stops without it.
 5. Paste the two **ad unit IDs** into `Assets/Scripts/Money/Services/AdUnits.cs`. While they are empty the game shows Google's test ads.
-6. In AdMob, under Privacy and messaging, publish the European consent message. The game asks for consent before the first ad and adds Ad choices to the settings where it is required.
+6. In AdMob, under Privacy and messaging, publish the European consent message. The game asks for consent once two levels are done, always before the first ad, and adds Ad choices to the settings where it is required.
 
 Never tap your own real ads. Google closes accounts for it. Tester builds always use test ads.
 
 ## Before publishing
 
-- Google Play needs a privacy policy page, the Data safety form (ads collect device identifiers), the "contains ads" box ticked, and an age rating.
+- Google Play needs a privacy policy page (`docs/privacy-policy.md` is written, and has to be put on a web address), the Data safety form (ads collect device identifiers), the "contains ads" box ticked, and an age rating.
 - New apps must target Android 16 (API 36). The project already does.
 - Purchases are checked by the phone's shop, not by a server. A server check is worth adding once there is money to protect.
