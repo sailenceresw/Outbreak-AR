@@ -573,13 +573,12 @@ public class LevelFlowManager : GameSystem
             {
                 fell = "Fell at " + Level.title;
             }
-            Hud.ShowResults("YOU DIED", new Color(0.95f, 0.15f, 0.1f),
-                fell +
-                "\n\n<color=#BBBBBB>Kills</color>  " + RunKills +
-                "     <color=#BBBBBB>Accuracy</color>  " + AccuracyPercent() + "%" +
-                "\n<color=#BBBBBB>Score</color>  " + Score.ToString("N0") +
-                (newHighScore ? "     <color=#FFC832>NEW BEST!</color>" : "     <color=#BBBBBB>Best</color>  " + GameProgress.HighScore.ToString("N0")) +
-                "\n\n<size=80%><color=#999999>Tap Restart to retry this level</color></size>");
+            Hud.ShowResults("YOU DIED", new Color(0.93f, 0.17f, 0.11f), fell,
+                new GameHUD.ResultStat("Kills", RunKills.ToString("N0")),
+                new GameHUD.ResultStat("Accuracy", AccuracyPercent() + "%"),
+                new GameHUD.ResultStat("Score", Score.ToString("N0")),
+                newHighScore ? new GameHUD.ResultStat("New best!", GameProgress.HighScore.ToString("N0"), true)
+                    : new GameHUD.ResultStat("Your best", GameProgress.HighScore.ToString("N0")));
 
             bool endless = Level.objective == LevelObjective.Endless;
             Hud.SetShare(ShareChallenge.Message(

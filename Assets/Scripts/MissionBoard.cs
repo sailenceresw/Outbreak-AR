@@ -7,11 +7,6 @@ using TMPro;
 // Full-screen board with the survivor level, daily streak and today's missions. Built at runtime.
 public class MissionBoard : MonoBehaviour
 {
-    static readonly Color CardColor = new Color(0.1f, 0.12f, 0.1f, 0.95f);
-    static readonly Color DoneCardColor = new Color(0.12f, 0.22f, 0.12f, 0.95f);
-    static readonly Color XPColor = new Color(0.35f, 0.75f, 1f, 1f);
-    static readonly Color ClaimColor = new Color(1f, 0.75f, 0.15f, 1f);
-
     class MissionRow
     {
         public Image card;
@@ -19,7 +14,6 @@ public class MissionBoard : MonoBehaviour
         public TMP_Text progress;
         public Image fill;
         public Button claim;
-        public Image claimImage;
         public TMP_Text claimLabel;
     }
 
@@ -29,24 +23,15 @@ public class MissionBoard : MonoBehaviour
     TMP_Text xpText;
     TMP_Text rewardText;
     TMP_Text streakText;
+    RectTransform streakPips;
     readonly List<MissionRow> rows = new List<MissionRow>();
     Action<int> onLevelsGained;
     Action onClosed;
 
     public static MissionBoard Show(Canvas canvas, TMP_Text textTemplate, Action<int> onLevelsGained, Action onClosed)
     {
-        GameObject panel = new GameObject("MissionBoard", typeof(RectTransform));
-        RectTransform rect = panel.GetComponent<RectTransform>();
-        rect.SetParent(canvas.transform, false);
-        Stretch(rect, Vector2.zero, Vector2.one);
-        rect.SetAsLastSibling();
-
-        // the dim also swallows taps meant for the game underneath
-        Image dim = panel.AddComponent<Image>();
-        dim.sprite = GameFX.WhiteSprite;
-        dim.color = new Color(0.02f, 0.02f, 0.02f, 1f);
-
-        MissionBoard board = panel.AddComponent<MissionBoard>();
+        RectTransform rect = UIKit.Screen(canvas, "MissionBoard");
+        MissionBoard board = rect.gameObject.AddComponent<MissionBoard>();
         board.template = textTemplate;
         board.onLevelsGained = onLevelsGained;
         board.onClosed = onClosed;
@@ -55,92 +40,76 @@ public class MissionBoard : MonoBehaviour
         return board;
     }
 
-    void Build(RectTransform root)
+    void Update()
     {
-        TMP_Text title = NewText(root, "MISSIONS", 40f, FontStyles.Bold);
-        Stretch(title.rectTransform, new Vector2(0f, 0.88f), new Vector2(1f, 0.98f));
-        title.characterSpacing = 8f;
-
-        // survivor level and XP
-        levelText = NewText(root, string.Empty, 30f, FontStyles.Bold);
-        Stretch(levelText.rectTransform, new Vector2(0.03f, 0.7f), new Vector2(0.42f, 0.8f));
-
-        RectTransform bar = NewRect(root, "XPBar");
-        Stretch(bar, new Vector2(0.06f, 0.665f), new Vector2(0.39f, 0.69f));
-        AddImage(bar.gameObject, new Color(1f, 1f, 1f, 0.12f));
-        xpFill = NewFill(bar, XPColor);
-
-        xpText = NewText(root, string.Empty, 20f, FontStyles.Normal);
-        Stretch(xpText.rectTransform, new Vector2(0.03f, 0.59f), new Vector2(0.42f, 0.65f));
-        xpText.color = new Color(1f, 1f, 1f, 0.75f);
-
-        rewardText = NewText(root, string.Empty, 20f, FontStyles.Normal);
-        Stretch(rewardText.rectTransform, new Vector2(0.03f, 0.48f), new Vector2(0.42f, 0.58f));
-        rewardText.color = ClaimColor;
-
-        streakText = NewText(root, string.Empty, 22f, FontStyles.Normal);
-        Stretch(streakText.rectTransform, new Vector2(0.03f, 0.35f), new Vector2(0.42f, 0.47f));
-
-        TMP_Text daily = NewText(root, "TODAY'S MISSIONS", 20f, FontStyles.Bold);
-        Stretch(daily.rectTransform, new Vector2(0.45f, 0.8f), new Vector2(0.97f, 0.87f));
-        daily.color = new Color(1f, 1f, 1f, 0.6f);
-        daily.characterSpacing = 6f;
-
-        for (int i = 0; i < MissionSystem.MissionsPerDay; i++)
-        {
-            float top = 0.79f - i * 0.245f;
-            rows.Add(BuildRow(root, i, new Vector2(0.45f, top - 0.225f), new Vector2(0.97f, top)));
-        }
-
-        Button close = NewButton(root, "CLOSE", new Color(0.25f, 0.25f, 0.25f, 1f), out _, out _);
-        Stretch((RectTransform)close.transform, new Vector2(0.125f, 0.08f), new Vector2(0.325f, 0.18f));
-        close.onClick.AddListener(Close);
+        // the pause menu under this one listens for the same press, so it's left to that one while it's open
+        if (!PauseMenu.IsOpen && PauseMenu.BackPressed()) Close();
     }
 
-    MissionRow BuildRow(RectTransform root, int index, Vector2 min, Vector2 max)
+    void Build(RectTransform root)
+    {
+        RectTransform body = UIKit.Header(root, template, "MISSIONS", Close, out TMP_Text status);
+        status.text = "New ones every day";
+
+        // left: the survivor's level, what the next one brings, and the days played in a row
+        RectTransform left = UIKit.Card(body, "Survivor", Vector2.zero, new Vector2(0.34f, 1f), UIStyle.PanelLight, UIStyle.Line);
+        levelText = UIKit.Heading(left, template, string.Empty, 62f, TextAlignmentOptions.MidlineLeft, new Vector2(0.08f, 0.77f), new Vector2(0.95f, 0.95f));
+        UIKit.AutoSize(levelText, 32f);
+        xpFill = UIKit.Bar(left, new Vector2(0.08f, 0.725f), new Vector2(0.92f, 0.75f), UIStyle.XP);
+        xpText = UIKit.Text(left, template, string.Empty, 26f, TextAlignmentOptions.MidlineLeft, new Vector2(0.08f, 0.64f), new Vector2(0.95f, 0.71f));
+        xpText.color = UIStyle.Dim;
+        rewardText = UIKit.Text(left, template, string.Empty, 28f, TextAlignmentOptions.TopLeft, new Vector2(0.08f, 0.46f), new Vector2(0.95f, 0.61f));
+        UIKit.AutoSize(rewardText, 18f);
+
+        streakText = UIKit.Text(left, template, string.Empty, 32f, TextAlignmentOptions.BottomLeft, new Vector2(0.08f, 0.2f), new Vector2(0.95f, 0.4f));
+        UIKit.AutoSize(streakText, 18f);
+        streakPips = UIKit.Rect(left, "Streak", new Vector2(0.08f, 0.09f), new Vector2(0.94f, 0.15f));
+
+        RectTransform right = UIKit.Rect(body, "Today", new Vector2(0.34f, 0f), Vector2.one);
+        right.offsetMin = new Vector2(20f, 0f);
+        for (int i = 0; i < MissionSystem.MissionsPerDay; i++) rows.Add(BuildRow(right, i));
+    }
+
+    MissionRow BuildRow(RectTransform parent, int index)
     {
         MissionRow row = new MissionRow();
-        RectTransform card = NewRect(root, "Mission " + (index + 1));
-        Stretch(card, min, max);
-        row.card = AddImage(card.gameObject, CardColor);
+        RectTransform card = UIKit.Card(parent, "Mission " + (index + 1), Vector2.zero, Vector2.one, UIStyle.PanelLight, UIStyle.Line);
+        UIKit.PlaceInGrid(card, index, 1, MissionSystem.MissionsPerDay);
+        row.card = card.GetComponent<Image>();
 
-        row.description = NewText(card, string.Empty, 24f, FontStyles.Bold);
-        Stretch(row.description.rectTransform, new Vector2(0.04f, 0.52f), new Vector2(0.66f, 0.92f));
-        row.description.alignment = TextAlignmentOptions.MidlineLeft;
+        row.description = UIKit.Text(card, template, string.Empty, 36f, TextAlignmentOptions.MidlineLeft, new Vector2(0.035f, 0.52f), new Vector2(0.7f, 0.92f));
+        UIKit.AutoSize(row.description, 20f);
+        row.fill = UIKit.Bar(card, new Vector2(0.035f, 0.4f), new Vector2(0.7f, 0.46f), UIStyle.Gold);
+        row.progress = UIKit.Text(card, template, string.Empty, 26f, TextAlignmentOptions.MidlineLeft, new Vector2(0.035f, 0.1f), new Vector2(0.7f, 0.36f));
+        row.progress.color = UIStyle.Dim;
 
-        RectTransform bar = NewRect(card, "Progress");
-        Stretch(bar, new Vector2(0.04f, 0.3f), new Vector2(0.66f, 0.42f));
-        AddImage(bar.gameObject, new Color(1f, 1f, 1f, 0.12f));
-        row.fill = NewFill(bar, new Color(0.35f, 0.85f, 0.35f, 1f));
-
-        row.progress = NewText(card, string.Empty, 18f, FontStyles.Normal);
-        Stretch(row.progress.rectTransform, new Vector2(0.04f, 0.04f), new Vector2(0.66f, 0.28f));
-        row.progress.alignment = TextAlignmentOptions.MidlineLeft;
-        row.progress.color = new Color(1f, 1f, 1f, 0.7f);
-
-        row.claim = NewButton(card, string.Empty, ClaimColor, out row.claimImage, out row.claimLabel);
-        Stretch((RectTransform)row.claim.transform, new Vector2(0.7f, 0.2f), new Vector2(0.96f, 0.8f));
         int captured = index;
-        row.claim.onClick.AddListener(() => Claim(captured));
+        row.claim = UIStyle.NewButton(card, template, "CLAIM", UIStyle.Gold, 32f, () => Claim(captured));
+        UIKit.Stretch((RectTransform)row.claim.transform, new Vector2(0.74f, 0.22f), new Vector2(0.965f, 0.78f));
+        row.claimLabel = row.claim.GetComponentInChildren<TMP_Text>();
+        UIKit.AutoSize(row.claimLabel, 16f);
         return row;
     }
 
     void Refresh()
     {
         int level = PlayerProfile.Level;
-        levelText.text = "SURVIVOR LEVEL " + level;
+        levelText.text = "LEVEL " + level;
         xpFill.fillAmount = PlayerProfile.LevelProgress;
         xpText.text = level >= PlayerProfile.MaxLevel
             ? "MAX LEVEL"
             : Mathf.RoundToInt(PlayerProfile.LevelProgress * PlayerProfile.XPToNext(level)) + " / " + PlayerProfile.XPToNext(level) + " XP";
 
         int next = PlayerProfile.NextRewardLevel(level);
-        rewardText.text = next > 0 ? "Level " + next + ":  " + PlayerProfile.RewardFor(next) : string.Empty;
+        rewardText.text = next > 0 ? "<color=#B0A99D>At level " + next + "</color>\n<color=#FFB540>" + PlayerProfile.RewardFor(next) + "</color>" : string.Empty;
 
         int streak = PlayerProfile.Streak;
         int toBonus = 7 - streak % 7;
-        streakText.text = "Daily streak  <b>" + streak + (streak == 1 ? " day" : " days") + "</b>" +
-            "   <color=#999999>" + (streak > 0 && toBonus == 7 ? "bonus earned today!" : toBonus + " more for +" + PlayerProfile.StreakBonusXP + " XP") + "</color>";
+        bool bonusToday = streak > 0 && toBonus == 7;
+        streakText.text = streak + (streak == 1 ? " day" : " days") + " in a row\n<size=80%><color=#B0A99D>" +
+            (bonusToday ? "Bonus earned today" : toBonus + " more for +" + PlayerProfile.StreakBonusXP + " XP") + "</color></size>";
+        foreach (Transform child in streakPips) Destroy(child.gameObject);
+        UIKit.Pips(streakPips, bonusToday ? 7 : streak % 7, 7, UIStyle.Gold, Vector2.zero, Vector2.one);
 
         List<MissionSystem.Mission> missions = MissionSystem.Today;
         for (int i = 0; i < rows.Count && i < missions.Count; i++)
@@ -149,15 +118,20 @@ public class MissionBoard : MonoBehaviour
             MissionRow row = rows[i];
             row.description.text = mission.description;
             row.fill.fillAmount = mission.progress / (float)mission.target;
-            row.progress.text = mission.progress + " / " + mission.target + "    <color=#5AB4FF>+" + mission.xp + " XP</color>";
-            row.card.color = mission.Complete ? DoneCardColor : CardColor;
+            row.progress.text = Mathf.Min(mission.progress, mission.target) + " of " + mission.target + "    <color=#78C2F2>+" + mission.xp + " XP</color>";
+            row.card.color = mission.claimed ? UIStyle.Panel : UIStyle.PanelLight;
+            row.description.color = mission.claimed ? UIStyle.Dim : UIStyle.Bone;
+            row.fill.color = mission.Complete ? UIStyle.Toxic : UIStyle.Gold;
 
+            // a button only while there's something to collect; before and after, plain words
             bool claimable = mission.Complete && !mission.claimed;
             row.claim.interactable = claimable;
-            row.claimImage.color = claimable ? ClaimColor : new Color(0.3f, 0.3f, 0.3f, 1f);
-            row.claimLabel.text = mission.claimed ? "DONE" : mission.Complete ? "CLAIM" : "IN PROGRESS";
-            row.claimLabel.color = claimable ? Color.black : new Color(1f, 1f, 1f, 0.6f);
-            row.claimLabel.fontSize = mission.Complete ? 24f : 16f;
+            if (claimable) UIStyle.Primary(row.claim, UIStyle.Gold);
+            else UIStyle.StyleButton(row.claim, UIStyle.Steel);
+            row.claim.targetGraphic.enabled = claimable;
+            row.claim.transform.Find("Rim").gameObject.SetActive(claimable);
+            row.claimLabel.text = mission.claimed ? "DONE" : mission.Complete ? "CLAIM" : Mathf.FloorToInt(100f * mission.progress / mission.target) + "%";
+            if (!claimable) row.claimLabel.color = mission.claimed ? UIStyle.Toxic : UIStyle.Dim;
         }
     }
 
@@ -182,73 +156,5 @@ public class MissionBoard : MonoBehaviour
         Action closed = onClosed;
         Destroy(gameObject);
         closed?.Invoke();
-    }
-
-    // ---------- Builders ----------
-
-    TMP_Text NewText(RectTransform parent, string value, float size, FontStyles style)
-    {
-        TMP_Text text = Instantiate(template, parent, false);
-        text.name = "Label";
-        foreach (Transform child in text.transform) Destroy(child.gameObject);
-        text.rectTransform.pivot = new Vector2(0.5f, 0.5f);
-        text.text = value;
-        text.fontSize = size;
-        text.enableAutoSizing = false;
-        text.fontStyle = style;
-        text.alignment = TextAlignmentOptions.Center;
-        text.color = Color.white;
-        text.richText = true;
-        text.raycastTarget = false;
-        text.textWrappingMode = TextWrappingModes.Normal;
-        return text;
-    }
-
-    Button NewButton(RectTransform parent, string label, Color color, out Image image, out TMP_Text text)
-    {
-        RectTransform rect = NewRect(parent, "Button");
-        image = AddImage(rect.gameObject, color);
-        image.raycastTarget = true;
-        Button button = rect.gameObject.AddComponent<Button>();
-        button.targetGraphic = image;
-
-        text = NewText(rect, label, 24f, FontStyles.Bold);
-        Stretch(text.rectTransform, Vector2.zero, Vector2.one);
-        return button;
-    }
-
-    static RectTransform NewRect(RectTransform parent, string name)
-    {
-        GameObject go = new GameObject(name, typeof(RectTransform));
-        RectTransform rect = go.GetComponent<RectTransform>();
-        rect.SetParent(parent, false);
-        return rect;
-    }
-
-    static Image AddImage(GameObject go, Color color)
-    {
-        Image image = go.AddComponent<Image>();
-        image.sprite = GameFX.WhiteSprite;
-        image.color = color;
-        image.raycastTarget = false;
-        return image;
-    }
-
-    static Image NewFill(RectTransform parent, Color color)
-    {
-        RectTransform rect = NewRect(parent, "Fill");
-        Stretch(rect, Vector2.zero, Vector2.one);
-        Image fill = AddImage(rect.gameObject, color);
-        fill.type = Image.Type.Filled;
-        fill.fillMethod = Image.FillMethod.Horizontal;
-        return fill;
-    }
-
-    static void Stretch(RectTransform rect, Vector2 min, Vector2 max)
-    {
-        rect.anchorMin = min;
-        rect.anchorMax = max;
-        rect.offsetMin = Vector2.zero;
-        rect.offsetMax = Vector2.zero;
     }
 }

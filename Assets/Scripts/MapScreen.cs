@@ -99,9 +99,7 @@ public class MapScreen : MonoBehaviour
         RectTransform dot = NewRect(playerMarker, "Dot");
         dot.sizeDelta = new Vector2(26f, 26f);
         Image dotImage = dot.gameObject.AddComponent<Image>();
-        dotImage.sprite = UIStyle.Rounded;
-        dotImage.type = Image.Type.Sliced;
-        dotImage.pixelsPerUnitMultiplier = 2f;
+        dotImage.sprite = UIStyle.Circle;
         dotImage.color = new Color(0.35f, 0.75f, 1f);
 
         // top bar
@@ -112,7 +110,7 @@ public class MapScreen : MonoBehaviour
         topShade.color = new Color(0f, 0f, 0f, 0.7f);
         TMP_Text title = NewText(top, "WORLD MAP", 34f, FontStyles.Bold, new Vector2(0f, 0.5f), new Vector2(1f, 0.95f));
         title.color = UIStyle.Toxic;
-        title.characterSpacing = 8f;
+        UIStyle.UseHeading(title);
         statusText = NewText(top, "Finding your location...", 18f, FontStyles.Normal, new Vector2(0f, 0.25f), new Vector2(1f, 0.5f));
         walkText = NewText(top, string.Empty, 17f, FontStyles.Normal, new Vector2(0f, 0.02f), new Vector2(1f, 0.25f));
         walkText.color = new Color(0.6f, 0.85f, 1f);
@@ -128,7 +126,7 @@ public class MapScreen : MonoBehaviour
         TMP_Text credit = NewText(bottom, "Basemap © Esri, HERE, Garmin  ·  © OpenStreetMap contributors", 13f, FontStyles.Normal,
             new Vector2(0.04f, 0.08f), new Vector2(0.72f, 0.42f));
         credit.color = new Color(1f, 1f, 1f, 0.5f);
-        Button close = UIStyle.NewButton(bottom, template, "CLOSE", UIStyle.Blood, 22f, Close);
+        Button close = UIStyle.NewButton(bottom, template, "CLOSE", UIStyle.Steel, 26f, Close);
         UIStyle.AddIcon(close, "Back");
         Stretch((RectTransform)close.transform, new Vector2(0.76f, 0.16f), new Vector2(0.95f, 0.84f));
 

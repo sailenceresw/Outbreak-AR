@@ -363,6 +363,8 @@ public static class ScreenPreview
         }
         // the canvases settle on the new size
         for (int i = 0; i < 6; i++) yield return null;
+        // and a menu that has just opened finishes moving in
+        while (UIEnter.Playing > 0) yield return null;
         lens.Render();
         RenderTexture.active = target;
         Texture2D picture = new Texture2D(Width, Height, TextureFormat.RGB24, false);

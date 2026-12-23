@@ -158,7 +158,8 @@ On machines with 8 GB of RAM, set `BEE_BUILD_THREADS=3` first, or the native com
 | `HomeScreen`, `ShopMenu`, `MissionBoard`, `PauseMenu`, `LevelSelectMenu` | Runtime menus |
 | `GameHUD` | Health and ammo panels, crosshair, threat arrows, damage numbers, screen blood, boss bar, banners, results card |
 | `ARWorld`, `ARLighting` | Real floor, depth occlusion, light estimation and floor shadows |
-| `PostFX`, `GameFX`, `GameAudio`, `UIStyle` | Post-processing, particles, generated sound and UI style |
+| `UIStyle`, `UIKit`, `UIMotion` | Fonts, colours and shapes; the header, cards, bars and pips every menu is built from; press and opening motion |
+| `PostFX`, `GameFX`, `GameAudio` | Post-processing, particles and generated sound |
 | `Editor/BuildAndroid` | Command-line and menu Android build |
 | `StoryScript`, `StoryPlayer` | Who is in each story scene and where; plays it with subtitles, and the journal |
 | `StoryStage`, `StorySets`, `StoryActor` | A scene's camera and lights, the sets, and the people and zombies in it |
@@ -186,6 +187,7 @@ GitHub Actions runs these on every pull request (`.github/workflows/logic-tests.
 - Revolver, shotgun, SMG and rifle models: [Ultimate Gun Pack](https://quaternius.com) by Quaternius (CC0).
 - Story voices: spoken in Nepali by Google's Gemini speech voices (`gemini-3.8-flash-tts`). The words, how each line is spoken, and the scripts that make the recordings are in `Tools~/StoryVoices`.
 - Crowd in the panic scenes (`Assets/Resources/StorySounds`): the shouts are made with ten more Gemini voices; the screams are CC0 recordings from [Wikimedia Commons](https://commons.wikimedia.org/): "VOXScrm Man eaten by alligator; screams" (Sheb Wooley, USC), "ahhh" (UncleSigmund) and "Demonic Woman Scream" (nick121087). `Tools~/StoryVoices/crowd.js` mixes them.
+- Fonts: [Oswald](https://github.com/googlefonts/OswaldFont) and [Barlow Condensed](https://github.com/jpt/barlow), SIL Open Font License 1.1. The licence is in `Assets/Resources/Fonts/OFL.txt`.
 - Icons: [game-icons.net](https://game-icons.net) by Lorc, Delapouite, Skoll, sbed, Guard13007 and Zeromancer, licensed [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Per-icon credits are in `Assets/Resources/Icons/CREDITS.txt`.
 - Map tiles: © Esri, HERE, Garmin; map data © OpenStreetMap contributors.
 - The original zombie pack, the PT-9M pistol, the music and the gunshot sound are third-party assets owned by their respective creators.

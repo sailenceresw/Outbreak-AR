@@ -1,31 +1,95 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.TextCore.LowLevel;
 using UnityEngine.UI;
 using TMPro;
 
-// Shared look for menus and buttons: rounded dark panels with a coloured accent, built at runtime.
+// Shared look for menus and buttons, built at runtime: two fonts, a small palette taken from the burning
+// street behind the menus, and dark panels with two corners cut off.
+// One rule keeps screens readable: a solid red button is the thing to do next, and there is only one of it.
 public static class UIStyle
 {
-    public static readonly Color Panel = new Color(0.06f, 0.07f, 0.06f, 0.94f);
-    public static readonly Color PanelLight = new Color(0.12f, 0.14f, 0.12f, 0.96f);
-    public static readonly Color Blood = new Color(0.78f, 0.12f, 0.1f, 1f);
-    public static readonly Color Toxic = new Color(0.45f, 0.85f, 0.25f, 1f);
-    public static readonly Color Gold = new Color(1f, 0.75f, 0.15f, 1f);
-    public static readonly Color Steel = new Color(0.32f, 0.36f, 0.38f, 1f);
-    public static readonly Color XP = new Color(0.35f, 0.75f, 1f, 1f);
+    // warm black, bone white and a hairline between them carry almost everything
+    public static readonly Color Ink = new Color(0.045f, 0.038f, 0.034f, 1f);
+    public static readonly Color Panel = new Color(0.06f, 0.05f, 0.045f, 0.94f);
+    public static readonly Color PanelLight = new Color(0.115f, 0.1f, 0.09f, 0.94f);
+    public static readonly Color Bone = new Color(0.95f, 0.92f, 0.86f, 1f);
+    public static readonly Color Dim = new Color(0.95f, 0.92f, 0.86f, 0.68f);
+    public static readonly Color Line = new Color(0.95f, 0.92f, 0.86f, 0.16f);
+    public static readonly Color Track = new Color(0.95f, 0.92f, 0.86f, 0.13f);
+    // behind pictures of guns
+    public static readonly Color Plate = new Color(0.4f, 0.36f, 0.31f, 1f);
+    // red: danger and the main action. Gold: anything earned. Green: done or healthy. Blue: experience
+    public static readonly Color Blood = new Color(0.8f, 0.13f, 0.09f, 1f);
+    public static readonly Color Toxic = new Color(0.58f, 0.8f, 0.3f, 1f);
+    public static readonly Color Gold = new Color(1f, 0.71f, 0.25f, 1f);
+    public static readonly Color Steel = new Color(0.62f, 0.6f, 0.56f, 1f);
+    public static readonly Color XP = new Color(0.47f, 0.76f, 0.95f, 1f);
 
-    const int TextureSize = 64;
-    const int Radius = 22;
+    // ---------- Fonts ----------
+
+    static TMP_FontAsset bodyFont, headingFont;
+
+    // Barlow Condensed for reading and Oswald for titles (both SIL OFL, see Resources/Fonts/OFL.txt). Every label
+    // in the game is a copy of this one, so giving it the font changes them all.
+    public static void ApplyFont(TMP_Text template)
+    {
+        if (template == null) return;
+        if (bodyFont == null) bodyFont = LoadFont("BarlowCondensed-Medium", 64, template.font);
+        if (headingFont == null) headingFont = LoadFont("Oswald-SemiBold", 80, template.font);
+        template.font = bodyFont;
+    }
+
+    public static bool IsGameFont(TMP_FontAsset font) => font != null && (font == bodyFont || font == headingFont);
+
+    public static void UseHeading(TMP_Text text)
+    {
+        if (headingFont != null) text.font = headingFont;
+        // the font is already heavy; TMP's own bold would smear it
+        text.fontStyle = FontStyles.Normal;
+    }
+
+    // glyphs are drawn into the font's texture as they're first used; the old font covers any it doesn't have,
+    // and stands in for the whole font if it can't be made
+    static TMP_FontAsset LoadFont(string name, int pointSize, TMP_FontAsset fallback)
+    {
+        Font source = Resources.Load<Font>("Fonts/" + name);
+        if (source == null) return fallback;
+        try
+        {
+            TMP_FontAsset font = TMP_FontAsset.CreateFontAsset(source, pointSize, pointSize / 10, GlyphRenderMode.SDFAA,
+                1024, 1024, AtlasPopulationMode.Dynamic, true);
+            if (font == null) return fallback;
+            font.name = name;
+            if (fallback != null) font.fallbackFontAssetTable = new List<TMP_FontAsset> { fallback };
+            return font;
+        }
+        catch (Exception exception)
+        {
+            Debug.LogWarning("Font " + name + " could not be made: " + exception.Message);
+            return fallback;
+        }
+    }
+
+    // ---------- Panels and buttons ----------
+
+    // twice the size it's drawn at, so edges stay sharp on dense screens
+    const int TextureSize = 128;
+    const float TexturePixelsPerUnit = 200f;
+    // the slanted cut across the top-left and bottom-right corners, in canvas units
+    const float Cut = 16f;
+    const float Border = 24f;
 
     static Sprite rounded, roundedOutline, raised, circle, circleOutline;
 
-    // 9-sliced rounded rectangle; stretch it to any size
+    // 9-sliced panel with two cut corners; stretch it to any size
     public static Sprite Rounded => rounded != null ? rounded : rounded = BuildSprite(false);
 
-    // just the rim of the rounded rectangle, drawn over a button for an accent border
+    // just its edge, for a hairline or an accent border
     public static Sprite RoundedOutline => roundedOutline != null ? roundedOutline : roundedOutline = BuildSprite(true);
 
-    // a button face with depth: lit at the top, shaded at the bottom, with a thin shine along the top edge
+    // a button face: the panel, a touch lighter towards the top
     public static Sprite Raised => raised != null ? raised : raised = BuildSprite(false, true);
 
     // for the round buttons and the mini-map of a fight
@@ -42,7 +106,47 @@ public static class UIStyle
         return image;
     }
 
-    // restyle any existing uGUI button (including the scene's template buttons)
+    // the hairline or accent edge around a panel; restyles the one already there
+    public static Image AddRim(Transform target, Color color)
+    {
+        Transform existing = target.Find("Rim");
+        Image rim = existing != null ? existing.GetComponent<Image>() : null;
+        if (rim == null)
+        {
+            GameObject rimObject = new GameObject("Rim", typeof(RectTransform));
+            RectTransform rect = rimObject.GetComponent<RectTransform>();
+            rect.SetParent(target, false);
+            rect.SetAsFirstSibling();
+            rect.anchorMin = Vector2.zero;
+            rect.anchorMax = Vector2.one;
+            rect.offsetMin = rect.offsetMax = Vector2.zero;
+            rim = rimObject.AddComponent<Image>();
+            rim.raycastTarget = false;
+        }
+        rim.sprite = RoundedOutline;
+        rim.type = Image.Type.Sliced;
+        rim.color = color;
+        return rim;
+    }
+
+    // the one thing to do next on a screen: a solid face instead of a dark one
+    public static Button Primary(Button button, Color accent)
+    {
+        StyleButton(button, accent);
+        Image background = button.targetGraphic as Image;
+        if (background != null) background.color = accent;
+        AddRim(button.transform, new Color(1f, 1f, 1f, 0.22f));
+        // light faces need dark lettering
+        bool light = accent.r * 0.3f + accent.g * 0.59f + accent.b * 0.11f > 0.5f;
+        Color lettering = light ? Ink : Color.white;
+        foreach (TMP_Text text in button.GetComponentsInChildren<TMP_Text>(true)) text.color = lettering;
+        Transform icon = button.transform.Find("Icon");
+        if (icon != null) icon.GetComponent<Image>().color = lettering;
+        return button;
+    }
+
+    // restyle any existing uGUI button (including the scene's template buttons): a dark face whose edge and
+    // icon carry the accent
     public static void StyleButton(Button button, Color accent, string label = null, float fontSize = 0f)
     {
         if (button == null) return;
@@ -53,60 +157,38 @@ public static class UIStyle
         {
             background.sprite = Raised;
             background.type = Image.Type.Sliced;
-            background.color = new Color(accent.r * 0.55f, accent.g * 0.55f, accent.b * 0.55f, 0.95f);
+            background.color = new Color(0.1f + accent.r * 0.1f, 0.085f + accent.g * 0.1f, 0.075f + accent.b * 0.1f, 0.94f);
             background.raycastTarget = true;
-            // a soft drop shadow under the button lifts it off the screen
-            Shadow shadow = background.GetComponent<Shadow>();
-            if (shadow == null) shadow = background.gameObject.AddComponent<Shadow>();
-            shadow.effectColor = new Color(0f, 0f, 0f, 0.55f);
-            shadow.effectDistance = new Vector2(0f, -5f);
         }
+        Image rim = AddRim(button.transform, new Color(accent.r, accent.g, accent.b, 0.42f));
 
-        // accent rim on top of the fill
-        Transform existing = button.transform.Find("Rim");
-        Image rim = existing != null ? existing.GetComponent<Image>() : null;
-        if (rim == null)
-        {
-            GameObject rimObject = new GameObject("Rim", typeof(RectTransform));
-            RectTransform rect = rimObject.GetComponent<RectTransform>();
-            rect.SetParent(button.transform, false);
-            rect.SetAsFirstSibling();
-            rect.anchorMin = Vector2.zero;
-            rect.anchorMax = Vector2.one;
-            rect.offsetMin = rect.offsetMax = Vector2.zero;
-            rim = rimObject.AddComponent<Image>();
-            rim.raycastTarget = false;
-        }
-        rim.sprite = RoundedOutline;
-        rim.type = Image.Type.Sliced;
-        rim.color = accent;
-
-        // on a short button the corners would overlap and turn it into an oval; shrink them to fit
+        // on a short button the cut corners would meet; shrink them to fit
         float height = ((RectTransform)button.transform).rect.height;
-        float cornerScale = height > 1f ? Mathf.Max(1f, (Radius + 2) / (0.45f * height)) : 1f;
+        float cornerScale = height > 1f ? Mathf.Max(1f, Border / (0.45f * height)) : 1f;
         rim.pixelsPerUnitMultiplier = cornerScale;
         if (background != null) background.pixelsPerUnitMultiplier = cornerScale;
 
         ColorBlock colors = button.colors;
         colors.normalColor = Color.white;
-        colors.highlightedColor = new Color(1.15f, 1.15f, 1.15f, 1f);
-        colors.pressedColor = new Color(0.7f, 0.7f, 0.7f, 1f);
+        colors.highlightedColor = Color.white;
+        colors.pressedColor = new Color(0.72f, 0.72f, 0.72f, 1f);
         colors.selectedColor = Color.white;
-        colors.disabledColor = new Color(0.5f, 0.5f, 0.5f, 0.6f);
+        colors.disabledColor = new Color(0.75f, 0.75f, 0.75f, 0.7f);
         button.colors = colors;
+        if (button.GetComponent<UIPress>() == null) button.gameObject.AddComponent<UIPress>();
 
         foreach (TMP_Text text in button.GetComponentsInChildren<TMP_Text>(true))
         {
             if (label != null) text.text = label;
             if (fontSize > 0f) text.fontSize = fontSize;
-            text.color = Color.white;
-            text.fontStyle = FontStyles.Bold;
-            text.characterSpacing = 4f;
+            text.color = Bone;
+            UseHeading(text);
+            text.characterSpacing = 2f;
         }
         foreach (Text text in button.GetComponentsInChildren<Text>(true))
         {
             if (label != null) text.text = label;
-            text.color = Color.white;
+            text.color = Bone;
             text.fontStyle = FontStyle.Bold;
         }
     }
@@ -122,7 +204,9 @@ public static class UIStyle
         {
             background.sprite = Circle;
             background.type = Image.Type.Simple;
-            background.color = new Color(accent.r * 0.25f, accent.g * 0.25f, accent.b * 0.25f, 0.55f);
+            // FIRE is the only solid one, so the thumb finds it without looking
+            bool solid = accent == Blood;
+            background.color = solid ? new Color(accent.r, accent.g, accent.b, 0.78f) : new Color(Ink.r, Ink.g, Ink.b, 0.62f);
             // the scene's button leaves presses to its label, which is only a strip here
             background.raycastTarget = true;
             background.raycastPadding = Vector4.zero;
@@ -133,23 +217,24 @@ public static class UIStyle
         button.colors = colors;
 
         Image rim = AddRoundPart(button, "Rim", CircleOutline, Vector2.zero, Vector2.one);
-        rim.color = new Color(accent.r, accent.g, accent.b, 0.85f);
-        Image icon = AddRoundPart(button, "Icon", Icon(iconName), new Vector2(0.24f, 0.32f), new Vector2(0.76f, 0.84f));
+        rim.color = accent == Blood ? new Color(1f, 1f, 1f, 0.45f) : new Color(accent.r, accent.g, accent.b, 0.6f);
+        Image icon = AddRoundPart(button, "Icon", Icon(iconName), new Vector2(0.22f, 0.34f), new Vector2(0.78f, 0.88f));
         icon.preserveAspect = true;
+        icon.color = accent == Blood ? Color.white : Color.Lerp(accent, Color.white, 0.35f);
 
         TMP_Text text = button.GetComponentInChildren<TMP_Text>(true);
         if (text == null) return;
         RectTransform rect = text.rectTransform;
         rect.localScale = Vector3.one;
-        rect.anchorMin = new Vector2(0f, 0.12f);
-        rect.anchorMax = new Vector2(1f, 0.32f);
+        rect.anchorMin = new Vector2(0f, 0.11f);
+        rect.anchorMax = new Vector2(1f, 0.35f);
         rect.offsetMin = rect.offsetMax = Vector2.zero;
         rect.SetAsLastSibling();
         text.text = label;
         text.margin = Vector4.zero;
         text.enableAutoSizing = false;
-        text.fontSize = 14f;
-        text.fontStyle = FontStyles.Bold;
+        text.fontSize = 18f;
+        UseHeading(text);
         text.characterSpacing = 0f;
         text.color = Color.white;
         text.alignment = TextAlignmentOptions.Center;
@@ -163,13 +248,14 @@ public static class UIStyle
         TMP_Text label = button != null ? button.GetComponentInChildren<TMP_Text>(true) : null;
         if (label == null) return null;
         Image disc = AddRoundPart(button, "Count", Circle, new Vector2(0.68f, 0.68f), new Vector2(1.02f, 1.02f));
-        disc.color = new Color(accent.r * 0.45f, accent.g * 0.45f, accent.b * 0.45f, 1f);
+        disc.color = accent;
         TMP_Text count = UnityEngine.Object.Instantiate(label, disc.rectTransform, false);
         count.name = "Number";
         count.rectTransform.anchorMin = Vector2.zero;
         count.rectTransform.anchorMax = Vector2.one;
         count.rectTransform.offsetMin = count.rectTransform.offsetMax = Vector2.zero;
         count.fontSize = 22f;
+        count.color = Ink;
         count.text = string.Empty;
         return count;
     }
@@ -260,7 +346,7 @@ public static class UIStyle
 
     // ---------- Icons ----------
 
-    static readonly System.Collections.Generic.Dictionary<string, Sprite> icons = new System.Collections.Generic.Dictionary<string, Sprite>();
+    static readonly Dictionary<string, Sprite> icons = new Dictionary<string, Sprite>();
 
     // white icons from game-icons.net (CC BY 3.0) in Resources/Icons; see CREDITS.txt there
     public static Sprite Icon(string name)
@@ -290,7 +376,7 @@ public static class UIStyle
         image.sprite = sprite;
         image.preserveAspect = true;
         image.raycastTarget = false;
-        image.color = tint ?? Color.white;
+        image.color = tint ?? Bone;
 
         IconPadding padding = button.GetComponent<IconPadding>();
         if (padding == null) padding = button.gameObject.AddComponent<IconPadding>();
@@ -313,7 +399,7 @@ public static class UIStyle
             {
                 float outside = new Vector2(x + 0.5f - half, y + 0.5f - half).magnitude - (half - 1f);
                 float fill = Mathf.Clamp01(0.5f - outside);
-                pixels[y * size + x] = new Color(1f, 1f, 1f, outlineOnly ? fill * Mathf.Clamp01(outside + 4.5f) : fill);
+                pixels[y * size + x] = new Color(1f, 1f, 1f, outlineOnly ? fill * Mathf.Clamp01(outside + 3.2f) : fill);
             }
         }
         texture.SetPixels(pixels);
@@ -326,36 +412,31 @@ public static class UIStyle
         Texture2D texture = new Texture2D(TextureSize, TextureSize, TextureFormat.RGBA32, false);
         texture.wrapMode = TextureWrapMode.Clamp;
         Color[] pixels = new Color[TextureSize * TextureSize];
+        float scale = TexturePixelsPerUnit / 100f;
         float half = TextureSize / 2f;
+        float cut = Cut * scale;
         for (int y = 0; y < TextureSize; y++)
         {
             for (int x = 0; x < TextureSize; x++)
             {
-                // signed distance to a rounded square, negative inside
-                float px = Mathf.Abs(x + 0.5f - half) - (half - Radius);
-                float py = Mathf.Abs(y + 0.5f - half) - (half - Radius);
-                float outside = new Vector2(Mathf.Max(px, 0f), Mathf.Max(py, 0f)).magnitude + Mathf.Min(Mathf.Max(px, py), 0f) - Radius;
-                float fill = Mathf.Clamp01(0.5f - outside);
-                float alpha = outlineOnly ? fill * Mathf.Clamp01(outside + 3.5f) : fill;
-                float tone = 1f;
-                if (shaded)
-                {
-                    // y runs bottom-up: bright at the top, darker towards the bottom; the middle rows stretch
-                    float up = (y + 0.5f) / TextureSize;
-                    tone = Mathf.Lerp(0.5f, 0.82f, up);
-                    // a glassy shine just inside the top edge, and a dark lip along the bottom
-                    float inside = -outside;
-                    if (up > 0.5f) tone += 0.35f * Mathf.Clamp01(1f - Mathf.Abs(inside - 3f) / 1.5f);
-                    if (up < 0.5f) tone *= Mathf.Lerp(0.6f, 1f, Mathf.Clamp01((inside - 1f) / 3f));
-                    tone = Mathf.Clamp01(tone);
-                }
+                // distance inside the nearest edge: the four sides, then the two cuts (y runs bottom-up)
+                float px = x + 0.5f, py = y + 0.5f;
+                float inside = half - Mathf.Max(Mathf.Abs(px - half), Mathf.Abs(py - half));
+                float topLeft = (px + (TextureSize - py) - cut) * 0.7071f;
+                float bottomRight = ((TextureSize - px) + py - cut) * 0.7071f;
+                inside = Mathf.Min(inside, Mathf.Min(topLeft, bottomRight));
+
+                float alpha = Mathf.Clamp01(inside + 0.5f);
+                // the edge is a canvas unit and a half wide
+                if (outlineOnly) alpha *= Mathf.Clamp01(1.5f * scale - inside + 0.5f);
+                float tone = shaded ? Mathf.Lerp(0.86f, 1f, py / TextureSize) : 1f;
                 pixels[y * TextureSize + x] = new Color(tone, tone, tone, alpha);
             }
         }
         texture.SetPixels(pixels);
         texture.Apply();
-        float border = Radius + 2;
-        return Sprite.Create(texture, new Rect(0, 0, TextureSize, TextureSize), new Vector2(0.5f, 0.5f), 100f,
+        float border = Border * scale;
+        return Sprite.Create(texture, new Rect(0, 0, TextureSize, TextureSize), new Vector2(0.5f, 0.5f), TexturePixelsPerUnit,
             0, SpriteMeshType.FullRect, new Vector4(border, border, border, border));
     }
 }
