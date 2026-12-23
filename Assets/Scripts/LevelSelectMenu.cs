@@ -33,7 +33,7 @@ public class LevelSelectMenu : MonoBehaviour
     void Build(RectTransform root, TMP_Text template)
     {
         RectTransform body = UIKit.Header(root, template, "CAMPAIGN", Close, out TMP_Text status);
-        status.text = "High score  " + GameProgress.HighScore.ToString("N0");
+        status.text = LevelStars.Total + " / " + LevelCatalog.Count * LevelStars.PerLevel + " stars   <color=#B0A99D>High score " + GameProgress.HighScore.ToString("N0") + "</color>";
 
         int unlocked = GameProgress.UnlockedLevel;
         int chapters = Mathf.CeilToInt(LevelCatalog.Count / (float)LevelsPerColumn);
@@ -97,10 +97,17 @@ public class LevelSelectMenu : MonoBehaviour
         string objective = level.objective == LevelObjective.Survive ? "Survive" : boss ? "Boss" : "Eliminate";
         int best = GameProgress.LevelBest(index);
         TMP_Text detail = UIKit.Text(rect, template, best > 0 ? "Best " + best.ToString("N0") : objective, 21f,
-            TextAlignmentOptions.MidlineLeft, new Vector2(0.07f, 0.07f), new Vector2(0.96f, 0.31f));
+            TextAlignmentOptions.MidlineLeft, new Vector2(0.07f, 0.07f), new Vector2(0.58f, 0.31f));
         detail.textWrappingMode = TextWrappingModes.NoWrap;
         UIKit.AutoSize(detail, 15f);
         detail.color = next ? new Color(1f, 1f, 1f, 0.85f) : UIStyle.Dim;
+
+        int stars = LevelStars.Count(index);
+        for (int i = 0; i < LevelStars.PerLevel; i++)
+        {
+            float left = 0.6f + i * 0.125f;
+            UIKit.Picture(rect, UIStyle.Star, new Vector2(left, 0.07f), new Vector2(left + 0.12f, 0.33f), i < stars ? UIStyle.Gold : new Color(1f, 1f, 1f, next ? 0.3f : 0.14f));
+        }
     }
 
     void Select(int index)

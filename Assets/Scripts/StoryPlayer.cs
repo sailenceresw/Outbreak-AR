@@ -14,6 +14,10 @@ public class StoryPlayer : MonoBehaviour
     StoryScene scene;
     StoryStage stage;
     Action onNext, onClose;
+    // a scene that ends in a question: its two answers, and where the pick goes
+    StoryChoice choice;
+    Action<bool> onChosen;
+    GameObject answers;
     int line = -1;
     float shown, waited;
     // the Nepali recording of this line; the subtitle keeps pace with it
@@ -38,9 +42,15 @@ public class StoryPlayer : MonoBehaviour
     readonly List<Canvas> hidden = new List<Canvas>();
     Camera arCamera;
 
+    // plays the choice's scene and waits for an answer; true for the first one
+    public static void Ask(TMP_Text template, StoryChoice choice, string header, Action<bool> onChosen)
+    {
+        Show(template, choice.scene, header, choice.title, string.Empty, null, null, choice, onChosen);
+    }
+
     // onClose adds a CLOSE button beside the main one, for the journal
     public static StoryPlayer Show(TMP_Text template, StoryScene scene, string header, string title, string button,
-        Action onNext, Action onClose = null)
+        Action onNext, Action onClose = null, StoryChoice choice = null, Action<bool> onChosen = null)
     {
         // one scene at a time: a scene already showing closes first, or the two would draw over each other
         if (playing != null)
@@ -56,6 +66,8 @@ public class StoryPlayer : MonoBehaviour
         player.scene = scene;
         player.onNext = onNext;
         player.onClose = onClose;
+        player.choice = choice;
+        player.onChosen = onChosen;
         playing = player;
         player.HideGame();
         player.AddVoice();
@@ -144,12 +156,52 @@ public class StoryPlayer : MonoBehaviour
         else
         {
             nextButton.SetActive(false);
-            Button skip = UIStyle.NewButton(root, template, "SKIP", UIStyle.Steel, 22f, () => Leave(onNext));
+            Button skip = UIStyle.NewButton(root, template, "SKIP", UIStyle.Steel, 22f, () =>
+            {
+                // the talking can be skipped, the question can't
+                if (choice != null) JumpToLastLine();
+                else Leave(onNext);
+            });
             Stretch((RectTransform)skip.transform, new Vector2(0.85f, 0.07f), new Vector2(0.96f, 0.18f));
             skipButton = skip.gameObject;
         }
+        if (choice != null) BuildAnswers(root, template);
 
         black = NewImage(root, "Black", Vector2.zero, Vector2.one, Color.black);
+    }
+
+    // side by side across the lower part of the picture, over the subtitle that asks
+    void BuildAnswers(RectTransform root, TMP_Text template)
+    {
+        RectTransform row = UIKit.Rect(root, "Answers", new Vector2(0.06f, StoryStage.PictureBottom + 0.02f), new Vector2(0.94f, StoryStage.PictureBottom + 0.2f));
+        answers = row.gameObject;
+        Answer(row, template, choice.first, choice.firstNote, true, 0f);
+        Answer(row, template, choice.second, choice.secondNote, false, 0.51f);
+        answers.SetActive(false);
+    }
+
+    void Answer(RectTransform row, TMP_Text template, string label, string note, bool first, float left)
+    {
+        // neither looks like the right one
+        Button button = UIStyle.NewButton(row, template, label + "\n<size=70%><color=#B0A99D>" + note + "</color></size>", UIStyle.Gold, 34f, () =>
+        {
+            if (leaving) return;
+            GameAudio.Play(GameAudio.Impact, 0.6f, 1.1f);
+            Leave(() => onChosen?.Invoke(first));
+        });
+        UIKit.Stretch((RectTransform)button.transform, new Vector2(left, 0f), new Vector2(left + 0.49f, 1f));
+    }
+
+    void JumpToLastLine()
+    {
+        if (leaving || line < 0) return;
+        if (line < scene.lines.Count - 1)
+        {
+            line = scene.lines.Count - 2;
+            NextLine();
+        }
+        voice.Stop();
+        shown = words.textInfo.characterCount;
     }
 
     // ---------- Playing ----------
@@ -191,6 +243,15 @@ public class StoryPlayer : MonoBehaviour
         if (line < scene.lines.Count - 1)
         {
             if (waited > (voice.clip != null ? 0.6f : 1.3f + length * 0.022f)) NextLine();
+        }
+        else if (choice != null)
+        {
+            // a breath first, so a tap meant for the last line isn't taken for an answer
+            if (waited > 0.6f && !answers.activeSelf)
+            {
+                answers.SetActive(true);
+                skipButton.SetActive(false);
+            }
         }
         else if (!nextButton.activeSelf)
         {
@@ -283,6 +344,7 @@ public class StoryPlayer : MonoBehaviour
             case StoryScript.Suraj: return UIStyle.Gold;
             case StoryScript.Asha: return UIStyle.Toxic;
             case StoryScript.Dinesh: return new Color(0.95f, 0.45f, 0.4f);
+            case StoryScript.Kamala: return new Color(0.75f, 0.9f, 0.6f);
             default: return new Color(0.85f, 0.85f, 0.85f);
         }
     }

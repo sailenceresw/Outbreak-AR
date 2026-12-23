@@ -8,7 +8,7 @@ using TMPro;
 // and the workbench, where salvage picked up from the dead is made into the same items.
 public class ShopMenu : MonoBehaviour
 {
-    enum Tab { Weapons, Upgrades, Items, Workbench }
+    enum Tab { Weapons, Upgrades, Items, Workbench, Store }
 
     TMP_Text template;
     RectTransform list;
@@ -18,16 +18,20 @@ public class ShopMenu : MonoBehaviour
     WeaponId upgradeTarget = WeaponId.Pistol;
     Action onClosed;
 
-    public static ShopMenu Show(Canvas canvas, TMP_Text template, Action onClosed)
+    public static ShopMenu Show(Canvas canvas, TMP_Text template, Action onClosed, bool store = false)
     {
         RectTransform root = UIKit.Screen(canvas, "ShopMenu");
         ShopMenu shop = root.gameObject.AddComponent<ShopMenu>();
         shop.template = template;
         shop.onClosed = onClosed;
+        if (store && Earning.HasAnything) shop.tab = Tab.Store;
         shop.Build(root);
         shop.Refresh();
         return shop;
     }
+
+    void OnEnable() => Products.Changed += Refresh;
+    void OnDisable() => Products.Changed -= Refresh;
 
     void Update()
     {
@@ -38,14 +42,16 @@ public class ShopMenu : MonoBehaviour
     {
         RectTransform body = UIKit.Header(root, template, "SHOP", Close, out pointsText);
 
-        string[] names = { "WEAPONS", "UPGRADES", "ITEMS", "WORKBENCH" };
+        List<string> names = new List<string> { "WEAPONS", "UPGRADES", "ITEMS", "WORKBENCH" };
+        // real money and ads only where there is a shop or an ad network behind them
+        if (Earning.HasAnything) names.Add("STORE");
         RectTransform tabs = UIKit.Rect(body, "Tabs", new Vector2(0f, 1f), Vector2.one);
         tabs.offsetMin = new Vector2(0f, -TabHeight);
-        for (int i = 0; i < names.Length; i++)
+        for (int i = 0; i < names.Count; i++)
         {
             Tab captured = (Tab)i;
             Button button = UIStyle.NewButton(tabs, template, names[i], UIStyle.Steel, 26f, () => SelectTab(captured));
-            UIKit.PlaceInGrid((RectTransform)button.transform, i, names.Length, 1);
+            UIKit.PlaceInGrid((RectTransform)button.transform, i, names.Count, 1);
             UIKit.AutoSize(button.GetComponentInChildren<TMP_Text>(), 16f);
             tabButtons.Add(button);
         }
@@ -68,21 +74,25 @@ public class ShopMenu : MonoBehaviour
 
     void Refresh()
     {
+        if (pointsText == null) return;
         pointsText.text = "<size=130%>" + PlayerProfile.SupplyPoints.ToString("N0") + "</size> supply points";
         for (int i = 0; i < tabButtons.Count; i++)
         {
             // the open tab is lit; it isn't an action, so it isn't red
             if (i == (int)tab) UIStyle.Primary(tabButtons[i], UIStyle.Bone);
-            else UIStyle.StyleButton(tabButtons[i], UIStyle.Steel);
+            else UIStyle.StyleButton(tabButtons[i], i == (int)Tab.Store ? UIStyle.Gold : UIStyle.Steel);
         }
 
+        // before the first Build finishes there is nothing to redraw
+        if (list == null) return;
         foreach (Transform child in list) Destroy(child.gameObject);
         switch (tab)
         {
             case Tab.Weapons: BuildWeapons(); break;
             case Tab.Upgrades: BuildUpgrades(); break;
             case Tab.Items: BuildItems(); break;
-            default: BuildWorkbench(); break;
+            case Tab.Workbench: BuildWorkbench(); break;
+            default: StorePage.Build(list, template, text => { if (pointsText != null) pointsText.text = text; }, Refresh); break;
         }
     }
 
@@ -131,27 +141,27 @@ public class ShopMenu : MonoBehaviour
 
             RectTransform card = AddCard(i, weapons.Length, weapon.name, stats, action, accent, onClick, WeaponIcon(weapon.id),
                 !owned && PlayerProfile.SupplyPoints >= weapon.cost, locked);
-            // the guns are nearly black, so they lie on something lighter
-            RectTransform plate = UIKit.Rect(card, "Plate", new Vector2(0f, 0.5f), new Vector2(0.4f, 1f));
-            plate.offsetMin = new Vector2(18f, 0f);
-            plate.offsetMax = new Vector2(0f, -10f);
-            UIStyle.AddPanel(plate.gameObject, UIStyle.Plate).raycastTarget = false;
-            plate.SetSiblingIndex(1);
-            AddStat(card, "Damage", weapon.damage * weapon.pellets / MostDamage, 0.37f);
-            AddStat(card, "Fire rate", 60f / weapon.fireInterval / FastestFire, 0.22f);
+            if (equipped)
+            {
+                UIStyle.AddRim(card, UIStyle.Toxic);
+                UIStyle.AddTick(card, UIStyle.Toxic);
+            }
+            AddStat(card, "Power", weapon.damage * weapon.pellets / MostDamage, TextLeft);
+            AddStat(card, "Speed", 60f / weapon.fireInterval / FastestFire, 0.7f);
         }
     }
 
     // the ends of the bars; the sniper's damage and the SMG's fire rate go past them and just fill the bar
     const float MostDamage = 180f, FastestFire = 620f;
 
-    void AddStat(RectTransform card, string label, float amount, float bottom)
+    // the two sit side by side in one line
+    void AddStat(RectTransform card, string label, float amount, float left)
     {
-        TMP_Text text = UIKit.Text(card, template, label, 21f, TextAlignmentOptions.MidlineLeft, new Vector2(TextLeft, bottom), new Vector2(0.62f, bottom + 0.15f));
+        TMP_Text text = UIKit.Text(card, template, label, 22f, TextAlignmentOptions.MidlineLeft, new Vector2(left, 0.42f), new Vector2(left + 0.12f, 0.56f));
         text.color = UIStyle.Dim;
         text.textWrappingMode = TextWrappingModes.NoWrap;
         UIKit.AutoSize(text, 14f);
-        UIKit.Bar(card, new Vector2(0.62f, bottom + 0.055f), new Vector2(0.95f, bottom + 0.1f), UIStyle.Bone).fillAmount = Mathf.Clamp(amount, 0.06f, 1f);
+        UIKit.Bar(card, new Vector2(left + 0.13f, 0.47f), new Vector2(left + 0.26f, 0.51f), UIStyle.Bone).fillAmount = Mathf.Clamp(amount, 0.06f, 1f);
     }
 
     // ---------- Upgrades ----------
@@ -180,13 +190,19 @@ public class ShopMenu : MonoBehaviour
         RectTransform panel = UIKit.Rect(list, "Upgrades", new Vector2(split, 0f), Vector2.one);
         panel.offsetMin = new Vector2(24f, 0f);
         const float pictureHeight = 0.3f;
-        RectTransform plate = UIKit.Rect(panel, "Plate", new Vector2(0f, 1f - pictureHeight), new Vector2(0.4f, 1f));
+        Finish worn = GunFinish.Equipped;
+        RectTransform plate = UIKit.Stage(panel, new Vector2(0f, 1f - pictureHeight), new Vector2(0.34f, 1f), worn == GunFinish.All[0] ? UIStyle.Spot : worn.swatch);
         plate.offsetMin = new Vector2(0f, 10f);
-        UIStyle.AddPanel(plate.gameObject, UIStyle.Plate).raycastTarget = false;
         UIKit.Picture(plate, WeaponIcon(upgradeTarget), new Vector2(0.05f, 0.05f), new Vector2(0.95f, 0.95f), Color.white);
-        TMP_Text name = UIKit.Heading(panel, template, Arsenal.Get(upgradeTarget).name.ToUpper(), 46f, TextAlignmentOptions.MidlineLeft,
-            new Vector2(0.42f, 1f - pictureHeight), Vector2.one);
-        UIKit.AutoSize(name, 24f);
+        TMP_Text name = UIKit.Heading(panel, template, Arsenal.Get(upgradeTarget).name.ToUpper(), 38f, TextAlignmentOptions.MidlineLeft,
+            new Vector2(0.37f, 1f - pictureHeight * 0.36f), new Vector2(0.72f, 1f));
+        name.textWrappingMode = TextWrappingModes.NoWrap;
+        UIKit.AutoSize(name, 22f);
+        TMP_Text finishNote = UIKit.Text(panel, template, "Finish: " + worn.name, 25f, TextAlignmentOptions.MidlineRight, new Vector2(0.72f, 1f - pictureHeight * 0.36f), Vector2.one);
+        finishNote.color = UIStyle.Dim;
+        finishNote.textWrappingMode = TextWrappingModes.NoWrap;
+        UIKit.AutoSize(finishNote, 15f);
+        BuildFinishes(panel, new Vector2(0.37f, 1f - pictureHeight), new Vector2(1f, 1f - pictureHeight * 0.38f));
 
         RectTransform cards = UIKit.Rect(panel, "Stats", Vector2.zero, new Vector2(1f, 1f - pictureHeight));
         UpgradeStat[] stats = { UpgradeStat.Damage, UpgradeStat.FireRate, UpgradeStat.Ammo };
@@ -213,6 +229,53 @@ public class ShopMenu : MonoBehaviour
         }
     }
 
+    // looks for every gun: a swatch to tap, with its price until it's owned
+    void BuildFinishes(RectTransform panel, Vector2 min, Vector2 max)
+    {
+        RectTransform row = UIKit.Rect(panel, "Finishes", min, max);
+        row.offsetMin = new Vector2(0f, 10f);
+        Finish worn = GunFinish.Equipped;
+        // those that come with a purchase only show where purchases exist
+        List<Finish> shown = new List<Finish>();
+        foreach (Finish finish in GunFinish.All) if (finish.product == null || Earning.HasShop || GunFinish.Owns(finish)) shown.Add(finish);
+        for (int i = 0; i < shown.Count; i++)
+        {
+            Finish finish = shown[i];
+            bool owned = GunFinish.Owns(finish);
+            string label = finish == worn ? "ON" : owned ? "USE" : finish.product == Products.Pro ? "PRO" : finish.product != null ? "STARTER" : finish.cost.ToString("N0");
+            Button button = UIStyle.NewButton(row, template, label, finish.swatch, 24f, () => PickFinish(finish));
+            UIKit.PlaceInGrid((RectTransform)button.transform, i, shown.Count, 1, 1f, 10f);
+            Image paint = UIKit.Fill(UIKit.Rect(button.transform, "Paint", new Vector2(0.16f, 0.5f), new Vector2(0.84f, 0.84f)).gameObject, finish.swatch);
+            paint.raycastTarget = false;
+            TMP_Text text = button.GetComponentInChildren<TMP_Text>();
+            UIKit.Stretch(text.rectTransform, new Vector2(0.03f, 0.06f), new Vector2(0.97f, 0.46f));
+            text.color = finish == worn ? UIStyle.Toxic : owned ? UIStyle.Bone : UIStyle.Gold;
+            UIKit.AutoSize(text, 13f);
+            if (finish == worn) UIStyle.AddRim(button.transform, UIStyle.Toxic);
+        }
+    }
+
+    void PickFinish(Finish finish)
+    {
+        if (!GunFinish.Owns(finish))
+        {
+            if (finish.product != null)
+            {
+                SelectTab(Tab.Store);
+                return;
+            }
+            if (!GunFinish.Buy(finish))
+            {
+                Purchase(false);
+                return;
+            }
+            GameAudio.Play(GameAudio.PowerUp, 0.7f);
+        }
+        GunFinish.Equip(finish);
+        GameAudio.Play(GameAudio.DryFire, 0.8f, 0.8f);
+        Refresh();
+    }
+
     static string ShortName(WeaponDefinition weapon)
     {
         if (weapon.id == WeaponId.DMR) return "DMR";
@@ -231,11 +294,12 @@ public class ShopMenu : MonoBehaviour
             ShopItem item = items[i];
             int held = Inventory.Count(item.id);
             bool full = held >= item.maxStack;
-            RectTransform card = AddCard(i, items.Length, item.name, Holding(item, held),
+            RectTransform card = AddCard(i, items.Length, item.name, null,
                 full ? "FULL" : item.cost.ToString("N0") + " SP", full ? UIStyle.Steel : UIStyle.Gold,
                 full ? (Action)null : () => Purchase(Inventory.Buy(item.id)), UIStyle.Icon(item.id.ToString()),
                 PlayerProfile.SupplyPoints >= item.cost);
             AddDescription(card, item.description);
+            AddHolding(card, held);
         }
     }
 
@@ -264,16 +328,23 @@ public class ShopMenu : MonoBehaviour
             int held = Inventory.Count(item.id);
             bool full = held >= item.maxStack;
             bool affordable = Salvage.CanAfford(recipe);
-            RectTransform card = AddCard(i, recipes.Length, item.name, Holding(item, held),
+            RectTransform card = AddCard(i, recipes.Length, item.name, null,
                 full ? "FULL" : affordable ? "CRAFT" : "NEED MORE", full || !affordable ? UIStyle.Steel : UIStyle.Toxic,
                 full || !affordable ? (Action)null : () => Craft(recipe), UIStyle.Icon(item.id.ToString()), true, false, 1f - BagHeight);
             AddDescription(card, Salvage.Describe(recipe)).color = UIStyle.Bone;
+            AddHolding(card, held);
         }
     }
 
     const float BagHeight = 0.16f;
 
-    static string Holding(ShopItem item, int held) => "You have " + held + " of " + item.maxStack;
+    // how many the player has, on the corner of the picture
+    void AddHolding(RectTransform card, int held)
+    {
+        if (held <= 0) return;
+        TMP_Text count = UIKit.Heading(card, template, "x" + held, 28f, TextAlignmentOptions.BottomRight, new Vector2(0.2f, 0.06f), new Vector2(PictureRight - 0.015f, 0.3f));
+        count.color = UIStyle.Gold;
+    }
 
     void Craft(Recipe recipe)
     {
@@ -303,10 +374,10 @@ public class ShopMenu : MonoBehaviour
         return null;
     }
 
-    // where a card's words begin, right of its picture
-    const float TextLeft = 0.42f;
+    // where a card's picture ends and its words begin
+    const float PictureRight = 0.37f, TextLeft = 0.41f;
 
-    // a picture on the left with the price or action under it, the name and what it is on the right
+    // a picture on the left, lit from behind; on the right the name, what it is, and the price or action
     RectTransform AddCard(int index, int count, string title, string note, string action, Color accent, Action onClick,
         Sprite picture, bool solid, bool locked = false, float top = 1f)
     {
@@ -314,27 +385,33 @@ public class ShopMenu : MonoBehaviour
         RectTransform card = UIKit.Card(list, title, Vector2.zero, Vector2.one, UIStyle.PanelLight, UIStyle.Line);
         UIKit.PlaceInGrid(card, index, Columns, rows, top);
 
+        RectTransform stage = UIKit.Stage(card, Vector2.zero, new Vector2(PictureRight, 1f), UIStyle.Spot, locked ? 0.25f : note == null ? 0.4f : 1f);
+        stage.offsetMin = new Vector2(3f, 3f);
+        stage.offsetMax = new Vector2(0f, -3f);
         // guns not yet unlocked show as a dark silhouette
-        UIKit.Picture(card, picture, new Vector2(0.04f, 0.53f), new Vector2(0.38f, 0.94f), locked ? new Color(0.02f, 0.02f, 0.02f, 1f) : Color.white);
-        TMP_Text name = UIKit.Text(card, template, title, 30f, TextAlignmentOptions.MidlineLeft, new Vector2(TextLeft, 0.72f), new Vector2(0.97f, 0.96f));
+        UIKit.Picture(stage, picture, new Vector2(0.06f, note == null ? 0.2f : 0.08f), new Vector2(0.94f, note == null ? 0.8f : 0.92f), locked ? new Color(0.02f, 0.02f, 0.02f, 1f) : Color.white);
+        TMP_Text name = UIKit.Heading(card, template, title, 31f, TextAlignmentOptions.MidlineLeft, new Vector2(TextLeft, 0.75f), new Vector2(0.97f, 0.96f));
         name.textWrappingMode = TextWrappingModes.NoWrap;
-        UIKit.AutoSize(name, 17f);
-        TMP_Text kind = UIKit.Text(card, template, note, 21f, TextAlignmentOptions.MidlineLeft, new Vector2(TextLeft, 0.54f), new Vector2(0.97f, 0.73f));
-        kind.color = UIStyle.Dim;
-        kind.textWrappingMode = TextWrappingModes.NoWrap;
-        UIKit.AutoSize(kind, 14f);
+        UIKit.AutoSize(name, 18f);
+        if (note != null)
+        {
+            TMP_Text kind = UIKit.Text(card, template, note, 23f, TextAlignmentOptions.MidlineLeft, new Vector2(TextLeft, 0.58f), new Vector2(0.97f, 0.75f));
+            kind.color = UIStyle.Dim;
+            kind.textWrappingMode = TextWrappingModes.NoWrap;
+            UIKit.AutoSize(kind, 15f);
+        }
         if (locked) name.color = UIStyle.Dim;
 
         Button button = AddAction(card, action, accent, onClick, solid && onClick != null);
-        UIKit.Stretch((RectTransform)button.transform, new Vector2(0.03f, 0.06f), new Vector2(0.39f, 0.47f));
+        UIKit.Stretch((RectTransform)button.transform, new Vector2(TextLeft, 0.07f), new Vector2(0.965f, 0.38f));
         return card;
     }
 
     TMP_Text AddDescription(RectTransform card, string description)
     {
-        TMP_Text text = UIKit.Text(card, template, description, 22f, TextAlignmentOptions.TopLeft, new Vector2(TextLeft, 0.08f), new Vector2(0.97f, 0.5f));
+        TMP_Text text = UIKit.Text(card, template, description, 23f, TextAlignmentOptions.TopLeft, new Vector2(TextLeft, 0.41f), new Vector2(0.97f, 0.75f));
         text.color = UIStyle.Dim;
-        UIKit.AutoSize(text, 14f);
+        UIKit.AutoSize(text, 15f);
         return text;
     }
 

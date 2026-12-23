@@ -12,13 +12,13 @@ public class InfectionSystem : GameSystem
     const float WalkOnlySeconds = 25f;
     const float BittenHealth = 0.5f, CuredHealth = 0.6f;
     // how far into a level the fallen turn up
-    const float OwnAt = 0.35f, FriendAt = 0.6f;
+    const float VisitorAt = 0.25f, OwnAt = 0.45f, FriendAt = 0.65f;
     const int FallenSupply = 100;
     static readonly Color VialGlow = new Color(0.3f, 0.95f, 1f);
 
     readonly InfectionClock clock = new InfectionClock();
-    // only the first bite of an attempt gives a chance; the next one turns you
-    bool bittenThisAttempt;
+    // the first bite of an attempt gives a chance, and a second one if Asha left another dose; the next turns you
+    int bites;
     bool shootingHinted;
     float bittenAt;
     float nextBeat;
@@ -30,10 +30,15 @@ public class InfectionSystem : GameSystem
     RectTransform arrow;
 
     ZombieController fallenZombie;
-    bool fallenIsFriend, ownMet, friendMet;
+    // whose zombie it is, and which have come already this attempt
+    enum Kind { Own, Friend, Visitor }
+    Kind fallenKind;
+    bool ownMet, friendMet, visitorMet;
 
     bool InStory => Flow.Encounter == null && Flow.Level != null
         && Flow.Level.objective != LevelObjective.Endless && Flow.Level.objective != LevelObjective.Hunt;
+
+    public bool Bitten => clock.Running;
 
     // death here is followed by the zombie's side of it
     public bool CanTurn => InStory;
@@ -44,7 +49,8 @@ public class InfectionSystem : GameSystem
         Flow.LevelPrepared += _ =>
         {
             Stop();
-            bittenThisAttempt = ownMet = friendMet = false;
+            bites = 0;
+            ownMet = friendMet = visitorMet = false;
             fallenZombie = null;
         };
         Flow.StateChanged += state =>
@@ -60,8 +66,9 @@ public class InfectionSystem : GameSystem
     // health just reached zero; true when it's a bite and the fight goes on
     public bool Bite()
     {
-        if (!InStory || bittenThisAttempt) return false;
-        bittenThisAttempt = true;
+        // bitten again before the antidote is the end of it
+        if (!InStory || clock.Running || bites >= StoryChoices.BitesSurvived(Flow.CurrentLevelIndex)) return false;
+        bites++;
         shootingHinted = false;
         bittenAt = Time.time;
         nextBeat = 0f;
@@ -219,39 +226,48 @@ public class InfectionSystem : GameSystem
         // one at a time, and never on top of a boss or a bite
         if (fallenZombie != null || clock.Running || Flow.Encounter != null || Spawner.BossAlive) return;
         float progress = Flow.Progress;
-        if (!ownMet && progress >= OwnAt && progress < 1f)
+        if (!visitorMet && progress >= VisitorAt && progress < 1f)
+        {
+            visitorMet = true;
+            // someone from the story, because of what the player did
+            if (InStory && StoryChoices.Visitor(Flow.CurrentLevelIndex, out Fallen known, out string line)) Meet(known, Kind.Visitor, "IT'S " + known.name.ToUpper(), line);
+        }
+        else if (!ownMet && progress >= OwnAt && progress < 1f)
         {
             ownMet = true;
-            if (FallenSelf.TryOwn(out Fallen own)) Meet(own, false);
+            if (FallenSelf.TryOwn(out Fallen own)) 
+            {
+                Meet(own, Kind.Own, "IT'S YOU", "The you that turned on level " + own.level + (own.gaveIn ? ". It has fed." : ". It remembers this place."));
+            }
         }
         else if (!friendMet && progress >= FriendAt && progress < 1f)
         {
             friendMet = true;
-            if (FallenSelf.TryFriend(out Fallen friend)) Meet(friend, true);
+            if (FallenSelf.TryFriend(out Fallen friend)) 
+            {
+                Meet(friend, Kind.Friend, friend.name.ToUpper(), "Your friend turned on level " + friend.level + ". They found your home.");
+            }
         }
     }
 
-    void Meet(Fallen fallen, bool friend)
+    void Meet(Fallen fallen, Kind kind, string title, string line)
     {
         fallenZombie = Spawner.SpawnFallen(fallen);
         if (fallenZombie == null) return;
-        fallenIsFriend = friend;
+        fallenKind = kind;
         GameAudio.Play(GameAudio.Impact, 0.9f, 0.6f);
-        if (Hud == null) return;
-        string name = fallen.name.ToUpper();
-        Hud.ShowBanner(friend ? name : "IT'S YOU",
-            friend ? "Your friend turned on level " + fallen.level + ". They found your home."
-                : "The you that turned on level " + fallen.level + (fallen.gaveIn ? ". It has fed." : ". It remembers this place."), 2.8f);
+        if (Hud != null) Hud.ShowBanner(title, line, 2.8f);
     }
 
     void OnFallenDown(ZombieController zombie)
     {
         if (fallenZombie == null || zombie != fallenZombie) return;
         fallenZombie = null;
-        if (fallenIsFriend) FallenSelf.ClearFriend();
-        else FallenSelf.ClearOwn();
+        if (fallenKind == Kind.Friend) FallenSelf.ClearFriend();
+        else if (fallenKind == Kind.Own) FallenSelf.ClearOwn();
         PlayerProfile.AddSupply(FallenSupply);
         Weapons.AddAmmo(Game.lowAmmoThreshold * 2);
-        ShowMessage((fallenIsFriend ? "YOUR FRIEND CAN REST" : "YOU CAN REST NOW") + "\n<size=70%>+" + FallenSupply + " SP and their ammo</size>", 2.5f, UIStyle.Gold);
+        if (fallenKind == Kind.Visitor && StoryChoices.Farewell(zombie.DisplayName, out string speaker, out string line)) Game.Story.TrySay(speaker, line);
+        ShowMessage((fallenKind == Kind.Own ? "YOU CAN REST NOW" : fallenKind == Kind.Friend ? "YOUR FRIEND CAN REST" : zombie.DisplayName.ToUpper() + " CAN REST NOW") + "\n<size=70%>+" + FallenSupply + " SP and their ammo</size>", 2.5f, UIStyle.Gold);
     }
 }

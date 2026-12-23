@@ -115,6 +115,8 @@ public class WeaponSystem : GameSystem
 
     public void LoadEquipped()
     {
+        // the shop may have changed the finish too
+        shownWeapon = null;
         sidearm = Arsenal.Equipped(WeaponSlot.Sidearm);
         heavy = Arsenal.Equipped(WeaponSlot.Heavy);
     }
@@ -497,6 +499,7 @@ public class WeaponSystem : GameSystem
             {
                 Progression.AwardXP(5);
                 LifetimeStats.Add(Stat.HeadshotKills);
+                Game.Thrill.OnHeadshotKill();
             }
         }
 
@@ -857,6 +860,7 @@ public class WeaponSystem : GameSystem
         {
             if (model.Value != null) model.Value.SetActive(model.Key == id);
         }
+        GunFinish.Dress(ownModel ? shown.GetComponentsInChildren<Renderer>(true) : sceneGunRenderers);
     }
 
     public void UpdateGunMotion()

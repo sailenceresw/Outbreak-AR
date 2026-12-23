@@ -92,7 +92,7 @@ public class ProfileMenu : MonoBehaviour
         Button edit = UIStyle.NewButton(card, template, "EDIT", UIStyle.Steel, 24f, EditName);
         UIKit.Stretch((RectTransform)edit.transform, new Vector2(0.8f, 0.52f), new Vector2(0.97f, 0.9f));
 
-        TMP_Text rank = UIKit.Text(card, template, "<color=#78C2F2>Level " + level + "</color>   " + PlayerProfile.Title(level),
+        TMP_Text rank = UIKit.Text(card, template, "<color=#78C2F2>Level " + level + "</color>   " + PlayerProfile.Title(level) + (Products.HasPro ? "   <color=#FFB540>PRO</color>" : string.Empty),
             28f, TextAlignmentOptions.MidlineLeft, new Vector2(0.31f, 0.27f), new Vector2(0.97f, 0.52f));
         rank.textWrappingMode = TextWrappingModes.NoWrap;
         UIKit.AutoSize(rank, 18f);

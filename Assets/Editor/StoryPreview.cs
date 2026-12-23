@@ -22,6 +22,13 @@ public static class StoryPreview
             if (closing != null) Render(closing, folder + "/" + (level + 1).ToString("00") + "b");
         }
         Render(StoryScript.Ending(), folder + "/21");
+        foreach (StoryChoice choice in StoryChoices.All)
+        {
+            Render(choice.scene, folder + "/choice-" + choice.id);
+            if (choice.firstAnswer != null) Render(choice.firstAnswer, folder + "/choice-" + choice.id + "-first");
+            if (choice.secondAnswer != null) Render(choice.secondAnswer, folder + "/choice-" + choice.id + "-second");
+        }
+        for (int i = 0; i < StoryChoices.EndingCount; i++) Render(StoryChoices.Scene((StoryEnding)i, "You"), folder + "/ending-" + (StoryEnding)i);
         Debug.Log("StoryPreview: done");
     }
 

@@ -97,6 +97,9 @@ public partial class ZombieController : MonoBehaviour
     float weavePhase;
     // attack: a short roar and wind-up before the first claw lands
     float attackReadyTime = -1f;
+    const float PauseSeconds = 1.1f;
+    bool hasPaused;
+    float pausedUntil;
     // spitter: keeps its distance and lobs acid
     float nextSpitTime;
     const float SpitterRange = 3.6f;
@@ -847,6 +850,23 @@ public partial class ZombieController : MonoBehaviour
 
         if (distance <= attackRange)
         {
+            // The first time it gets to the player it stops, head low, and its breath goes quiet. The whole story
+            // turns on why. It costs the zombie a moment and gives the player one.
+            if (!lured && !hasPaused && !IsBoss && !IsEnraged && Time.time >= rageUntil)
+            {
+                hasPaused = true;
+                pausedUntil = Time.time + PauseSeconds;
+                if (zombieAudioSource != null) zombieAudioSource.Stop();
+                GameControllerScript.Instance?.Living.OnPaused(this);
+            }
+            if (!lured && Time.time < pausedUntil)
+            {
+                PlayAnim(IdleState);
+                transform.position = position;
+                FaceCamera();
+                return;
+            }
+
             PlayAnim(attackState);
             // clawing at the decoy hurts nobody
             if (lured)
@@ -1017,6 +1037,11 @@ public partial class ZombieController : MonoBehaviour
     public void Celebrate()
     {
         isCelebrating = true;
+    }
+
+    public void Resume()
+    {
+        isCelebrating = false;
     }
 
     // killed by a level event rather than by the player

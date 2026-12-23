@@ -51,7 +51,7 @@ public class FightStory : GameSystem
         LevelDefinition level = Flow.Level;
         if (level == null || Flow.Encounter != null) return;
         if (level.objective == LevelObjective.Endless || level.objective == LevelObjective.Hunt) return;
-        beats = FightLines.ForLevel(Flow.CurrentLevelIndex);
+        beats = StoryChoices.Beats(Flow.CurrentLevelIndex, FightLines.ForLevel(Flow.CurrentLevelIndex));
         // the first line waits a moment, so it doesn't land on top of the level banner
         nextAllowed = Time.time + 4f;
         if (Flow.CurrentLevelIndex == 0) Say("MIRA", FightLines.FirstCall);
@@ -99,6 +99,14 @@ public class FightStory : GameSystem
         Show(speaker, line);
     }
 
+    // something about what just happened; dropped if the story has more to say, because it won't be true later
+    public bool TrySay(string speaker, string line)
+    {
+        if (!Flow.IsPlaying || waiting.Count > 0 || Time.time < nextAllowed) return false;
+        Show(speaker, line);
+        return true;
+    }
+
     void DropItem(RadioBeat beat)
     {
         if (activeItem != null) Destroy(activeItem.gameObject);
@@ -132,6 +140,7 @@ public class FightStory : GameSystem
             case "MIRA": return new Color(1f, 0.55f, 0.75f);
             case "ASHA": return new Color(0.4f, 0.9f, 1f);
             case "SURAJ": return new Color(1f, 0.7f, 0.3f);
+            case "KAMALA": return new Color(0.75f, 0.9f, 0.6f);
             case "DINESH": return new Color(0.95f, 0.9f, 0.6f);
             default: return new Color(1f, 0.4f, 0.35f);
         }
@@ -142,7 +151,9 @@ public class FightStory : GameSystem
         if (!BuildPanel()) return;
         nextAllowed = Time.time + Gap;
         showUntil = Time.time + LineSeconds;
-        string who = speaker == "BROADCAST" ? "EMERGENCY BROADCAST" : speaker == "DINESH" ? "DINESH'S DIARY" : speaker + "  (RADIO)";
+        string who = speaker == "BROADCAST" ? "EMERGENCY BROADCAST" : speaker == "DINESH" ? "DINESH'S DIARY"
+            // she's in the next room, not on the radio
+            : speaker == "KAMALA" ? speaker : speaker + "  (RADIO)";
         text.text = "<color=#" + ColorUtility.ToHtmlStringRGB(SpeakerColor(speaker)) + "><size=19><b>" + who + "</b></size></color>\n" + line;
         GameAudio.Play(GameAudio.Radio, 0.55f);
     }

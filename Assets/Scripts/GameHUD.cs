@@ -83,6 +83,9 @@ public class GameHUD : MonoBehaviour
     Coroutine resultsRoutine;
     // "Challenge a friend" under the results; its own group because the card doesn't take touches
     CanvasGroup shareGroup;
+    CanvasGroup offerGroup;
+    Button offerButton;
+    System.Action onOffer;
     string shareMessage;
     RawImage vignette;
     RectTransform crosshair;
@@ -100,6 +103,7 @@ public class GameHUD : MonoBehaviour
     float damageAlpha;
     float lowHealthAmount;
     float crosshairPunch;
+    Image rushRing;
     Color crosshairFlashColor = Color.white;
     float shakeAmount;
     Coroutine bannerRoutine;
@@ -156,6 +160,13 @@ public class GameHUD : MonoBehaviour
         crosshair = crosshairImage.rectTransform;
         crosshair.sizeDelta = new Vector2(56f, 56f);
         crosshairImage.color = new Color(1f, 1f, 1f, 0.85f);
+        // the blood rush fills as a ring round the crosshair, where the eyes already are
+        rushRing = NewImage("RushRing", UIStyle.CircleOutline);
+        rushRing.rectTransform.sizeDelta = new Vector2(104f, 104f);
+        rushRing.type = Image.Type.Filled;
+        rushRing.fillMethod = Image.FillMethod.Radial360;
+        rushRing.fillOrigin = 2;
+        rushRing.enabled = false;
         // the scenes still carry the first version's crosshair, a black dot that showed on every screen
         GameObject oldCrosshair = GameObject.Find("CrossHair");
         if (oldCrosshair != null) oldCrosshair.SetActive(false);
@@ -468,7 +479,7 @@ public class GameHUD : MonoBehaviour
 
         // four numbers in a row, large enough to read at arm's length
         resultStats = NewRect("Stats", card);
-        resultStats.anchorMin = resultStats.anchorMax = new Vector2(0.5f, 0.52f);
+        resultStats.anchorMin = resultStats.anchorMax = new Vector2(0.5f, 0.555f);
         resultStats.sizeDelta = new Vector2(980f, 150f);
         statTemplate = template;
 
@@ -487,6 +498,34 @@ public class GameHUD : MonoBehaviour
         Button shareButton = UIStyle.NewButton(share, template, "CHALLENGE A FRIEND", UIStyle.Gold, 28f, OnShare);
         Stretch(shareButton.GetComponent<RectTransform>());
         SetShareVisible(false);
+
+        // one thing worth an ad, over the prompt's Restart button; gone unless something is offered
+        RectTransform offer = NewRect("Offer", root);
+        offer.anchorMin = offer.anchorMax = offer.pivot = new Vector2(0.5f, 0f);
+        offer.sizeDelta = new Vector2(470f, 96f);
+        offer.anchoredPosition = new Vector2(0f, 254f);
+        offerGroup = offer.gameObject.AddComponent<CanvasGroup>();
+        offerButton = UIStyle.NewButton(offer, template, "OFFER", UIStyle.Gold, 34f, () =>
+        {
+            System.Action take = onOffer;
+            // once is enough: a second tap while the ad opens would ask for another
+            SetOffer(null, null);
+            take?.Invoke();
+        });
+        UIStyle.Primary(offerButton, UIStyle.Gold);
+        UIStyle.AddSheen(offerButton);
+        Stretch(offerButton.GetComponent<RectTransform>());
+        SetOffer(null, null);
+    }
+
+    // a reward the player can take on the end-of-fight screens; null takes it away
+    public void SetOffer(string label, System.Action take)
+    {
+        onOffer = take;
+        bool shown = take != null;
+        if (shown) offerButton.GetComponentInChildren<TMP_Text>().text = label;
+        offerGroup.alpha = shown ? 1f : 0f;
+        offerGroup.blocksRaycasts = offerGroup.interactable = shown;
     }
 
     // under the title: where the run ended, then the numbers, the best of them picked out in gold
@@ -763,6 +802,7 @@ public class GameHUD : MonoBehaviour
     public void HideResults()
     {
         SetShare(null);
+        SetOffer(null, null);
         if (resultsRoutine != null) StopCoroutine(resultsRoutine);
         resultsGroup.alpha = 0f;
         fightPanels.alpha = 1f;
@@ -806,6 +846,14 @@ public class GameHUD : MonoBehaviour
     public void SetCrosshairVisible(bool visible)
     {
         crosshair.gameObject.SetActive(visible);
+    }
+
+    // the blood rush: how full it is, or how much is left while it runs
+    public void SetRush(float amount, bool active)
+    {
+        rushRing.enabled = amount > 0.02f && crosshair.gameObject.activeSelf;
+        rushRing.fillAmount = amount;
+        rushRing.color = active ? UIStyle.Gold : new Color(0.95f, 0.25f, 0.15f, 0.35f + 0.4f * amount);
     }
 
     // a wider ring shows the shotgun's pellet spread

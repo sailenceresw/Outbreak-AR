@@ -26,6 +26,27 @@ public class UIPress : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, IP
     }
 }
 
+// A streak of light crossing its button now and then.
+public class UISheen : MonoBehaviour
+{
+    const float Every = 4.5f, Seconds = 0.9f;
+
+    public RectTransform streak;
+    float age = Every - 1f;
+
+    void Update()
+    {
+        age += Time.unscaledDeltaTime;
+        if (age >= Every) age -= Every;
+        Rect box = ((RectTransform)transform).rect;
+        float width = box.height * 1.6f;
+        streak.sizeDelta = new Vector2(width, box.height);
+        float t = age / Seconds;
+        streak.gameObject.SetActive(t < 1f);
+        streak.anchoredPosition = new Vector2(Mathf.Lerp(-1f, 1f, t) * (box.width + width) * 0.5f, 0f);
+    }
+}
+
 // Fades a whole screen in as it opens, while its contents rise a few units into place.
 public class UIEnter : MonoBehaviour
 {

@@ -189,7 +189,7 @@ public class UIController : GameSystem
         SetActiveSafe(leftFireButton, Game.shootButton != null && Game.shootButton.activeSelf);
 
         // the HUD belongs to fights; the home and scan screens stay clean, and a zombie has no use for it
-        if (Hud != null) Hud.SetVisible(state != GameState.Intro && state != GameState.Scanning && state != GameState.Turned);
+        if (Hud != null) Hud.SetVisible(state != GameState.Intro && state != GameState.Scanning && state != GameState.Turned && state != GameState.Night);
 
         // the home screen has its own missions button; this one is for the end-of-run screens
         bool runOver = state == GameState.Lost || state == GameState.Won;
@@ -249,10 +249,12 @@ public class UIController : GameSystem
             bool hordeActive = Spawner.HordeActive;
             float targetPitch = state == GameState.Lost || state == GameState.Turned ? 0.6f
                 : bossAlive ? 1.12f
-                : hordeActive ? 1.06f
+                : Game.Thrill.Rushing ? 1.14f
+                : hordeActive || Game.Thrill.Peaking ? 1.06f
                 : Pickups.CryoActive ? 0.85f
                 : 1f;
-            float targetVolume = state == GameState.Lost || state == GameState.Turned ? baseMusicVolume * 0.5f
+            float targetVolume = state == GameState.Night ? 0f
+                : state == GameState.Lost || state == GameState.Turned ? baseMusicVolume * 0.5f
                 : bossAlive || hordeActive ? Mathf.Min(baseMusicVolume * 1.3f, 1f)
                 : baseMusicVolume;
             // people are talking
@@ -459,7 +461,7 @@ public class UIController : GameSystem
             homeScreen = HomeScreen.Show(canvas.rootCanvas, Game.playerHealthText,
                 () => Flow.ChooseLevel(GameProgress.UnlockedLevel), OpenMap, ShowLevelPicker,
                 Progression.OpenMissionBoard, OpenShop, OpenDex,
-                () => Scenes.StartEncounter(GameModes.Endless()), () => Scenes.StartEncounter(GameModes.Hunt()));
+                () => Scenes.StartEncounter(GameModes.Endless()), () => Scenes.StartEncounter(GameModes.Hunt()), OpenStore, Game.Night.Choose);
         }
         homeScreen.SetVisible(true);
     }
@@ -495,7 +497,10 @@ public class UIController : GameSystem
         DexMenu.Show(canvas.rootCanvas, Game.playerHealthText, null);
     }
 
-    void OpenShop()
+    void OpenShop() => OpenShop(false);
+    void OpenStore() => OpenShop(true);
+
+    void OpenShop(bool store)
     {
         Canvas canvas = SceneCanvas;
         if (canvas == null) return;
@@ -503,7 +508,7 @@ public class UIController : GameSystem
         {
             Weapons.LoadEquipped();
             RefreshHomeScreen();
-        });
+        }, store);
     }
 
     public void OpenPauseMenu()
@@ -550,7 +555,12 @@ public class UIController : GameSystem
     {
         RectTransform parent = CanvasRoot();
         if (parent == null) return;
-        Button button = UIStyle.NewButton(parent, Game.playerHealthText, "HOME", UIStyle.Steel, 30f, Scenes.GoHome);
+        Button button = UIStyle.NewButton(parent, Game.playerHealthText, "HOME", UIStyle.Steel, 30f, () =>
+        {
+            // leaving the scan screen isn't the end of a fight
+            if (Flow.State == GameState.Scanning) Scenes.GoHome();
+            else Earning.Between(Scenes.GoHome);
+        });
         RectTransform rect = (RectTransform)button.transform;
         rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0f);
         // HOME, the share button and MISSIONS fit side by side even on a 4:3 tablet
