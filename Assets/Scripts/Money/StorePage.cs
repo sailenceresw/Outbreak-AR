@@ -66,7 +66,7 @@ public static class StorePage
             {
                 if (AdRules.TakeCrate(DateTime.Now)) GameAudio.Play(GameAudio.PowerUp, 0.8f);
                 refresh();
-            }));
+            }, "crate"));
         if (ready) UIStyle.Primary(take, UIStyle.Toxic);
         Place(take, ready);
     }

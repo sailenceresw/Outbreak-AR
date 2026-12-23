@@ -16,7 +16,8 @@ public interface IReports
 {
     // only ever called once the player has said yes; false stops it again
     void Allow(bool allowed);
-    void Event(string name, (string key, object value)[] details);
+    // details: a name and its value, then the next name and its value
+    void Event(string name, object[] details);
 }
 
 public static class KitServices

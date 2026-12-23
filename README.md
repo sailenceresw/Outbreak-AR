@@ -88,6 +88,10 @@ Chapter 1 runs in `Level1.unity` and chapters 2-6 in `Level2.unity`. Levels foll
 - Three missions a day, and one of them can be swapped.
 - One reminder a day for players who ask for it. Needs the Mobile Notifications package.
 
+**Reports**
+- Crashes and which levels people reach, sent only by players who said yes. Needs Firebase; see `docs/reports.md`.
+- Outbreak > Store setup in Unity shows what is left before the game can be published.
+
 **Comfort**
 - Relaxed hold: rest the phone tilted down and the view levels itself, so nobody has to hold it up at eye level. It learns the angle between levels and never pulls at the aim. Switch in the settings.
 

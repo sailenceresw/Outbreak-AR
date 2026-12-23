@@ -39,6 +39,8 @@ public class AutoQuality : MonoBehaviour
             governor.Restart();
             return;
         }
-        if (governor.Tick(Time.unscaledDeltaTime)) GameSettings.Lighter = governor.Step;
+        if (!governor.Tick(Time.unscaledDeltaTime)) return;
+        GameSettings.Lighter = governor.Step;
+        Track.Event("drawn_lighter", "step", governor.Step, "phone", SystemInfo.deviceModel);
     }
 }
