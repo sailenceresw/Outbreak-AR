@@ -67,9 +67,18 @@ Chapter 1 runs in `Level1.unity` and chapters 2-6 in `Level2.unity`. Levels foll
 
 **Modes**
 - Campaign: 24 levels over six chapters (above).
+- Night 1: the first night of the story, with no weapon. Something breathes behind your wall, then it is in your room. Hold still, get low, move slowly, and decide whether to open the door.
 - Endless: escalating waves with a short break between them; your ten best runs are kept.
 - Hunt: zombies hide around your real room. Follow the radar and their breathing; they wake when you get close, look straight at them or shoot.
 - World map: real GPS map with outbreak sites, boss nests and supply caches around you (rare caches at real parks), and rewards for walking.
+
+**Story in the fight**
+- Mira, Asha and the others notice what you do: near death, a long run of kills, the last zombie, a silence, coming back after dying. What they say depends on your choices and on how you behaved on the first night.
+- People you knew come through the fight with their names over their heads, and someone says goodbye to them.
+- The dead stop for a moment when they first reach you. The others start to notice.
+
+**Comfort**
+- Relaxed hold: rest the phone tilted down and the view levels itself, so nobody has to hold it up at eye level. It learns the angle between levels and never pulls at the aim. Switch in the settings.
 
 **Catching and the Zombie-dex**
 - Wound a zombie and throw a trap; the catch chance rises as it weakens. Rare glowing mutants.
@@ -145,6 +154,8 @@ On machines with 8 GB of RAM, set `BEE_BUILD_THREADS=3` first, or the native com
 |---|---|
 | `GameControllerScript` | Entry point in each scene: holds the inspector settings, adds the parts below and ticks them in order |
 | `Game/LevelFlowManager` | Game state, levels, objectives, Endless waves, win, lose and retry, score |
+| `Night/NightOne`, `Night/NightScreen` | The first night, scene by scene, and the little that is drawn over it |
+| `Night/Stalker`, `Night/StalkerMind` | The zombie that hunts by sound and sight, and the rules it follows (tested without Unity) |
 | `Game/SpawnManager` | Spawning with warnings, hordes, bosses, hunt placement |
 | `Game/WeaponSystem`, `Game/Magazine`, `Game/WeaponModels` | Ammo, reloading, firing, hit detection, grenades, aim, held gun models |
 | `Game/PlayerHealth`, `Game/PickupManager`, `Game/CaptureSystem`, `Game/HuntSystem` | Health, pickups and power-ups, traps, hunt radar |

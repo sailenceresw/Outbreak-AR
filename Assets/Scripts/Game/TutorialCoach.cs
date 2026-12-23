@@ -53,7 +53,7 @@ public class TutorialCoach : GameSystem
         running = true;
         // who you are, before how to play
         yield return Tip("This is your home.\nYou're not a soldier. You just have to live through tonight.", null, null, 4f);
-        yield return Tip("Move your phone to aim.\nThe crosshair is the middle of the screen.", null,
+        yield return Tip("Move your phone to aim.\nHold it low and comfortable. The view levels itself.", null,
             () => Spawner.Alive.Count > 0, 8f);
         yield return Tip("Zombie! Tap <color=#FF5040>FIRE</color> to shoot.\nHeadshots do double damage.", Game.shootButton,
             () => Flow.RunKills >= 1, 40f);

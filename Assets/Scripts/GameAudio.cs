@@ -11,7 +11,26 @@ public static class GameAudio
     static readonly System.Random noiseRandom = new System.Random(1234);
 
     static AudioClip heartbeat, hitMarker, killMarker, dryFire, pickup, powerUp, siren, fanfare, impact, explosion, throwWhoosh;
-    static AudioClip footstep, ambience, spit, acidSplash, radio, twang, shriek, ring;
+    static AudioClip footstep, ambience, spit, acidSplash, radio, twang, shriek, ring, knock, breath, glass;
+
+    // knuckles on a wooden door: a dull body and a short, dry tap
+    public static AudioClip Knock => knock != null ? knock : knock = Build("Knock", 0.28f, t =>
+        Mathf.Sin(TwoPi * 165f * t) * Mathf.Exp(-t * 34f) + Mathf.Sin(TwoPi * 92f * t) * Mathf.Exp(-t * 22f) * 0.8f
+        + Noise() * 0.5f * Mathf.Exp(-t * 190f));
+
+    // in, held, and out again through something wet; loops without a seam because it starts and ends in silence
+    public static AudioClip Breath => breath != null ? breath : breath = Build("Breath", 3.4f, t =>
+    {
+        float inward = t < 1.3f ? Mathf.Sin(Mathf.PI * t / 1.3f) : 0f;
+        float outward = t > 1.6f ? Mathf.Sin(Mathf.PI * (t - 1.6f) / 1.8f) : 0f;
+        float rattle = 0.65f + 0.35f * Mathf.Sin(TwoPi * 23f * t);
+        return Noise() * (inward * 0.45f + outward * rattle) + Mathf.Sin(TwoPi * 71f * t) * outward * rattle * 0.5f;
+    });
+
+    // a glass breaking in another room
+    public static AudioClip Glass => glass != null ? glass : glass = Build("Glass", 0.9f, t =>
+        Noise() * Mathf.Exp(-t * 26f) + (Mathf.Sin(TwoPi * 3150f * t) + Mathf.Sin(TwoPi * 4270f * t) + Mathf.Sin(TwoPi * 5390f * t)) * 0.22f * Mathf.Exp(-t * 9f)
+        + (t > 0.18f ? Noise() * 0.35f * Mathf.Exp(-(t - 0.18f) * 30f) : 0f));
 
     // a radio opening: a short burst of static and a click-beep
     public static AudioClip Radio => radio != null ? radio : radio = Build("Radio", 0.32f, t =>
@@ -125,7 +144,7 @@ public static class GameAudio
         Func<AudioClip>[] clips =
         {
             () => Footstep, () => HitMarker, () => KillMarker, () => DryFire, () => Impact, () => Explosion, () => Throw,
-            () => Heartbeat, () => Pickup, () => PowerUp, () => Siren, () => Fanfare, () => Spit, () => AcidSplash, () => Twang, () => Shriek, () => Ring,
+            () => Heartbeat, () => Pickup, () => PowerUp, () => Siren, () => Fanfare, () => Spit, () => AcidSplash, () => Twang, () => Shriek, () => Ring, () => Knock, () => Breath, () => Glass,
         };
         foreach (Func<AudioClip> clip in clips)
         {

@@ -55,7 +55,8 @@ public class IdleGuard : MonoBehaviour
 
         float idle = Time.unscaledTime - lastActiveTime;
         if (idle > PauseAfterSeconds && game.IsPlaying && !PauseMenu.IsOpen) game.UI.OpenPauseMenu();
-        if (idle > RestAfterSeconds) Rest();
+        // the first night asks the player to hold still
+        if (idle > RestAfterSeconds && !game.Night.Running) Rest();
     }
 
     void Rest()
