@@ -1,6 +1,6 @@
 # Story voices
 
-`lines.tsv` holds every story line in Nepali: the recording's name (level, `a` opening or `b` closing, line number; `21` is the ending after Dinesh, `25` the final ending), who says it, and the words. `styles.tsv` says how each line is spoken (for example "terrified teenage girl, whispering fast, out of breath"). The English subtitles are in `Assets/Scripts/LevelCatalog.cs`; when one changes, change its line here too.
+`lines.tsv` holds every story line in Nepali: the recording's name (level, `a` opening or `b` closing, line number; `21` is the ending after Dinesh, `25` the final ending; `n1` lines are Night 1), who says it, and the words. `styles.tsv` says how each line is spoken (for example "terrified teenage girl, whispering fast, out of breath"). The English subtitles are in `Assets/Scripts/LevelCatalog.cs`; when one changes, change its line here too.
 
 The voices are Google's Gemini speech voices (`gemini-3.8-flash-tts`):
 
@@ -12,6 +12,7 @@ The voices are Google's Gemini speech voices (`gemini-3.8-flash-tts`):
 | Dinesh Karki | Enceladus |
 | Narrator | Charon |
 | Emergency broadcast | Alnilam |
+| Kamala | Gacrux |
 
 To make the recordings again:
 

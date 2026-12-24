@@ -25,9 +25,9 @@ public class Stalker : MonoBehaviour
     public float DistanceToPlayer => Flat(eye.position - transform.position).magnitude;
 
     // null when the zombie models are missing
-    public static Stalker Enter(Transform eye, Vector3 floor, Vector3 facing, Vector3 centre, Vector3 exit, AudioClip groan)
+    public static Stalker Enter(Transform eye, Vector3 floor, Vector3 facing, Vector3 centre, Vector3 exit, AudioClip groan, ZombieType kind = ZombieType.Walker)
     {
-        GameObject model = ZombieController.RealisticModelFor(ZombieType.Walker);
+        GameObject model = ZombieController.RealisticModelFor(kind);
         if (model == null) return null;
         GameObject body = Instantiate(model, floor, Quaternion.LookRotation(facing));
         body.name = "Stalker";
@@ -60,6 +60,7 @@ public class Stalker : MonoBehaviour
     }
 
     public void SendAway() => Mind.SendAway();
+    public void Alarm() => Mind.Alarm();
 
     // is it gone through the door yet
     public bool Gone => Mind.Mood == Mood.Leave && Flat(exit - transform.position).magnitude < 0.4f;

@@ -115,6 +115,21 @@ public class NightScreen : MonoBehaviour
         UIKit.Stretch((RectTransform)button.transform, new Vector2(left, 0f), new Vector2(left + 0.49f, 1f));
     }
 
+    // the phone ringing in the player's hand, and one way to make it stop
+    public void Ringing(string who, Action decline)
+    {
+        RectTransform row = UIKit.Rect(transform, "Call", new Vector2(0.28f, 0.04f), new Vector2(0.72f, 0.16f));
+        answers = row.gameObject;
+        Button button = UIStyle.NewButton(row, template, "DECLINE " + who, UIStyle.Blood, 36f, () =>
+        {
+            EndQuestion();
+            decline();
+        });
+        UIStyle.Primary(button, UIStyle.Blood);
+        UIKit.Stretch((RectTransform)button.transform, Vector2.zero, Vector2.one);
+        clock = UIKit.Bar(row, new Vector2(0f, -0.14f), new Vector2(1f, -0.08f), UIStyle.Blood);
+    }
+
     public void SetClock(float left)
     {
         if (clock != null) clock.fillAmount = left;
