@@ -97,9 +97,9 @@ public class HomeScreen : MonoBehaviour
     {
         Sprite logo = Resources.Load<Sprite>("Art/Logo");
         // beside the supply row on a phone, above it on a squarer screen
-        float width = root.rect.width * Split - Edge - (Wide ? SupplyWidth + 48f : 20f);
+        float width = (root.rect.width * Split) - Edge - (Wide ? SupplyWidth + 48f : 20f);
         width = Mathf.Min(width, TitleHeight * logo.rect.width / logo.rect.height);
-        titleBottom = 8f + width * logo.rect.height / logo.rect.width;
+        titleBottom = 8f + (width * logo.rect.height / logo.rect.width);
         Image title = UIKit.Picture(page, logo, new Vector2(0f, 1f), new Vector2(0f, 1f), Color.white);
         title.name = "Title";
         title.rectTransform.pivot = new Vector2(0f, 1f);
