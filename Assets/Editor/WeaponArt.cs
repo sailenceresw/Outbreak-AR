@@ -301,16 +301,26 @@ public static class WeaponArt
     }
 
     // renders at twice the size and averages down: smooth edges without the sparkles MSAA leaves on speculars
-    public static Texture2D Supersample(Camera camera, int width, int height)
+    // halves: 1 renders at twice the size, 2 at four times. Each halving is one bilinear step, which averages
+    // exactly four pixels, so tiny highlights from bumpy skin blend in instead of staying as white specks.
+    public static Texture2D Supersample(Camera camera, int width, int height, int halves = 1)
     {
         camera.aspect = width / (float)height;
-        RenderTexture large = new RenderTexture(width * 2, height * 2, 24, RenderTextureFormat.ARGB32);
-        RenderTexture small = new RenderTexture(width, height, 0, RenderTextureFormat.ARGB32);
+        int scale = 1 << halves;
+        RenderTexture large = new RenderTexture(width * scale, height * scale, 24, RenderTextureFormat.ARGB32);
         large.filterMode = FilterMode.Bilinear;
         camera.targetTexture = large;
         camera.Render();
         camera.targetTexture = null;
-        Graphics.Blit(large, small);
+        RenderTexture small = large;
+        for (int step = 1; step <= halves; step++)
+        {
+            RenderTexture next = new RenderTexture(width * scale >> step, height * scale >> step, 0, RenderTextureFormat.ARGB32);
+            next.filterMode = FilterMode.Bilinear;
+            Graphics.Blit(small, next);
+            if (small != large) Object.DestroyImmediate(small);
+            small = next;
+        }
 
         RenderTexture.active = small;
         Texture2D picture = new Texture2D(width, height, TextureFormat.RGBA32, false);
