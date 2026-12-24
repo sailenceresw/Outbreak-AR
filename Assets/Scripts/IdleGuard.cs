@@ -13,6 +13,11 @@ public class IdleGuard : MonoBehaviour
     const float RestAfterSeconds = 90f;
     // in g: a hand is never this steady, a table always is
     const float HandShake = 0.02f;
+    // the home screen draws its own street and shows nothing of the camera, so after this long on it or its
+    // menus the camera and tracking stop, quietly, until the player sets off for a fight
+    const float MenuCameraSeconds = 20f;
+
+    static IdleGuard current;
 
     GameControllerScript game;
     ARSession session;
@@ -20,13 +25,16 @@ public class IdleGuard : MonoBehaviour
     Vector3 restingPull;
     float lastActiveTime;
     float restStartTime;
+    float menuSince;
     bool resting;
     bool waking;
+    bool menuPaused;
     TMP_Text overlayText;
 
     public static void Attach(GameControllerScript game)
     {
         IdleGuard guard = game.gameObject.AddComponent<IdleGuard>();
+        current = guard;
         guard.game = game;
         guard.session = FindFirstObjectByType<ARSession>();
         guard.restingPull = Input.acceleration;
@@ -38,6 +46,7 @@ public class IdleGuard : MonoBehaviour
         bool touched = Input.touchCount > 0 || Input.GetMouseButton(0) || PauseMenu.BackPressed();
 
         if (waking) return;
+        if (!resting) MenuCamera();
         if (resting)
         {
             // stay up until the finger lifts, so the waking tap can't also press a button underneath
@@ -84,8 +93,52 @@ public class IdleGuard : MonoBehaviour
         restingPull = Input.acceleration;
         lastActiveTime = Time.unscaledTime;
         GameSettings.SetResting(false);
-        if (session != null) session.enabled = true;
+        // woken on the home screen, the camera can stay off
+        if (session != null && !menuPaused) session.enabled = true;
         if (overlay != null) Destroy(overlay);
+    }
+
+    void MenuCamera()
+    {
+        if (session == null) return;
+        bool onMenu = game.Flow.State == GameControllerScript.GameState.Intro;
+        if (!onMenu)
+        {
+            menuSince = Time.unscaledTime;
+            if (menuPaused) StartCoroutine(MenuCameraBack());
+            return;
+        }
+        if (!menuPaused && Time.unscaledTime - menuSince > MenuCameraSeconds)
+        {
+            menuPaused = true;
+            session.enabled = false;
+        }
+    }
+
+    // on the way to a fight; the scan waits for tracking anyway, so the wait for the camera is hidden in it
+    IEnumerator MenuCameraBack()
+    {
+        waking = true;
+        yield return WaitForCamera();
+        menuPaused = false;
+        waking = false;
+        lastActiveTime = Time.unscaledTime;
+        session.enabled = true;
+    }
+
+    static IEnumerator WaitForCamera()
+    {
+        for (float waited = 0f; waited < 30f && !CameraReady(); waited += 0.5f)
+        {
+            yield return new WaitForSecondsRealtime(0.5f);
+        }
+    }
+
+    // The next scene starts its own AR session straight away, so a scene loaded while the camera is off waits for
+    // it like waking does. The screen is already black by then.
+    public static IEnumerator BeforeSceneLoad()
+    {
+        if (current != null && (current.menuPaused || current.resting)) yield return WaitForCamera();
     }
 
     static bool CameraReady()
