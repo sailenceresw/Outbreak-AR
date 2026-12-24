@@ -42,3 +42,7 @@ docs/** -filter -diff -merge binary
 
 # the two UI fonts are small, so they stay in plain git: a clone without LFS still gets readable menus
 Assets/Resources/Fonts/*.ttf -filter -diff -merge binary
+
+# the title, app icon and opening are small too, and a clone without LFS still gets the right icon
+Assets/Branding/*.png -filter -diff -merge binary
+Assets/Resources/Art/Logo.png -filter -diff -merge binary

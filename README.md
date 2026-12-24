@@ -1,5 +1,7 @@
 # Outbreak AR
 
+<p align="center"><img src="docs/brand/title.jpg" alt="The OUTBREAK title in cracked, bloody stone letters with a zombie clawing out of the O, and the #7 CO company mark" width="820"></p>
+
 An augmented-reality zombie survival shooter for Android and iOS, built with **Unity 6.6** (6000.6.6f1), URP 17 and AR Foundation 6.6.
 
 Scan your room, then hold off waves of zombies that claw up out of your floor. Turn to find them, listen for where they are, dodge acid and shoot to survive. Between fights, level up, complete daily missions and spend Supply Points on new guns. The game is played with the phone held sideways.
