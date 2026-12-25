@@ -194,8 +194,14 @@ async function begin(button) {
     await stage.prepare((part) => { if (label && part < 1) label.textContent = `Getting ready, ${Math.floor(part * 100)}%`; });
     if (label) label.textContent = was;
     start = await attempt(button, async () => {
-      if (nightNumber(Date.now()) !== tonight.night) await refresh();
-      return net.startRun();
+      try {
+        if (nightNumber(Date.now()) !== tonight.night) await refresh();
+        return await net.startRun();
+      } catch (error) {
+        // a night that would count waits for the server; practice never does
+        if (net.signedIn) throw error;
+        return { night: nightNumber(Date.now()), seed: crypto.getRandomValues(new Uint32Array(1))[0], counts: false, run: null };
+      }
     });
   } catch {
     toast('The dead did not load. Check your signal and try again.');
@@ -462,7 +468,7 @@ async function open() {
   document.body.classList.remove('opening');
   const joining = net.insidePi && !problem ? signIn() : null;
   home();
-  if (problem) toast(problem.message);
+  if (problem) toast('Scores are not available right now. You can still practise.');
   await joining;
 }
 open();
