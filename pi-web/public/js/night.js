@@ -1,7 +1,7 @@
 // One night at the door, from midnight to dawn. Runs the fight, the knocks, the quiet hour and both endings.
 import * as THREE from 'three';
 import { GRENADES, HOURS, KINDS, KNOCK_AFTER, QUIET_AFTER, STORY_NAMES, buildNight, buildVisitors, dice, scoreOf } from './rules.js';
-import { Body, LOOKS, everybody, loadCast, mesh, personFor, picture } from './models.js';
+import { Body, LOOKS, allFiles, everybody, loadCast, mesh, personFor, picture, watch } from './models.js';
 import { createRoom } from './room.js';
 import { buildGun } from './gun.js';
 import { buildWorld } from './world.js';
@@ -12,6 +12,13 @@ const EYE_HEIGHT = 1.62,
   MAGAZINE = 12,
   RELOAD_SECONDS = 1.15;
 const TURN_LIMIT = 1.12;
+const STREET_FILES = allFiles.filter((name) => /^(street\.bin|s-.*)$/.test(name) && !name.endsWith('-n.webp'));
+// the dead who wander behind the title: look, angle, distance
+const ON_TITLE = [
+  [0, -0.24, 5.6],
+  [1, 0.14, 4.3],
+  [5, 0.02, 8],
+];
 class Stopped extends Error {}
 
 const clamp = (v, low, high) => Math.max(low, Math.min(high, v));
@@ -27,28 +34,31 @@ export async function createStage(canvas, hud, progress) {
   const camera = new THREE.PerspectiveCamera(62, 1, 0.04, 90);
   camera.rotation.order = 'YXZ';
   scene.add(camera);
-  // the title needs the street, the gun and three of the dead; the others arrive while the player reads
-  const parts = [0, 0];
-  const share = (i) => (part) => {
-    parts[i] = part;
-    progress(parts[0] * 0.4 + parts[1] * 0.6);
-  };
-  const [world, gun] = await Promise.all([
-    buildWorld(scene).then((w) => {
-      share(0)(1);
-      return w;
-    }),
-    buildGun(),
-    loadCast(['girl', 'neighbour', 'jogger'], share(1)),
-  ]);
-  let everyone = null;
-  const prepare = () =>
-    (everyone ||= loadCast(everybody).catch((error) => {
-      everyone = null;
+  // the title needs only the street; the people, the gun and the grenade arrive while the player reads
+  const seen = watch(STREET_FILES, progress);
+  const world = await buildWorld(scene).finally(seen);
+  let gun = null,
+    grenadeMesh = null,
+    everything = null;
+  async function bringEverything() {
+    // the three on the title first, so the street isn't empty for long
+    await loadCast(ON_TITLE.map(([look]) => LOOKS.walker[look]));
+    const [made, bomb, paint] = await Promise.all([buildGun(), mesh('grenade'), picture('grenade'), loadCast(everybody), world.detail()]);
+    grenadeMesh = bomb;
+    grenadeLook.map = paint;
+    grenadeLook.needsUpdate = true;
+    camera.add(made.root);
+    gun = made;
+  }
+  function prepare(tell) {
+    const stop = tell && watch(allFiles, tell);
+    everything ||= bringEverything().catch((error) => {
+      everything = null;
       throw error;
-    }));
-  const [grenadeMesh, grenadeMap] = await Promise.all([mesh('grenade'), picture('grenade')]);
-  const grenadeLook = new THREE.MeshStandardMaterial({ map: grenadeMap, roughness: 0.6 });
+    });
+    return everything.finally(() => stop?.());
+  }
+  const grenadeLook = new THREE.MeshStandardMaterial({ roughness: 0.6 });
   const room = createRoom();
   const poolShape = new THREE.CircleGeometry(0.62, 24).rotateX(-Math.PI / 2);
   const poolLook = new THREE.ShaderMaterial({
@@ -78,7 +88,6 @@ export async function createStage(canvas, hud, progress) {
   porchLight.shadow.mapSize.set(512, 512);
   porchLight.shadow.bias = -0.002;
   scene.add(porchLight, porchLight.target);
-  camera.add(gun.root);
   const blast = new THREE.PointLight('#ff9a48', 0, 26, 1.3);
   scene.add(blast);
 
@@ -789,6 +798,7 @@ export async function createStage(canvas, hud, progress) {
   }
 
   // behind the title: a few of the dead cross the street, seen through the peephole
+  let visit = 0;
   function home(weather) {
     tidy();
     mode = 'home';
@@ -797,12 +807,16 @@ export async function createStage(canvas, hud, progress) {
     dressed = weather;
     world.dress(weather);
     run = { met: new Map(), roll: Math.random };
-    for (const [look, angle, far] of [
-      [0, -0.24, 5.6],
-      [1, 0.14, 4.3],
-      [5, 0.02, 8],
-    ])
-      Object.assign(spawn({ kind: 'walker', angle, look }), { far, drift: angle > 0 ? -1 : 1 });
+    const here = (visit += 1);
+    loadCast(ON_TITLE.map(([look]) => LOOKS.walker[look])).then(
+      () => {
+        if (mode !== 'home' || here !== visit) return;
+        for (const [look, angle, far] of ON_TITLE) Object.assign(spawn({ kind: 'walker', angle, look }), { far, drift: angle > 0 ? -1 : 1 });
+      },
+      () => {
+        /* an empty street is still a street */
+      },
+    );
   }
 
   // ---------- every frame ----------
@@ -911,8 +925,8 @@ export async function createStage(canvas, hud, progress) {
     }
     // the torch leans towards the last place you touched
     torch.target.position.lerp(spot.set(aim.x * 1.6, aim.y * 2 - 0.1, -6), follow * 0.5);
-    gun.root.visible = mode !== 'home' && mode !== 'door';
-    gun.tick(time, step, aim, reload, mode === 'quiet' || mode === 'over');
+    if (gun) gun.root.visible = mode !== 'home' && mode !== 'door';
+    gun?.tick(time, step, aim, reload, mode === 'quiet' || mode === 'over');
   }
 
   function tick(step) {

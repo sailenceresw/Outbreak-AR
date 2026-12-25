@@ -1,21 +1,72 @@
 // The game's real people: loads the packed bodies and plays motion-captured clips on them.
 // Every body has the same bones, resting square to the world, so one clip fits all of them.
 import * as THREE from 'three';
+import { inflate } from './inflate.js';
+import { SIZES } from './sizes.js';
 
 const PATH = window.outbreakModels || '/models/';
 const fetched = new Map();
-const once = (key, make) => { if (!fetched.has(key)) fetched.set(key, make()); return fetched.get(key); };
+// one try each; a failed one is forgotten, so the next asker tries again
+const once = (key, make) => {
+  if (!fetched.has(key)) {
+    const making = make();
+    fetched.set(key, making);
+    making.catch(() => fetched.delete(key));
+  }
+  return fetched.get(key);
+};
 
+// what has arrived so far, file by file, for the loading bars
+const got = {};
+const watchers = new Set();
+function arrived(name, size) {
+  got[name] = size;
+  for (const tell of watchers) tell();
+}
+// Calls back with how much of these files is here, from 0 to 1, until the returned function is called.
+export function watch(names, tell) {
+  const files = names.filter((name) => SIZES[name]), all = files.reduce((sum, name) => sum + SIZES[name], 0);
+  const say = () => tell(files.reduce((sum, name) => sum + Math.min(got[name] || 0, SIZES[name]), 0) / all);
+  watchers.add(say);
+  say();
+  return () => watchers.delete(say);
+}
+
+const STALLED = 15000;
+async function download(name) {
+  const stop = new AbortController();
+  let timer;
+  // a phone that loses signal can wait for ever, so give up on silence and ask again
+  const alive = () => { clearTimeout(timer); timer = setTimeout(() => stop.abort(), STALLED); };
+  alive();
+  try {
+    const answer = await fetch(`${PATH}${name}`, { signal: stop.signal });
+    if (!answer.ok) throw new Error(`${name}: ${answer.status}`);
+    const reader = answer.body?.getReader(), parts = [];
+    if (!reader) return new Uint8Array(await answer.arrayBuffer());
+    let size = 0;
+    for (let part = await reader.read(); !part.done; part = await reader.read()) {
+      alive();
+      parts.push(part.value);
+      size += part.value.length;
+      arrived(name, size);
+    }
+    const whole = new Uint8Array(size);
+    let at = 0;
+    for (const part of parts) { whole.set(part, at); at += part.length; }
+    return whole;
+  } finally {
+    clearTimeout(timer);
+  }
+}
 async function bytes(name) {
-  // the preview carries its files inside the page
-  if (window.outbreakFiles) return Uint8Array.from(atob(window.outbreakFiles[name]), (c) => c.charCodeAt(0)).buffer;
   for (let attempt = 0; ; attempt++) {
     try {
-      const answer = await fetch(`${PATH}${name}`);
-      if (!answer.ok) throw new Error(`${name}: ${answer.status}`);
-      return await answer.arrayBuffer();
+      const data = inflate(await download(name));
+      arrived(name, SIZES[name]);
+      return data.buffer;
     } catch (error) {
-      if (attempt > 1) throw error;
+      if (attempt > 2) throw error;
       await new Promise((resolve) => setTimeout(resolve, 700 * (attempt + 1)));
     }
   }
@@ -103,11 +154,8 @@ const load = (who) => once(`who:${who}`, async () => {
   const top = heading.low[1] + heading.size[1];
   ready[who] = { ...c, geometry, heading, material, scale: c.tall / top, aligned: {} };
 });
-export async function loadCast(names, progress = () => {}) {
-  let done = 0;
-  const all = [loadMotion(), ...names.map(load)];
-  await Promise.all(all.map((p) => p.then(() => progress(++done / all.length))));
-}
+export const loadCast = (names) => Promise.all([loadMotion(), ...names.map(load)]);
+export const allFiles = Object.keys(SIZES);
 export const everybody = Object.keys(CAST);
 
 const q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), q3 = new THREE.Quaternion(), v1 = new THREE.Vector3(), v2 = new THREE.Vector3();

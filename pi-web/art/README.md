@@ -10,5 +10,6 @@ These scripts turn the Unity game's own files into the small ones in `public/mod
 | `street.py` | The street, modelled and painted here, with baked shadowing |
 | `grenade.py` | The grenade |
 | `pack.py` | Packs the converted characters for the web |
+| `squeeze.py` | Run last, after any of the others: gzips the `.bin` files and writes `public/js/sizes.js` |
 
 The soldier's cap, collar and medals carry insignia from a real wartime uniform. `convert.py` removes them and paints out the chest badge. Keep that step.

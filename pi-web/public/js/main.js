@@ -26,7 +26,7 @@ const remembered = {
   set(key, value) { try { localStorage.setItem(`knocks.${key}`, value); } catch { /* private window */ } },
 };
 
-let tonight = null, stage, toastTimer, lineTimer, answerAsk = null, playing = false, signing = false;
+let tonight = null, stage, toastTimer, lineTimer, answerAsk = null, playing = false, starting = false, signing = false;
 
 function toast(text) {
   $('toast').textContent = text;
@@ -176,29 +176,35 @@ async function signIn(button) {
   });
   signing = false;
   // it can take a while, so don't pull the player out of whatever they opened meanwhile
-  if (!playing && $('sheet').hidden) home();
+  if (!playing && !starting && $('sheet').hidden) home();
 }
 
 const refresh = async () => { tonight = await net.tonight(); };
 
 // ---------- playing ----------
 async function begin(button) {
-  if (playing) return;
+  if (playing || starting) return;
   sound.wake();
-  const start = await attempt(button, async () => {
-    if (nightNumber(Date.now()) !== tonight.night) await refresh();
-    return net.startRun();
-  });
+  // everything has to be here before the night's clock starts
+  starting = true;
+  const label = button?.firstChild, was = label?.textContent;
+  if (button) button.disabled = true;
+  let start = null;
+  try {
+    await stage.prepare((part) => { if (label && part < 1) label.textContent = `Getting ready, ${Math.floor(part * 100)}%`; });
+    if (label) label.textContent = was;
+    start = await attempt(button, async () => {
+      if (nightNumber(Date.now()) !== tonight.night) await refresh();
+      return net.startRun();
+    });
+  } catch {
+    toast('The dead did not load. Check your signal and try again.');
+    home();
+  }
+  starting = false;
+  if (button) button.disabled = false;
   if (!start) return;
   playing = true;
-  if (button) button.textContent = 'Getting ready';
-  try {
-    await stage.prepare();
-  } catch {
-    playing = false;
-    toast('The street did not load. Check your signal.');
-    return void home();
-  }
   document.body.classList.remove('home');
   $('screen').replaceChildren();
   closeSheet();
@@ -425,10 +431,16 @@ $('ask').addEventListener('click', (e) => { const b = e.target.closest('[data-op
 document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(); sound.sleep(); } });
 sound.mute(remembered.get('muted') === '1');
 
+function showLoading(part) {
+  $('loading').classList.add('counting');
+  document.querySelector('#loading b').style.transform = `scaleX(${part})`;
+  $('wait').textContent = `Loading the street, ${Math.floor(part * 100)}%`;
+}
+
 async function open() {
-  const shown = new Promise((resolve) => setTimeout(resolve, 1500));
+  const shown = new Promise((resolve) => setTimeout(resolve, Math.max(0, 1500 - performance.now())));
   try {
-    stage = await createStage($('scene'), hud, (part) => { document.querySelector('#loading b').style.transform = `scaleX(${part})`; });
+    stage = await createStage($('scene'), hud, showLoading);
   } catch (error) {
     console.error(error);
     document.body.className = '';

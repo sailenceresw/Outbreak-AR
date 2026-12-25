@@ -41,7 +41,7 @@ node dev.js     # http://localhost:4400, practice nights, data kept in memory
 npm test
 ```
 
-Node 22 or newer, with nothing to install. `npx --yes esbuild --version && node preview/build.js` packs a one-page preview with made-up players and pretend payments.
+Node 22 or newer, with nothing to install. `npx --yes esbuild --version && node preview/build.js` builds a preview in `preview/out` with made-up players and pretend payments.
 
 ## How it is built
 

@@ -17,7 +17,7 @@
   <link rel="stylesheet" href="/app.css">
   <script type="importmap">{ "imports": { "three": "/vendor/three.module.min.js" } }</script>
   <script src="https://sdk.minepi.com/pi-sdk.js" defer></script>
-  <script type="module" src="/js/main.js"></script>
+  <script type="module" src="/js/main.js" onerror="document.getElementById('wait').textContent = 'The game did not arrive. Check your signal, then close and open it again.'"></script>
 </head>
 <body class="opening">
   <video id="room" playsinline muted hidden></video>
@@ -51,6 +51,6 @@
   <main id="screen"></main>
   <div id="sheet" hidden></div>
   <p id="toast" role="status"></p>
-  <div id="company"><img src="/img/seven.webp" alt="#7 CO"><i id="loading"><b></b></i></div>
+  <div id="company"><img src="/img/seven.webp" alt="#7 CO"><i id="loading"><b></b></i><p id="wait">Loading the game</p></div>
 </body>
 </html>

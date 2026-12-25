@@ -139,6 +139,10 @@ li .n { font: 600 21px Oswald, sans-serif; font-variant-numeric: tabular-nums; }
 #company { position: fixed; inset: 0; background: #060404; display: grid; place-items: center; transition: opacity .6s; pointer-events: none; opacity: 0; }
 #loading { position: absolute; bottom: 14%; width: 44vw; max-width: 220px; height: 7px; background: #241a16; clip-path: var(--chip); }
 #loading b { display: block; height: 100%; background: var(--bone); transform: scaleX(0); transform-origin: left; transition: transform .3s; }
+/* until the code is here nothing can be counted, so the bar only shows that it is alive */
+#loading:not(.counting) b { transform: scaleX(.3); animation: alive 1.3s ease-in-out infinite alternate; }
+@keyframes alive { to { transform: translateX(70%) scaleX(.3); } }
+#wait { position: absolute; bottom: calc(14% - 46px); margin: 0; padding: 0 22px; text-align: center; font-size: 18px; color: var(--bone); }
 #company img { width: min(84vw, 460px); }
 body.opening #company { opacity: 1; pointer-events: auto; }
 .page { height: auto; overflow: auto; user-select: text; -webkit-user-select: text; }

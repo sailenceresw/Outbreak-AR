@@ -22,6 +22,7 @@ export async function buildWorld(scene) {
   scene.add(world);
   const glow = { bulb: new THREE.MeshBasicMaterial({ color: '#ffd9a0' }), blink: new THREE.MeshBasicMaterial({ color: '#ff8a1e' }), tail: new THREE.MeshStandardMaterial({ color: '#5a0a06', roughness: 0.3 }) };
   let wet = null, rust = null;
+  const bumps = [];
   await Promise.all((await street()).map(async ({ name, geometry }) => {
     let material = glow[name];
     if (!material) {
@@ -29,10 +30,10 @@ export async function buildWorld(scene) {
       const map = bare ? null : await picture(`s-${lit ? 'lit' : name}`, { repeat: true });
       if (lit) material = new THREE.MeshBasicMaterial({ map, color: name === 'dim' ? '#4d443c' : '#ffffff' });
       else {
-        const normalMap = bare || name === 'glass' ? null : await picture(`s-${name}-n`, { data: true, repeat: true });
-        material = new THREE.MeshStandardMaterial({ map, normalMap, normalScale: new THREE.Vector2(...(SOFT[name] || [1, 1])), vertexColors: true, color: PLAIN[name] || '#ffffff', roughness: ROUGH[name] ?? 0.92, metalness: name === 'car' ? 0.35 : name === 'metal' ? 0.4 : 0 });
+        material = new THREE.MeshStandardMaterial({ map, normalScale: new THREE.Vector2(...(SOFT[name] || [1, 1])), vertexColors: true, color: PLAIN[name] || '#ffffff', roughness: ROUGH[name] ?? 0.92, metalness: name === 'car' ? 0.35 : name === 'metal' ? 0.4 : 0 });
       }
     }
+    if (!glow[name] && !(name in PLAIN) && !['lit', 'glass'].includes(name)) bumps.push([name, material]);
     if (name === 'asphalt') wet = material;
     if (name === 'car') rust = material;
     const m = new THREE.Mesh(geometry, material);
@@ -153,6 +154,11 @@ export async function buildWorld(scene) {
       fill.intensity = inRoom ? 0.35 + daylight * 2.6 : 0.5 + amount * 1.5;
       if (inRoom) scene.fog.density = 0.004;
     },
+    // the roughness of brick, wood and tar: worth having, not worth waiting for
+    detail: () => Promise.all(bumps.map(async ([name, material]) => {
+      material.normalMap = await picture(`s-${name}-n`, { data: true, repeat: true });
+      material.needsUpdate = true;
+    })),
     // returns true on the frame lightning strikes
     tick(time, step) {
       const buzz = api.lampOn && !(Math.sin(time * 1.7) > 0.93 && Math.sin(time * 47) > -0.2) ? 1 : 0.06;
