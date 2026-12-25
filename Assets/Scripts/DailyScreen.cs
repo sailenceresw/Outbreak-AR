@@ -4,7 +4,7 @@ using UnityEngine;
 using UnityEngine.UI;
 
 // Opens over the home screen on the first visit of a day: one of Mira's old voicemails, the week's seven gifts with
-// today's to take, and a switch for a reminder. Built at runtime.
+// today's to take (or to double, for an ad) and a switch for a reminder. Built at runtime.
 public class DailyScreen : MonoBehaviour
 {
     // nobody is asked about reminders before they know whether they like the game
@@ -14,6 +14,9 @@ public class DailyScreen : MonoBehaviour
     Action<int> onXP;
     Action onClosed;
     bool taken;
+    Button takeButton, doubleButton;
+    // where the buttons start: further right when the reminder is there
+    float buttonsFrom, buttonsTo;
 
     // nothing on a player's very first day until the first fight has been taught
     public static bool Due => TutorialCoach.Done && DailyGift.Ready(DateTime.Now);
@@ -32,6 +35,19 @@ public class DailyScreen : MonoBehaviour
     void Update()
     {
         if (PauseMenu.BackPressed()) Close();
+        // the first ad of the day is often still loading as this opens
+        else if (!doubleButton.gameObject.activeSelf && DoubleReady) PlaceButtons();
+    }
+
+    static bool DoubleReady => Earning.RewardReady && DailyGift.WorthDoubling;
+
+    void PlaceButtons()
+    {
+        bool offer = DoubleReady;
+        float middle = Mathf.Lerp(buttonsFrom, buttonsTo, 0.5f);
+        doubleButton.gameObject.SetActive(offer);
+        UIKit.Stretch((RectTransform)takeButton.transform, new Vector2(buttonsFrom, 0f), new Vector2(offer ? middle - 0.008f : buttonsTo, 0.165f));
+        UIKit.Stretch((RectTransform)doubleButton.transform, new Vector2(middle + 0.008f, 0f), new Vector2(buttonsTo, 0.165f));
     }
 
     void Build(RectTransform root)
@@ -51,10 +67,14 @@ public class DailyScreen : MonoBehaviour
         RectTransform week = UIKit.Rect(body, "Week", new Vector2(0f, 0.2f), new Vector2(1f, 0.49f));
         for (int i = 0; i < DailyGift.Days; i++) BuildDay(week, i, day % DailyGift.Days);
 
-        Button take = UIStyle.NewButton(body, template, "TAKE IT", UIStyle.Gold, 38f, Take);
-        UIStyle.Primary(take, UIStyle.Gold);
+        takeButton = UIStyle.NewButton(body, template, "TAKE IT", UIStyle.Gold, 38f, () => Take(false));
+        UIStyle.Primary(takeButton, UIStyle.Gold);
+        doubleButton = UIStyle.NewButton(body, template, Earning.RewardLabel("TAKE DOUBLE"), UIStyle.Toxic, 34f, () => Earning.Reward(() => Take(true), "daily_gift"));
+        UIStyle.Primary(doubleButton, UIStyle.Toxic);
         bool remind = Reminder.Possible && GameProgress.UnlockedLevel >= RemindFromLevel;
-        UIKit.Stretch((RectTransform)take.transform, new Vector2(remind ? 0.36f : 0.25f, 0f), new Vector2(remind ? 1f : 0.75f, 0.165f));
+        buttonsFrom = remind ? 0.36f : 0.2f;
+        buttonsTo = remind ? 1f : 0.8f;
+        PlaceButtons();
         if (!remind) return;
         TMP_Text label = null;
         Button reminder = UIStyle.NewButton(body, template, ReminderLabel, UIStyle.Steel, 25f, () => Reminder.Set(!Reminder.On, () =>
@@ -85,11 +105,12 @@ public class DailyScreen : MonoBehaviour
         if (gone) what.color = UIStyle.Dim;
     }
 
-    void Take()
+    void Take(bool twice)
     {
-        if (taken) return;
+        // an ad can outlive the screen it was opened from
+        if (taken || this == null) return;
         taken = true;
-        if (DailyGift.Take(DateTime.Now, out Gift gift))
+        if (DailyGift.Take(DateTime.Now, out Gift gift, twice))
         {
             GameAudio.Play(GameAudio.PowerUp, 0.8f);
             if (gift.xp > 0) onXP?.Invoke(gift.xp);

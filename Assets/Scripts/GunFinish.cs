@@ -8,13 +8,16 @@ public class Finish
     public int cost;
     // the product that comes with it, or null
     public string product;
+    // waits on a tier of the Night Pass, and is kept once taken
+    public bool pass;
     // multiplies the gun's own colours, so its details stay
     public Color tint;
     public float metallic, smoothness;
     public Color swatch;
 }
 
-// Finishes for the guns: looks only, one for every gun at once. Most cost supply points; two come with purchases.
+// Finishes for the guns: looks only, one for every gun at once. Some cost supply points, some come with
+// purchases and three are on the Night Pass.
 public static class GunFinish
 {
     const string EquippedKey = "Finish_Equipped";
@@ -27,6 +30,12 @@ public static class GunFinish
         new Finish { id = "toxic", name = "Toxic", cost = 4000, tint = new Color(1.1f, 2.3f, 0.6f), metallic = 0.4f, smoothness = 0.6f, swatch = new Color(0.45f, 0.75f, 0.2f) },
         new Finish { id = "hazard", name = "Hazard", product = Products.Starter, tint = new Color(3f, 1.7f, 0.35f), metallic = 0.1f, smoothness = 0.4f, swatch = new Color(0.95f, 0.55f, 0.1f) },
         new Finish { id = "gold", name = "Black Gold", product = Products.Pro, tint = new Color(2.6f, 1.75f, 0.75f), metallic = 1f, smoothness = 0.82f, swatch = new Color(1f, 0.78f, 0.35f) },
+        new Finish { id = "bone", name = "Old Bone", product = Products.Finishes, tint = new Color(2.7f, 2.4f, 1.85f), metallic = 0f, smoothness = 0.25f, swatch = new Color(0.85f, 0.77f, 0.6f) },
+        new Finish { id = "ember", name = "Ember", product = Products.Finishes, tint = new Color(3f, 0.95f, 0.3f), metallic = 0.8f, smoothness = 0.7f, swatch = new Color(0.9f, 0.32f, 0.1f) },
+        new Finish { id = "midnight", name = "Midnight", product = Products.Finishes, tint = new Color(0.45f, 0.55f, 1.5f), metallic = 0.9f, smoothness = 0.8f, swatch = new Color(0.16f, 0.2f, 0.5f) },
+        new Finish { id = "nightwatch", name = "Nightwatch", pass = true, tint = new Color(0.7f, 1.3f, 1.35f), metallic = 0.6f, smoothness = 0.5f, swatch = new Color(0.2f, 0.42f, 0.45f) },
+        new Finish { id = "bloodmoon", name = "Blood Moon", pass = true, tint = new Color(2.8f, 0.35f, 0.5f), metallic = 0.9f, smoothness = 0.8f, swatch = new Color(0.78f, 0.08f, 0.16f) },
+        new Finish { id = "halden", name = "Halden Issue", pass = true, tint = new Color(1.2f, 2.2f, 3f), metallic = 0.7f, smoothness = 0.75f, swatch = new Color(0.36f, 0.68f, 0.95f) },
     };
 
     public static Finish Get(string id) => Array.Find(All, finish => finish.id == id) ?? All[0];
@@ -44,6 +53,13 @@ public static class GunFinish
         PlayerPrefs.SetInt(OwnKey(finish.id), 1);
         PlayerPrefs.Save();
         return true;
+    }
+
+    // taken from the pass
+    public static void Give(string id)
+    {
+        PlayerPrefs.SetInt(OwnKey(id), 1);
+        PlayerPrefs.Save();
     }
 
     public static Finish Equipped

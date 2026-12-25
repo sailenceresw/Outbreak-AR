@@ -5,10 +5,10 @@ using UnityEngine.UI;
 using TMPro;
 
 // Arsenal shop: buy and equip guns, upgrade them and stock up on items, paid for with Supply Points,
-// and the workbench, where salvage picked up from the dead is made into the same items.
+// the workbench, where salvage picked up from the dead is made into the same items, the Night Pass and the store.
 public class ShopMenu : MonoBehaviour
 {
-    enum Tab { Weapons, Upgrades, Items, Workbench, Store }
+    enum Tab { Weapons, Upgrades, Items, Workbench, Pass, Store }
 
     TMP_Text template;
     RectTransform list;
@@ -42,7 +42,7 @@ public class ShopMenu : MonoBehaviour
     {
         RectTransform body = UIKit.Header(root, template, "SHOP", Close, out pointsText);
 
-        List<string> names = new List<string> { "WEAPONS", "UPGRADES", "ITEMS", "WORKBENCH" };
+        List<string> names = new List<string> { "WEAPONS", "UPGRADES", "ITEMS", "WORKBENCH", "PASS" };
         // real money and ads only where there is a shop or an ad network behind them
         if (Earning.HasAnything) names.Add("STORE");
         RectTransform tabs = UIKit.Rect(body, "Tabs", new Vector2(0f, 1f), Vector2.one);
@@ -68,6 +68,7 @@ public class ShopMenu : MonoBehaviour
     void SelectTab(Tab selected)
     {
         tab = selected;
+        if (tab == Tab.Pass) NightPassPage.Open();
         GameAudio.Play(GameAudio.DryFire, 0.5f, 1.3f);
         Refresh();
     }
@@ -80,8 +81,10 @@ public class ShopMenu : MonoBehaviour
         {
             // the open tab is lit; it isn't an action, so it isn't red
             if (i == (int)tab) UIStyle.Primary(tabButtons[i], UIStyle.Bone);
-            else UIStyle.StyleButton(tabButtons[i], i == (int)Tab.Store ? UIStyle.Gold : UIStyle.Steel);
+            else UIStyle.StyleButton(tabButtons[i], i == (int)Tab.Store ? UIStyle.Gold : i == (int)Tab.Pass ? UIStyle.XP : UIStyle.Steel);
         }
+        int waiting = NightPass.ReadyCount;
+        tabButtons[(int)Tab.Pass].GetComponentInChildren<TMP_Text>().text = waiting > 0 ? "PASS (" + waiting + ")" : "PASS";
 
         // before the first Build finishes there is nothing to redraw
         if (list == null) return;
@@ -92,8 +95,14 @@ public class ShopMenu : MonoBehaviour
             case Tab.Upgrades: BuildUpgrades(); break;
             case Tab.Items: BuildItems(); break;
             case Tab.Workbench: BuildWorkbench(); break;
-            default: StorePage.Build(list, template, text => { if (pointsText != null) pointsText.text = text; }, Refresh); break;
+            case Tab.Pass: NightPassPage.Build(list, template, Say, Refresh); break;
+            default: StorePage.Build(list, template, Say, Refresh); break;
         }
+    }
+
+    void Say(string text)
+    {
+        if (pointsText != null) pointsText.text = text;
     }
 
     // ---------- Weapons ----------
@@ -189,7 +198,8 @@ public class ShopMenu : MonoBehaviour
 
         RectTransform panel = UIKit.Rect(list, "Upgrades", new Vector2(split, 0f), Vector2.one);
         panel.offsetMin = new Vector2(24f, 0f);
-        const float pictureHeight = 0.3f;
+        // two rows of finishes need the room
+        const float pictureHeight = 0.38f;
         Finish worn = GunFinish.Equipped;
         RectTransform plate = UIKit.Stage(panel, new Vector2(0f, 1f - pictureHeight), new Vector2(0.34f, 1f), worn == GunFinish.All[0] ? UIStyle.Spot : worn.swatch);
         plate.offsetMin = new Vector2(0f, 10f);
@@ -235,16 +245,16 @@ public class ShopMenu : MonoBehaviour
         RectTransform row = UIKit.Rect(panel, "Finishes", min, max);
         row.offsetMin = new Vector2(0f, 10f);
         Finish worn = GunFinish.Equipped;
-        // those that come with a purchase only show where purchases exist
+        // those that cost real money only show where there is a shop
         List<Finish> shown = new List<Finish>();
-        foreach (Finish finish in GunFinish.All) if (finish.product == null || Earning.HasShop || GunFinish.Owns(finish)) shown.Add(finish);
+        foreach (Finish finish in GunFinish.All) if (finish.product == null && !finish.pass || Earning.HasShop || GunFinish.Owns(finish)) shown.Add(finish);
         for (int i = 0; i < shown.Count; i++)
         {
             Finish finish = shown[i];
             bool owned = GunFinish.Owns(finish);
-            string label = finish == worn ? "ON" : owned ? "USE" : finish.product == Products.Pro ? "PRO" : finish.product != null ? "STARTER" : finish.cost.ToString("N0");
+            string label = finish == worn ? "ON" : owned ? "USE" : ComesWith(finish) ?? finish.cost.ToString("N0");
             Button button = UIStyle.NewButton(row, template, label, finish.swatch, 24f, () => PickFinish(finish));
-            UIKit.PlaceInGrid((RectTransform)button.transform, i, shown.Count, 1, 1f, 10f);
+            UIKit.PlaceInGrid((RectTransform)button.transform, i, Mathf.Min(shown.Count, FinishColumns), Mathf.CeilToInt(shown.Count / (float)FinishColumns), 1f, 10f);
             Image paint = UIKit.Fill(UIKit.Rect(button.transform, "Paint", new Vector2(0.16f, 0.5f), new Vector2(0.84f, 0.84f)).gameObject, finish.swatch);
             paint.raycastTarget = false;
             TMP_Text text = button.GetComponentInChildren<TMP_Text>();
@@ -255,10 +265,30 @@ public class ShopMenu : MonoBehaviour
         }
     }
 
+    const int FinishColumns = 6;
+
+    // the word on a finish that supply can't buy, or null
+    static string ComesWith(Finish finish)
+    {
+        if (finish.pass) return "PASS";
+        switch (finish.product)
+        {
+            case null: return null;
+            case Products.Pro: return "PRO";
+            case Products.Starter: return "STARTER";
+            default: return "PACK";
+        }
+    }
+
     void PickFinish(Finish finish)
     {
         if (!GunFinish.Owns(finish))
         {
+            if (finish.pass)
+            {
+                SelectTab(Tab.Pass);
+                return;
+            }
             if (finish.product != null)
             {
                 SelectTab(Tab.Store);

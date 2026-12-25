@@ -13,13 +13,23 @@ In the editor, press Play. For a phone, use Build > Android APK, test ads and sh
 | Reward ad: get up again | YOU DIED or YOU TURNED, on story levels, map sites and hunts | Once per attempt, only if the player taps it |
 | Reward ad: double the supply | After clearing a map site or hunt | Once per fight |
 | Reward ad: free crate, 150 SP | Shop, STORE | Three a day |
+| Reward ad: double the daily gift | Welcome back screen | Once a day, and only when the bag has room for both |
 | Full-screen ad | Between story levels, and when leaving a cleared site or hunt | Only after a win. Never before level 5 or in the first 4 fights, then at most one every 2 fights and 4 minutes |
 | Outbreak Pro | Shop, STORE | One payment: no ads, rewards without watching, 50% more supply from sites and hunts, Black Gold finish |
 | No Ads | Shop, STORE | One payment: no full-screen ads |
 | Starter Pack | Shop, STORE | One payment: 1,500 SP, 2 Adrenaline Shots, Hazard finish |
+| Night Pass | Shop, PASS | One payment for the second lane: 3 finishes, 4,000 SP and gear over 20 tiers. The first lane is free for everybody. No end date |
+| Finish Pack | Shop, STORE | One payment: Old Bone, Ember and Midnight. Looks only |
 | Supply Crate, 1,000 SP | Shop, STORE | Can be bought again. The exact amount is on the card |
+| Supply Truck, 6,000 SP | Shop, STORE | The same, at a better rate |
 
 There are no ads during a fight or a story scene, no banners over the camera, and no random boxes. The pacing is in `AdRules.cs`.
+
+### The Night Pass
+
+A tier is 500 XP, from the same fights and missions that raise the survivor level, so the whole pass takes 10,000 XP. Buying it late opens every tier already reached. What doesn't fit in the bag waits on the page. The rewards are in `NightPass.cs`, and a test keeps the store card in step with them.
+
+The next pass needs a new product id, so the first one stays bought. Progress is saved on the phone: after a reinstall the pass itself comes back, but its tiers start again.
 
 Outbreak > Store setup in the Unity menu lists every step below, what is already done, and does the ones a button can do.
 
@@ -33,7 +43,10 @@ Outbreak > Store setup in the Unity menu lists every step below, what is already
 | `outbreak_pro` | One-time, kept | £4.99 |
 | `no_ads` | One-time, kept | £1.99 |
 | `starter_pack` | One-time, kept | £1.99 |
+| `night_pass` | One-time, kept | £3.99 |
+| `finish_pack` | One-time, kept | £1.99 |
 | `supply_small` | One-time, consumable | £0.99 |
+| `supply_large` | One-time, consumable | £3.99 |
 
 The game shows the store's own price in the player's currency.
 
