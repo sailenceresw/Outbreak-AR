@@ -1,0 +1,109 @@
+# Outbreak: Three Knocks
+
+The Pi Browser edition of [Outbreak AR](../README.md), made for the Pi Next hackathon. No AR and no install: it opens in Pi Browser on an ordinary phone and downloads about 0.4 MB on the first visit.
+
+<p align="center">
+  <img src="docs/home.jpg" alt="The title screen, with the street seen through a peephole" width="190">
+  <img src="docs/fallen.jpg" alt="A fallen player walking at the door with their name and last words" width="190">
+  <img src="docs/knock.jpg" alt="Somebody at the door, seen through the peephole" width="190">
+  <img src="docs/quiet.jpg" alt="Lights out, with something listening at the rail" width="190">
+</p>
+
+The names in these pictures are made up.
+
+## The game
+
+- There is one night a day, and every player gets the same dead at the same moments. It takes about four minutes.
+- Drag to look, tap to shoot. The street gets busier each hour until dawn.
+- Three times a night somebody knocks. The living knock three times and you can see their breath. The dead miscount, or stand there without breathing. Open, or stay silent.
+- After the third hour the lights go out and something listens. The way through is to take your hands off the screen.
+- If you fall, you walk through other players' games that night as one of the dead, with your Pi username and last words over your head.
+- An antidote brings a fallen player back and gives them the night again.
+
+## What Pi is for
+
+| Pi feature | Where |
+| --- | --- |
+| Pi sign-in | The username over your head, on the board and at other players' doors. The server checks it with Pi |
+| Pi payments | An antidote (1 π) that brings another player back, and pistol finishes (5 π) that change looks only |
+| Pi ad network | One antidote a night for a rewarded advert, checked with Pi before it is given. Hidden until Pi approves the app for adverts |
+| Pi share sheet | Asking friends to bring you back before dawn |
+| PiNet | `/pinet/meta` and page tags supply the title, text and picture |
+
+Players also earn an antidote for every third night survived in a row. The game never pays out Pi, and it has no wagers or random boxes. Prices are in `public/js/rules.js`.
+
+## Try it
+
+```
+node dev.js     # http://localhost:4400, practice nights, data kept in memory
+npm test
+```
+
+Node 22 or newer, with nothing to install. `npx --yes esbuild --version && node preview/build.js` packs a one-page preview with made-up players and pretend payments.
+
+## How it is built
+
+| Path | What it does |
+| --- | --- |
+| `public/js/rules.js` | The night, the visitors, the score and what counts as impossible. The browser and the server share it |
+| `public/js/night.js` | Runs a night: fighting, knocks, the quiet hour, dawn |
+| `public/js/figures.js`, `world.js`, `gun.js`, `sound.js` | People, street, pistol and sound, all made in code. No store assets |
+| `public/js/net.js` | Pi sign-in, payments, adverts and sharing |
+| `server/app.js` | Every rule that matters: who you are, prices, delivery, streaks, cures |
+| `server/store-supabase.js`, `db/schema.sql` | Storage. Players' browsers have no access to the tables |
+
+The server works out every score again and refuses nights that could not have happened. A payment is matched on player, price and product before approval, and its goods are handed over once even if Pi repeats the call. Two people curing the same player at once costs one antidote, not two.
+
+A determined cheater can still send a believable result. The leaderboard has no prize for that reason.
+
+## Put it online
+
+1. **Pi:** in the Developer Web Console, register the app twice, once for Testnet and once for Mainnet. Join Pi Next under the Hackathon tab. Every team member has to join.
+2. **Supabase:** make a project and run `db/schema.sql` in the SQL editor.
+3. **Vercel:** import this repository with the root directory set to `pi-web`. The address must not start with "pi". Add these environment variables:
+
+| Name | Value |
+| --- | --- |
+| `PI_API_KEY` | From the Pi console. Testnet and Mainnet have different keys |
+| `PI_VALIDATION_KEY` | The domain key from the Pi console. It is served at `/validation-key.txt` |
+| `SUPABASE_URL` | Supabase > Project settings > API |
+| `SUPABASE_SECRET_KEY` | The secret key from the same page. Never the publishable one |
+| `SESSION_SECRET` | 32 or more random characters |
+| `SITE_URL` | The live address, without a slash at the end |
+
+4. **Pi:** enter the address, validate the domain, connect the app wallet, choose a PiNet subdomain and set the logo. Privacy policy: `/privacy.html`. Terms: `/terms.html`.
+5. Open the app in Pi Browser, sign in, and buy one antidote on Testnet. The Pi console needs a user payment before Mainnet.
+
+Use a separate Vercel project and Supabase project for Testnet and Mainnet, so test payments never unlock real goods.
+
+## Pi Next entry
+
+Final submissions close on 5 January 2027 at 11:59 PM Pacific (6 January, 07:59 in the UK).
+
+- [ ] Registered under the Hackathon tab
+- [ ] Live address, domain validated
+- [ ] Testnet payment made from a phone
+- [ ] Mainnet app, with identity check done
+- [ ] PiNet subdomain
+- [ ] Logo, preview images, English name and description
+- [ ] Privacy policy link
+- [ ] Public demo video, three minutes at most
+
+A demo video that covers what the rules ask for:
+
+| Time | Show |
+| --- | --- |
+| 0:00 | Three knocks on a black screen. Peephole opens |
+| 0:10 | What it is, and who it is for: pioneers with four minutes a day and an ordinary phone |
+| 0:25 | Signing in with Pi |
+| 0:35 | The fight, then a named player walking up |
+| 1:05 | A knock. Count aloud, look for breath, choose |
+| 1:30 | The quiet hour, hands off the phone |
+| 1:50 | Falling, choosing last words |
+| 2:05 | A second phone meets you as one of the dead and pays 1 π for the cure |
+| 2:35 | You are back, and your streak is alive |
+| 2:50 | Title and address |
+
+## Licences
+
+three.js is MIT (`public/vendor/three-LICENSE.txt`). Oswald and Barlow Condensed are under the SIL Open Font Licence (`public/fonts/OFL.txt`).

@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Outbreak: Three Knocks</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+  <meta name="description" content="One night a day. Hold your door, count the knocks, and bring fallen pioneers back before dawn.">
+  <meta name="theme-color" content="#0d0a09">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Outbreak: Three Knocks">
+  <meta property="og:description" content="One night a day. Hold your door, count the knocks, and bring fallen pioneers back before dawn.">
+  <meta property="og:image" content="/img/share.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="/img/icon-192.png">
+  <link rel="apple-touch-icon" href="/img/icon-192.png">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="stylesheet" href="/app.css">
+  <script type="importmap">{ "imports": { "three": "/vendor/three.module.min.js" } }</script>
+  <script src="https://sdk.minepi.com/pi-sdk.js" defer></script>
+  <script type="module" src="/js/main.js"></script>
+</head>
+<body class="opening">
+  <canvas id="scene" aria-label="The street outside your door"></canvas>
+  <div id="lens" aria-hidden="true"></div>
+  <div id="blood" aria-hidden="true"></div>
+  <div id="dark" aria-hidden="true"></div>
+
+  <div id="hud" hidden>
+    <div class="top">
+      <strong id="hour"></strong>
+      <span id="score">0</span>
+      <button id="pause" aria-label="Pause">II</button>
+    </div>
+    <i id="left" class="side"></i><i id="right" class="side"></i>
+    <p id="line" aria-live="polite"></p>
+    <div id="heard" hidden><span>It is listening</span><i><b></b></i></div>
+    <div id="ask" hidden>
+      <i class="clock"><b></b></i>
+      <button data-open="yes" class="slab">Open the door</button>
+      <button data-open="no" class="slab dim">Stay silent</button>
+    </div>
+    <div class="bottom">
+      <div class="health"><i><b id="life"></b></i><span id="lifeText">100</span></div>
+      <button id="reload" aria-label="Reload"><span id="rounds"></span><small>Reload</small></button>
+    </div>
+  </div>
+
+  <main id="screen"></main>
+  <div id="sheet" hidden></div>
+  <p id="toast" role="status"></p>
+  <div id="company"><img src="/img/seven.webp" alt="#7 CO"></div>
+</body>
+</html>

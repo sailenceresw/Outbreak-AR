@@ -1,0 +1,431 @@
+// Screens and buttons. The night itself is in night.js.
+import { FREE_FINISHES, HOURS, LAST_WORDS, PRODUCTS, buildNight, nextNightAt, nightNumber } from './rules.js';
+import { FINISHES } from './gun.js';
+import { createStage } from './night.js';
+import { net } from './net.js';
+import { sound } from './sound.js';
+
+const $ = (id) => document.getElementById(id);
+const HOUR_NAMES = ['12 AM', '1 AM', '2 AM', '3 AM', '4 AM', '5 AM'];
+const WEATHER_NAMES = { fog: 'Fog', rain: 'Rain', clear: 'Clear sky', storm: 'Storm' };
+
+// makes elements; text always goes in as text, so a name can never become markup
+function el(tag, props = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [key, value] of Object.entries(props)) {
+    if (key.startsWith('on')) node.addEventListener(key.slice(2), value);
+    else if (key in node && key !== 'style') node[key] = value;
+    else node.setAttribute(key, value);
+  }
+  node.append(...children.flat().filter((c) => c !== null && c !== undefined && c !== false));
+  return node;
+}
+
+const remembered = {
+  get(key) { try { return localStorage.getItem(`knocks.${key}`); } catch { return null; } },
+  set(key, value) { try { localStorage.setItem(`knocks.${key}`, value); } catch { /* private window */ } },
+};
+
+let tonight = null, stage, toastTimer, lineTimer, answerAsk = null, playing = false, signing = false;
+
+function toast(text) {
+  $('toast').textContent = text;
+  $('toast').classList.add('on');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => $('toast').classList.remove('on'), 3200);
+}
+// runs something that may fail, with its button held down meanwhile
+async function attempt(button, work) {
+  if (button) button.disabled = true;
+  try {
+    return await work();
+  } catch (error) {
+    toast(error.message);
+    return undefined;
+  } finally {
+    if (button) button.disabled = false;
+  }
+}
+
+// ---------- what the night shows ----------
+const hud = {
+  start(magazine) {
+    $('hud').hidden = false;
+    $('rounds').replaceChildren(...Array.from({ length: magazine }, () => el('i')));
+    this.ammo(magazine, false);
+    this.health(100);
+    this.score(0);
+    $('hour').textContent = HOUR_NAMES[0];
+    $('line').classList.remove('on');
+  },
+  stop() { $('hud').hidden = true; this.ask(null); this.heard(null); this.sides(0, 0); },
+  hour(hour) { $('hour').textContent = HOUR_NAMES[hour]; },
+  score(score) { $('score').textContent = score; },
+  health(value, from) {
+    $('life').style.transform = `scaleX(${value / 100})`;
+    $('lifeText').textContent = value;
+    document.querySelector('.health').classList.toggle('low', value <= 40);
+    if (from !== undefined) {
+      $('blood').style.transition = 'none';
+      $('blood').style.opacity = 1;
+      requestAnimationFrame(() => requestAnimationFrame(() => { $('blood').style.transition = ''; $('blood').style.opacity = value <= 40 ? 0.4 : 0; }));
+    } else $('blood').style.opacity = value <= 40 ? 0.4 : 0;
+  },
+  ammo(left, busy) {
+    [...$('rounds').children].forEach((round, i, all) => round.classList.toggle('spent', all.length - i > left));
+    $('reload').classList.toggle('busy', busy);
+  },
+  fighting(on) { document.querySelector('.bottom').classList.toggle('on', on); if (!on) this.sides(0, 0); },
+  sides(left, right) { $('left').style.opacity = left; $('right').style.opacity = right; },
+  shot(x, y, part) {
+    const mark = el('i', { className: `mark ${part || ''}` });
+    mark.style.left = `${x}px`;
+    mark.style.top = `${y}px`;
+    mark.addEventListener('animationend', () => mark.remove());
+    document.body.append(mark);
+  },
+  line(who, words, seconds) {
+    $('line').replaceChildren(...(who ? [el('b', {}, who)] : []), words);
+    $('line').classList.add('on');
+    clearTimeout(lineTimer);
+    lineTimer = setTimeout(() => $('line').classList.remove('on'), seconds * 1000);
+  },
+  dark(on) { $('dark').classList.toggle('on', on); },
+  lens(on) { $('lens').classList.toggle('on', on); },
+  // each knock is seen as well as heard: the whole screen flinches and a ring opens
+  knock() {
+    $('lens').classList.remove('knock');
+    void $('lens').offsetWidth;
+    $('lens').classList.add('knock');
+    const ring = el('i', { className: 'mark' });
+    Object.assign(ring.style, { left: '50%', top: '45%', width: '110px', height: '110px', margin: '-55px' });
+    ring.addEventListener('animationend', () => ring.remove());
+    document.body.append(ring);
+  },
+  ask(answer) { answerAsk = answer; $('ask').hidden = !answer; },
+  clock(part) { document.querySelector('.clock b').style.transform = `scaleX(${Math.max(0, part)})`; },
+  heard(amount) {
+    $('heard').hidden = amount === null;
+    if (amount !== null) document.querySelector('#heard b').style.transform = `scaleX(${amount})`;
+  },
+  turned(on) { $('blood').classList.toggle('turned', on); },
+};
+
+// ---------- sheets ----------
+function sheet(...children) {
+  $('sheet').replaceChildren(el('div', {}, ...children));
+  $('sheet').hidden = false;
+  $('screen').hidden = true;
+  $('sheet').scrollTop = 0;
+}
+const closeSheet = () => { $('sheet').hidden = true; $('screen').hidden = false; };
+const back = (to = home) => el('button', { className: 'back', onclick: to }, 'Back');
+const foot = (...children) => el('div', { className: 'foot' }, ...children);
+const people = (n) => `${n.toLocaleString()} ${n === 1 ? 'pioneer' : 'pioneers'}`;
+
+function home() {
+  closeSheet();
+  hud.turned(false);
+  $('blood').style.opacity = 0;
+  hud.lens(false);
+  hud.dark(false);
+  document.body.classList.add('home');
+  const me = tonight.me, { fallen, cured } = tonight.counts;
+  const status = signing ? 'Signing in with Pi. Play now and it is practice.'
+    : !me ? 'Practice night. Sign in and it counts.'
+    : me.fallen ? 'You are one of them until somebody cures you.'
+      : me.savedBy && me.counts ? `${me.savedBy} brought you back. Tonight is yours again.`
+        : me.counts ? (me.streak ? `${me.streak} ${me.streak === 1 ? 'night' : 'nights'} survived in a row.` : 'Your streak starts tonight.')
+          : `Tonight is done. ${me.streak} in a row.`;
+  const toll = fallen ? `${people(fallen)} ${fallen === 1 ? 'is' : 'are'} out there. ${cured ? `${cured} brought back.` : 'Nobody has been brought back yet.'}` : 'Nobody has fallen yet tonight.';
+  $('screen').replaceChildren(el('div', { id: 'title' },
+    el('img', { src: '/img/title.webp', alt: 'Outbreak', width: 900, height: 253 }),
+    el('div', { className: 'under' },
+      window.outbreakNote && el('p', { className: 'quiet', style: 'margin:0 0 6px;font-size:17px' }, window.outbreakNote),
+      el('strong', { className: 'night' }, `Night ${tonight.night}. ${WEATHER_NAMES[buildNight(tonight.night).weather]}.`),
+      el('p', { className: 'toll' }, toll),
+      el('button', { className: 'slab', id: 'play', onclick: (e) => begin(e.currentTarget) }, me?.counts ? 'Hold the door' : 'Practise the night', el('small', {}, status)),
+      !me && !signing && el('button', { className: 'slab dim', style: 'margin-top:10px', onclick: (e) => signIn(e.currentTarget) }, net.insidePi ? 'Sign in with Pi' : 'Play it for real in Pi Browser'),
+      el('div', { className: 'row' },
+        el('button', { onclick: showFallen }, el('u', {}, 'Fallen')),
+        el('button', { onclick: showBoard }, el('u', {}, 'Board')),
+        el('button', { onclick: showGun }, el('u', {}, 'Gun')),
+        el('button', { onclick: showMore }, el('u', {}, 'More'))))));
+}
+
+async function signIn(button) {
+  if (!net.insidePi) return void toast('Open this address in Pi Browser to sign in.');
+  signing = true;
+  await attempt(button, async () => {
+    const answer = await net.signIn();
+    tonight = answer.tonight;
+    if (answer.delivered) toast('Your earlier payment is complete.');
+  });
+  signing = false;
+  // it can take a while, so don't pull the player out of whatever they opened meanwhile
+  if (!playing && $('sheet').hidden) home();
+}
+
+const refresh = async () => { tonight = await net.tonight(); };
+
+// ---------- playing ----------
+async function begin(button) {
+  if (playing) return;
+  sound.wake();
+  const start = await attempt(button, async () => {
+    if (nightNumber(Date.now()) !== tonight.night) await refresh();
+    return net.startRun();
+  });
+  if (!start) return;
+  playing = true;
+  document.body.classList.remove('home');
+  $('screen').replaceChildren();
+  closeSheet();
+  document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => {});
+  let light;
+  try { light = await navigator.wakeLock?.request('screen'); } catch { /* the phone may say no */ }
+  const first = !remembered.get('played');
+  const ended = await stage.play({
+    night: start.night, seed: start.seed, first, finish: tonight.me?.finish || 'steel', fallen: tonight.fallen,
+    survivors: tonight.board.filter((row) => row.survived && !row.mine && row.name !== 'A pioneer').map((row) => row.name),
+  });
+  light?.release();
+  playing = false;
+  remembered.set('played', '1');
+  if (!ended) return void enter();
+  if (start.run && !ended.result.survived) chooseWords(ended, start);
+  else await finish(ended, start, 0);
+}
+
+function chooseWords(ended, start) {
+  let chosen = 0;
+  const buttons = LAST_WORDS.map((words, i) => el('button', {
+    'aria-pressed': i === 0,
+    onclick: () => { chosen = i; buttons.forEach((b, n) => b.setAttribute('aria-pressed', n === i)); },
+  }, words));
+  sheet(
+    el('h2', {}, 'You turned.'),
+    el('p', {}, 'Tonight you walk through other pioneers\' games with your name over your head. What are your last words?'),
+    el('div', { className: 'words' }, buttons),
+    foot(el('button', { className: 'slab', onclick: (e) => finish(ended, start, chosen, e.currentTarget) }, 'Join the dead')));
+}
+
+async function finish(ended, start, words, button) {
+  let counted = null, problem = null;
+  if (start.run) {
+    counted = await attempt(button, () => net.finishRun(start.run, ended.result, words).catch(async (error) => {
+      problem = error;
+      // the first answer got lost on the way, but the night was saved
+      if (error.status !== 409) throw error;
+      await refresh();
+      return { tonight, gifts: {} };
+    }));
+    if (!counted) {
+      // refused for good, or worth another try
+      const refused = problem?.status >= 400 && problem.status < 500;
+      return void sheet(el('h2', {}, refused ? 'Your night was not counted.' : 'Your night is not saved yet.'), el('p', {}, problem?.message, !refused && ' Your result is still here.'),
+        foot(!refused && el('button', { className: 'slab', onclick: (e) => finish(ended, start, words, e.currentTarget) }, 'Try again'), el('button', { className: 'slab dim', onclick: enter }, 'Back to the door')));
+    }
+    tonight = counted.tonight;
+  } else await refresh().catch(() => {});
+  results(ended, counted);
+}
+
+function results({ result, met }, counted) {
+  const me = tonight.me, kills = Object.values(result.kills).reduce((a, b) => a + b, 0);
+  const waiting = met.filter((person) => tonight.fallen.some((f) => f.id === person.id));
+  const heading = result.survived ? 'You saw the dawn.' : `You fell at ${HOUR_NAMES[result.hour]}.`;
+  const message = result.survived
+    ? `Night ${tonight.night}: I held the door until dawn. ${kills} dead, ${result.knocks} of 3 knocks answered right. Would you open yours?`
+    : `Night ${tonight.night}: I turned at ${HOUR_NAMES[result.hour]}. I am walking through your game tonight. Bring me back before dawn.`;
+  sheet(
+    el('h2', {}, heading),
+    el('p', { className: 'big' }, String(counted?.score ?? Number($('score').textContent))),
+    el('div', { className: 'facts' },
+      el('div', {}, el('b', {}, String(kills)), el('span', {}, 'put down')),
+      el('div', {}, el('b', {}, String(result.heads)), el('span', {}, 'headshots')),
+      el('div', {}, el('b', {}, `${result.knocks} of 3`), el('span', {}, 'knocks right'))),
+    counted?.gifts.antidote && el('p', {}, 'Three nights in a row. You earned an antidote.'),
+    result.survived && me && el('p', {}, `${me.streak} ${me.streak === 1 ? 'night' : 'nights'} in a row.`),
+    !counted && el('p', { className: 'quiet' }, me ? 'This was practice. Your counted night is already in.' : 'This was practice. Sign in with Pi and your nights count.'),
+    waiting.length > 0 && el('div', {}, el('h2', { style: 'font-size:25px;margin-top:10px' }, 'You met them tonight'), fallenList(waiting.slice(0, 5), () => results({ result, met }, counted))),
+    foot(
+      el('button', { className: 'slab', onclick: () => share(message) }, 'Tell someone'),
+      el('button', { className: 'slab dim', onclick: enter }, 'Back to the door')));
+}
+async function share(text) {
+  if (await net.share('Outbreak: Three Knocks', text).catch(() => toast('Sharing is not available here.')) === 'copied') toast('Copied. Paste it anywhere.');
+}
+// back to the title, with the street behind it
+function enter() {
+  stage.home(buildNight(tonight.night).weather);
+  home();
+}
+
+// ---------- the fallen, and bringing them back ----------
+const price = (product) => `${PRODUCTS[product].price} π`;
+
+function fallenList(list, after) {
+  return el('ul', {}, list.map((person) => {
+    const row = tonight.fallen.find((f) => f.id === person.id) || person;
+    return el('li', { className: row.mine ? 'me' : '' },
+      el('div', {}, el('b', {}, row.mine ? `${row.name} (you)` : row.name), el('span', {}, `${HOUR_NAMES[row.hour]}. ${row.words}`)),
+      el('button', { className: 'slab small', onclick: (e) => cure(row, e.currentTarget, after) }, tonight.me?.antidotes ? 'Cure' : `Cure, ${price('antidote')}`));
+  }));
+}
+
+async function cure(person, button, after) {
+  if (!net.signedIn) return void toast(net.insidePi ? 'Sign in with Pi first.' : 'Open the game in Pi Browser to cure people.');
+  const answer = await attempt(button, () => (tonight.me.antidotes ? net.cure(person.id) : net.buy('antidote', PRODUCTS.antidote, person.id)));
+  if (!answer) {
+    await refresh().catch(() => {});
+    return void after();
+  }
+  tonight = answer.tonight;
+  if (answer.cured) {
+    sound.cured();
+    toast(person.mine ? 'You are yourself again. Tonight is yours to replay.' : `${answer.cured} is breathing again.`);
+  } else toast('Somebody reached them first. The antidote is in your bag.');
+  after();
+}
+
+async function showFallen() {
+  await refresh().catch(() => {});
+  const me = tonight.me, left = nextNightAt(Date.now()) - Date.now();
+  const time = left > 3600e3 ? `${Math.floor(left / 3600e3)} hours` : `${Math.max(1, Math.floor(left / 60e3))} minutes`;
+  const adSlot = el('div');
+  sheet(back(),
+    el('h2', {}, 'The fallen'),
+    el('p', {}, `Real players who turned tonight. An antidote gives them the night back. Dawn is in ${time}, and after that it is too late.`),
+    me && el('p', { className: 'quiet' }, `Antidotes in your bag: ${me.antidotes}. You have brought back ${people(me.cured)}.`),
+    adSlot,
+    tonight.fallen.length ? fallenList([...tonight.fallen].sort((a, b) => b.mine - a.mine), showFallen)
+      : el('p', {}, 'Nobody is out there. Either the night is young or everyone was saved.'));
+  if (me?.adReady && await net.canShowAds()) {
+    adSlot.append(el('button', { className: 'slab dim', style: 'margin-bottom:14px', onclick: async (e) => {
+      const answer = await attempt(e.currentTarget, () => net.watchAd());
+      if (answer) { tonight = answer.tonight; toast('One antidote added.'); showFallen(); }
+    } }, 'Watch an advert for an antidote', el('small', {}, 'Once a night')));
+  }
+}
+
+async function showBoard() {
+  await refresh().catch(() => {});
+  sheet(back(),
+    el('h2', {}, `Night ${tonight.night}`),
+    el('p', { className: 'quiet' }, 'Everybody faces the same dead tonight. Your best counted run stands here until midnight UTC.'),
+    tonight.board.length ? el('ul', {}, tonight.board.map((row, i) => el('li', { className: row.mine ? 'me' : '' },
+      el('span', { className: 'n' }, String(i + 1)),
+      el('div', {}, el('b', {}, row.name), el('span', {}, row.survived ? 'Saw the dawn' : `Fell at ${HOUR_NAMES[row.hour]}`)),
+      el('span', { className: 'n' }, String(row.score)))))
+      : el('p', {}, 'Nobody has finished tonight. Be the first name here.'));
+}
+
+function showGun() {
+  const me = tonight.me, all = { ...FREE_FINISHES, ...Object.fromEntries(Object.entries(PRODUCTS).filter(([, p]) => p.finish)) };
+  sheet(back(),
+    el('h2', {}, 'Your gun'),
+    el('p', {}, 'Finishes change how it looks and nothing else. Every pistol hits the same.'),
+    el('ul', {}, Object.entries(all).map(([id, f]) => {
+      const look = FINISHES[id], owned = me ? me.owned.includes(id) : id === 'steel', worn = me ? me.finish === id : id === 'steel';
+      const swatch = el('i', { className: 'finish' });
+      swatch.style.background = `linear-gradient(115deg, ${look.body} 30%, #fff8 44%, ${look.body} 54%, ${look.glow || look.grip} 82%)`;
+      const action = worn ? el('span', {}, 'In hand')
+        : owned ? el('button', { className: 'slab small dim', onclick: async (e) => { const a = await attempt(e.currentTarget, () => net.settings({ finish: id })); if (a) { tonight = a.tonight; showGun(); } } }, 'Use')
+          : f.price ? el('button', { className: 'slab small', onclick: (e) => buyFinish(id, e.currentTarget) }, price(id))
+            : el('span', {}, `Best: ${me?.best || 0} of ${f.streak}`);
+      return el('li', {}, swatch, el('div', {}, el('b', {}, f.name), el('span', {}, f.about)), action);
+    })));
+}
+async function buyFinish(id, button) {
+  if (!net.signedIn) return void toast(net.insidePi ? 'Sign in with Pi first.' : 'Open the game in Pi Browser to buy.');
+  const answer = await attempt(button, () => net.buy(id, PRODUCTS[id]));
+  if (!answer) return;
+  tonight = answer.tonight;
+  toast(`${PRODUCTS[id].name} is yours.`);
+  showGun();
+}
+
+function toggle(label, on, change) {
+  const b = el('button', { className: 'switch', role: 'switch', 'aria-checked': on }, el('span', {}, label), el('i'));
+  b.addEventListener('click', async () => {
+    const next = b.getAttribute('aria-checked') !== 'true';
+    if (await change(next, b) !== false) b.setAttribute('aria-checked', next);
+  });
+  return b;
+}
+const soundSwitch = () => toggle('Sound', remembered.get('muted') !== '1', (on) => { remembered.set('muted', on ? '0' : '1'); sound.mute(!on); });
+
+function showMore() {
+  sheet(back(),
+    el('h2', {}, 'How a night works'),
+    el('p', {}, `Hold your door from midnight to dawn: ${HOURS} short hours, about four minutes in all. Drag to look around. Tap the dead to shoot, and aim for the head. The edges of the screen glow where something is closing in.`),
+    el('p', {}, 'People knock. The living always knock three times, and you can see their breath in the cold. The dead miscount, or stand there without breathing. After three o\'clock the lights go out and something listens for you. Take your hands off the screen.'),
+    el('p', {}, 'One night counts each day. Fall, and you walk through other players\' games as one of the dead until somebody spends an antidote on you. Every third night you survive in a row earns you one.'),
+    el('h2', { style: 'margin-top:14px' }, 'Settings'),
+    soundSwitch(),
+    tonight.me && toggle('Show my Pi name to other players', !tonight.me.hidden, async (on, b) => {
+      const a = await attempt(b, () => net.settings({ hidden: !on }));
+      if (!a) return false;
+      tonight = a.tonight;
+      return true;
+    }),
+    foot(
+      el('p', { className: 'quiet legal', style: 'margin:0' }, el('a', { href: '/privacy.html' }, 'Privacy'), '  ', el('a', { href: '/terms.html' }, 'Terms')),
+      tonight.me && el('button', { className: 'slab dim', onclick: confirmForget }, 'Delete my data'),
+      el('p', { className: 'quiet', style: 'margin:0' }, 'Made by #7 CO. A horror game for ages 16 and up.')));
+}
+function confirmForget() {
+  sheet(back(showMore), el('h2', {}, 'Delete everything?'),
+    el('p', {}, 'Your streak, scores, antidotes and bought finishes are erased and cannot come back. Records of Pi payments are kept, because they are also on the Pi blockchain.'),
+    foot(
+      el('button', { className: 'slab', onclick: async (e) => {
+        const done = await attempt(e.currentTarget, async () => { await net.forget(); await refresh(); return true; });
+        if (done) { toast('Deleted.'); home(); }
+      } }, 'Delete my data'),
+      el('button', { className: 'slab dim', onclick: showMore }, 'Keep it')));
+}
+
+function pause() {
+  if (!playing || !$('sheet').hidden) return;
+  stage.pause(true);
+  const go = () => { closeSheet(); stage.pause(false); };
+  sheet(el('h2', {}, 'Paused'), el('p', {}, 'The dead are waiting.'), soundSwitch(),
+    foot(el('button', { className: 'slab', onclick: go }, 'Carry on'),
+      el('button', { className: 'slab dim', onclick: () => { go(); stage.leave(); } }, 'Leave the night', tonight.me && el('small', {}, 'You have three starts a night'))));
+}
+
+// ---------- opening ----------
+$('pause').addEventListener('click', pause);
+$('reload').addEventListener('click', () => stage.startReload());
+$('ask').addEventListener('click', (e) => { const b = e.target.closest('[data-open]'); if (b) answerAsk?.(b.dataset.open === 'yes'); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(); sound.sleep(); } });
+sound.mute(remembered.get('muted') === '1');
+
+async function open() {
+  const shown = new Promise((resolve) => setTimeout(resolve, 1500));
+  try {
+    stage = createStage($('scene'), hud);
+  } catch {
+    document.body.className = '';
+    return void sheet(el('h2', {}, 'This browser cannot draw the street.'), el('p', {}, 'The game needs WebGL. Update Pi Browser, or try another phone.'));
+  }
+  window.outbreak = { stage };
+  let problem = null;
+  try {
+    await refresh();
+  } catch (error) {
+    // no server: the night is worked out on the phone, so practice still works
+    problem = error;
+    const night = nightNumber(Date.now());
+    tonight = { night, me: null, fallen: [], board: [], counts: { fallen: 0, cured: 0, survived: 0 } };
+  }
+  stage.home(buildNight(tonight.night).weather);
+  await shown;
+  document.body.classList.remove('opening');
+  const joining = net.insidePi && !problem ? signIn() : null;
+  home();
+  if (problem) toast(problem.message);
+  await joining;
+}
+open();

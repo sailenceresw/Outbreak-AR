@@ -1,0 +1,14 @@
+{
+  "name": "Outbreak: Three Knocks",
+  "short_name": "Three Knocks",
+  "description": "One night a day. Hold your door, count the knocks, and bring fallen pioneers back before dawn.",
+  "start_url": "/",
+  "display": "fullscreen",
+  "orientation": "portrait",
+  "background_color": "#0d0a09",
+  "theme_color": "#0d0a09",
+  "icons": [
+    { "src": "/img/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/img/icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
