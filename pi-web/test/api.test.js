@@ -17,6 +17,12 @@ test('before it is set up the server says what is missing, by name only', () => 
   assert.equal(get('/api/tonight').statusCode, 503);
 });
 
+test('PiNet gets its link preview without any keys', () => {
+  const meta = JSON.parse(get('/pinet/meta').text);
+  assert.equal(meta.title, 'Outbreak: Three Knocks');
+  assert.ok(meta.description.length > 20 && meta.description.length < 160);
+});
+
 test('Pi can read the domain key before anything else works', () => {
   const res = get('/validation-key.txt');
   assert.equal(res.statusCode, 200);

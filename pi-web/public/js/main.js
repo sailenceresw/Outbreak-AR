@@ -246,6 +246,8 @@ function home() {
   hud.walking(false);
   document.body.classList.add('home');
   const me = tonight.me, { fallen, cured } = tonight.counts;
+  // asked after the first night that counts; until then nobody sees it anyway
+  if (me && !me.asked && !me.counts) return void askName();
   const status = signing ? 'Signing in with Pi. Play now and it is practice.'
     : !me ? 'Practice night. Sign in and it counts.'
     : me.fallen ? 'You are one of them until somebody cures you.'
@@ -279,6 +281,21 @@ async function choosePlace(inRoom, button) {
   if (inRoom) await attempt(button, () => stage.room.start());
   else stage.room.stop();
   home();
+}
+
+// a Pi name belongs to its owner, so other players see it only after a clear yes
+function askName() {
+  const answer = (hidden) => async (e) => {
+    const done = await attempt(e.currentTarget, () => net.settings({ hidden }));
+    if (!done) return;
+    tonight = done.tonight;
+    home();
+  };
+  sheet(el('h2', { style: 'margin-top:14vh' }, 'May other players see your name?'),
+    el('p', {}, `If you fall, you walk through their games as one of the dead with "${tonight.me.name}" over your head, and they can cure you. Your name is also on the board.`),
+    el('p', { className: 'quiet' }, 'If you say no, you are called "A pioneer". You can change this under More.'),
+    foot(el('button', { className: 'slab', onclick: answer(false) }, 'Show my name'),
+      el('button', { className: 'slab dim', onclick: answer(true) }, 'Keep it private')));
 }
 
 async function signIn(button) {
@@ -398,7 +415,7 @@ function chooseWords(ended, start) {
   }, words));
   sheet(
     el('h2', {}, 'You turned.'),
-    el('p', {}, 'Tonight you walk through other pioneers\' games with your name over your head. What are your last words?'),
+    el('p', {}, `Tonight you walk through other pioneers' games${tonight.me?.asked && !tonight.me.hidden ? ' with your name over your head' : ''}. What are your last words?`),
     el('div', { className: 'words' }, buttons),
     foot(el('button', { className: 'slab', onclick: (e) => finish(ended, start, chosen, e.currentTarget) }, 'Join the dead')));
 }
@@ -567,7 +584,7 @@ function showMore() {
     foot(
       el('p', { className: 'quiet legal', style: 'margin:0' }, el('a', { href: '/privacy.html' }, 'Privacy'), '  ', el('a', { href: '/terms.html' }, 'Terms')),
       tonight.me && el('button', { className: 'slab dim', onclick: confirmForget }, 'Delete my data'),
-      el('p', { className: 'quiet', style: 'margin:0' }, 'Made by #7 CO. A horror game for ages 16 and up.')));
+      el('p', { className: 'quiet', style: 'margin:0' }, 'Made by #7 CO. A horror game for ages 16 and up. An independent app. Pi™ is a trademark of PI Community Company.')));
 }
 function confirmForget() {
   sheet(back(showMore), el('h2', {}, 'Delete everything?'),

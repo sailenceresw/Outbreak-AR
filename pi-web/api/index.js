@@ -1,5 +1,6 @@
 // The live server on Vercel. vercel.json sends /api/*, /pinet/meta and /validation-key.txt here.
 import { hkdfSync } from 'node:crypto';
+import { preview } from '../server/app.js';
 import { nodeHandler } from '../server/node.js';
 import { piPlatform } from '../server/pi-platform.js';
 import { supabaseStore } from '../server/store-supabase.js';
@@ -26,6 +27,8 @@ export default (req, res) => {
     res.setHeader('content-type', 'text/plain; charset=utf-8');
     return res.end((env.PI_VALIDATION_KEY || '').trim());
   }
+  // PiNet's link preview needs no keys either
+  if (path === '/pinet/meta') return json(res, 200, preview({ url: site }));
   const missing = NEEDED.filter((name) => !env[name]);
   // which settings are still to be made: names only, never values
   if (path === '/api/setup') return json(res, 200, { ready: !missing.length, missing, validationKey: Boolean(env.PI_VALIDATION_KEY) });

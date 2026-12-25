@@ -4,6 +4,8 @@ The Pi Browser edition of [Outbreak AR](../README.md), made for the Pi Next hack
 
 <p align="center">
   <img src="docs/home.jpg" alt="The title screen, with the street seen through a peephole" width="190">
+  <img src="docs/choice.jpg" alt="Kamala in her kitchen, and the choice to bring her home or leave her" width="190">
+  <img src="docs/walk.jpg" alt="Walking to the school while the dead step aside" width="190">
   <img src="docs/fallen.jpg" alt="A fallen player walking at the door with their name and last words" width="190">
   <img src="docs/knock.jpg" alt="Somebody at the door, seen through the peephole" width="190">
   <img src="docs/room.jpg" alt="Camera mode: a zombie standing in a room behind the player's gun" width="190">
@@ -87,16 +89,29 @@ Use a separate Vercel project and Supabase project for Testnet and Mainnet, so t
 
 ## Pi Next entry
 
-Final submissions close on 5 January 2027 at 11:59 PM Pacific (6 January, 07:59 in the UK).
+Final submissions close on 5 January 2027 at 11:59 PM Pacific (6 January, 07:59 in the UK). The entry has to be a Mainnet app. Checked against the [Pi Next page](https://minepi.com/pi-next/), the Mainnet listing requirements, the trademark guidelines and the developer terms on 25 December 2026:
 
-- [ ] Registered under the Hackathon tab
-- [ ] Live address, domain validated
+| Rule | How the game meets it |
+| --- | --- |
+| Pi sign-in only | There is no other login |
+| Pi payments only | Two things are for sale, both in Pi. No tokens, cash, wagers or payouts |
+| Only the data the game needs | Pi username and app id. No name, email or phone |
+| Names are not shared without consent | Players are "A pioneer" to others until they say yes |
+| No sending players elsewhere | Every link stays inside the game |
+| Trademarks | No "Pi" in the name or address, no Pi logo or colours, and a notice in the game and terms |
+| PiNet | Playable without signing in, with a link preview at `/pinet/meta` |
+| Privacy policy, English name and description | `/privacy.html`, `/pinet/meta` |
+
+Still to do by hand:
+
+- [ ] Registered under the Hackathon tab, every team member
 - [ ] Testnet payment made from a phone
-- [ ] Mainnet app, with identity check done
+- [ ] Identity check (KYC) done
+- [ ] Mainnet app with its own address, domain key and wallet
 - [ ] PiNet subdomain
-- [ ] Logo, preview images, English name and description
-- [ ] Privacy policy link
+- [ ] Logo and preview images uploaded (`public/img/icon-512.png`, `docs/`)
 - [ ] Public demo video, three minutes at most
+- [ ] Team member list
 
 A demo video that covers what the rules ask for:
 

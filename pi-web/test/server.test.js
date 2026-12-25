@@ -119,6 +119,7 @@ test('a run finished just after midnight counts for its own night only', async (
 test('the fallen walk other games until someone cures them, and get the night back', async () => {
   const w = world();
   const [ana, ben] = [await w.join('ana'), await w.join('ben')];
+  await w.call('POST', 'settings', { hidden: false }, ana);
   await w.night(ana, { lives: false, words: 2 });
   const [row] = (await w.call('GET', 'tonight', {}, ben)).json.fallen;
   assert.deepEqual([row.name, row.words, row.mine], ['ana', 'Tell them I nearly made it.', false]);
@@ -127,7 +128,7 @@ test('the fallen walk other games until someone cures them, and get the night ba
   assert.equal(cured.json.cured, 'ana');
   assert.deepEqual([cured.json.tonight.me.antidotes, cured.json.tonight.me.cured], [0, 1]);
   const back = await w.me(ana);
-  assert.deepEqual([back.fallen, back.counts, back.savedBy], [false, true, 'ben']);
+  assert.deepEqual([back.fallen, back.counts, back.savedBy], [false, true, 'A pioneer'], 'ben has not agreed to be named');
   assert.equal((await w.night(ana)).json.tonight.me.streak, 1);
 });
 
@@ -155,6 +156,7 @@ test('double-tapping cure never spends below zero', async () => {
 test('a paid antidote cures its target; paying twice for one delivery is impossible', async () => {
   const w = world();
   const [ana, ben] = [await w.join('ana'), await w.join('ben')];
+  await w.call('POST', 'settings', { hidden: false }, ana);
   await w.night(ana, { lives: false });
   const [{ id }] = (await w.call('GET', 'tonight')).json.fallen;
   w.pay('p1', 'ben', 'antidote', 1, id);
@@ -214,10 +216,20 @@ test('an advert pays once a night, and only when Pi says it was watched', async 
   assert.equal((await w.call('POST', 'ad', { adId: 'seen' }, ben)).status, 409);
 });
 
-test('hiding your name hides it everywhere, and forgetting removes you', async () => {
+test('a name is shown only after a yes, hiding it hides it everywhere, and forgetting removes you', async () => {
   const w = world();
   const ana = await w.join('ana');
   await w.night(ana, { lives: false });
+  const names = async () => {
+    const { fallen, board } = (await w.call('GET', 'tonight')).json;
+    return [fallen[0].name, board[0].name];
+  };
+  // private until the player says yes, and private again after a no
+  assert.equal((await w.me(ana)).asked, false);
+  assert.deepEqual(await names(), ['A pioneer', 'A pioneer']);
+  await w.call('POST', 'settings', { hidden: false }, ana);
+  assert.equal((await w.me(ana)).asked, true);
+  assert.deepEqual(await names(), ['ana', 'ana']);
   await w.call('POST', 'settings', { hidden: true }, ana);
   const seen = (await w.call('GET', 'tonight')).json;
   assert.equal(seen.fallen[0].name, 'A pioneer');

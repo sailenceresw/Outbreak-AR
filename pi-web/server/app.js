@@ -21,7 +21,7 @@ export function createApp({ store, pi, secret, now = Date.now, validationKey = '
   const tickets = createTickets(secret, now);
 
   const fresh = (uid, name) => ({
-    uid, rev: 0, name, hidden: false, streak: 0, best: 0, nights: 0, last: 0,
+    uid, rev: 0, name, hidden: true, asked: false, streak: 0, best: 0, nights: 0, last: 0,
     night: 0, starts: 0, tries: 0, fallenId: null, savedBy: null,
     antidotes: 1, cured: 0, finish: 'steel', owned: [], paid: [], ads: [], adNight: 0,
   });
@@ -48,7 +48,7 @@ export function createApp({ store, pi, secret, now = Date.now, validationKey = '
   const shownName = (player) => (player.hidden ? 'A pioneer' : player.name);
 
   const publicSelf = (player) => ({
-    name: player.name, hidden: player.hidden, streak: player.streak, best: player.best, nights: player.nights,
+    name: player.name, hidden: player.hidden, asked: Boolean(player.asked), streak: player.streak, best: player.best, nights: player.nights,
     counts: player.tries > 0 && player.starts < STARTS_PER_NIGHT, fallen: Boolean(player.fallenId),
     savedBy: player.savedBy, antidotes: player.antidotes, cured: player.cured, finish: player.finish,
     owned: [...Object.keys(FREE_FINISHES).filter((id) => player.best >= FREE_FINISHES[id].streak), ...player.owned],
@@ -234,7 +234,8 @@ export function createApp({ store, pi, secret, now = Date.now, validationKey = '
 
     'POST settings': async ({ uid, body }) => {
       const player = await change(signedIn(uid), (p) => {
-        if (typeof body.hidden === 'boolean') p.hidden = body.hidden;
+        // nobody's Pi name is shown to other players until they have said yes
+        if (typeof body.hidden === 'boolean') Object.assign(p, { hidden: body.hidden, asked: true });
         if (body.finish !== undefined) {
           if (!publicSelf(p).owned.includes(body.finish)) throw new Refused(403, 'You do not own this.');
           p.finish = body.finish;
@@ -280,10 +281,10 @@ export function createApp({ store, pi, secret, now = Date.now, validationKey = '
 // what PiNet shows when somebody shares the game
 export const preview = ({ url = '', name = 'Outbreak: Three Knocks' }) => {
   const title = name;
-  const description = 'One night a day. Hold your door, count the knocks, and bring fallen pioneers back before dawn.';
+  const description = 'A zombie survival story. Hold your door until dawn, walk the street, and decide who to let in. The living knock three times.';
   const images = url ? [{ url: `${url}/img/share.jpg`, width: 1200, height: 630, alt: name }] : [];
   return {
-    title, description, creator: '#7 CO', category: 'games',
+    title, description, keywords: ['game', 'zombie', 'survival', 'story', 'horror'], creator: '#7 CO', category: 'games',
     openGraph: { type: 'website', title, description, siteName: name, images },
     twitter: { card: 'summary_large_image', title, description, images: images.map((image) => image.url) },
     icons: url ? `${url}/img/icon-192.png` : null,
