@@ -61,6 +61,7 @@ public static class PlayerProfile
         int before = Level;
         PlayerPrefs.SetInt(SupplyKey, SupplyPoints + amount);
         PlayerPrefs.SetInt(XPKey, TotalXP + amount);
+        NightPass.Earn(amount);
         SaveQueue.Request();
         return Level - before;
     }

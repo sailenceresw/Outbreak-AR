@@ -194,7 +194,7 @@ On machines with 8 GB of RAM, set `BEE_BUILD_THREADS=3` first, or the native com
 | `Game/TurnedView` | The view from inside the zombie |
 | `FallenSelf`, `NameTag` | Who turned, kept until they are put to rest, and the name over their head |
 | `SmoothCamera` | Asks ARCore for a 60 fps camera picture where the phone has one, and logs the measured rate |
-| `Money/` | Ads, purchases and the store page. Works without any of the packages; see [docs/earning.md](docs/earning.md) |
+| `Money/` | Ads, purchases, the store page and the Night Pass. Works without any of the packages; see [docs/earning.md](docs/earning.md) |
 | `GunFinish` | Finishes for the guns |
 | `Game/ThrillSystem`, `Game/Thrill` | Waves of pressure, the blood rush and the lights going out; the rules behind them |
 | `LevelStars`, `NextUnlock` | Three stars a level, and what the player unlocks next |

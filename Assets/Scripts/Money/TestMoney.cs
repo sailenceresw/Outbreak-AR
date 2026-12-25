@@ -61,7 +61,7 @@ public class TestMoney : MonoBehaviour, IAds, IPurchases
     static readonly Dictionary<string, string> prices = new Dictionary<string, string>
     {
         { Products.Pro, "£4.99" }, { Products.NoAds, "£1.99" }, { Products.Starter, "£1.99" },
-        { "supply_small", "£0.99" },
+        { "supply_small", "£0.99" }, { "supply_large", "£3.99" }, { Products.Pass, "£3.99" }, { Products.Finishes, "£1.99" },
     };
 
     public void Begin((string id, bool kept)[] products) { }

@@ -3,8 +3,8 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
-// The shop's STORE tab: Pro on the left with everything it gives, and on the right a free crate, two one-off
-// purchases and supply for real money. Each card says exactly what is inside.
+// The shop's STORE tab: Pro on the left with everything it gives, and on the right a free crate, three
+// one-off purchases and two sizes of supply. The Night Pass has a tab of its own. Each card says exactly what is inside.
 public static class StorePage
 {
     static readonly string[] ProGives =
@@ -21,7 +21,9 @@ public static class StorePage
         BuildCrate(side, template, refresh);
         Offer(side, template, Products.Get(Products.NoAds), "Outbreak", 1, say, refresh);
         Offer(side, template, Products.Get(Products.Starter), "GrenadePack", 2, say, refresh);
-        Offer(side, template, Products.Get("supply_small"), "Ammo", 3, say, refresh);
+        Offer(side, template, Products.Get(Products.Finishes), "Swap", 3, say, refresh);
+        Offer(side, template, Products.Get("supply_small"), "Ammo", 4, say, refresh);
+        Offer(side, template, Products.Get("supply_large"), "RareCache", 5, say, refresh);
     }
 
     const float ProWidth = 0.34f;
@@ -50,7 +52,7 @@ public static class StorePage
             UIKit.AutoSize(line, 16f);
         }
 
-        Button buy = Price(card, template, Products.Get(Products.Pro), 38f, say, refresh);
+        Button buy = BuyButton(card, template, Products.Get(Products.Pro), 38f, say, refresh);
         UIKit.Stretch((RectTransform)buy.transform, new Vector2(0.05f, 0.035f), new Vector2(0.95f, 0.195f));
         if (buy.interactable) UIStyle.AddSheen(buy);
     }
@@ -74,14 +76,14 @@ public static class StorePage
     static void Offer(RectTransform side, TMP_Text template, ProductInfo product, string icon, int index, Action<string> say, Action refresh)
     {
         RectTransform card = Card(side, template, icon, product.name, product.line, index, UIStyle.Gold);
-        Button buy = Price(card, template, product, 30f, say, refresh);
+        Button buy = BuyButton(card, template, product, 30f, say, refresh);
         Place(buy, buy.interactable);
     }
 
     static RectTransform Card(RectTransform side, TMP_Text template, string icon, string name, string line, int index, Color accent)
     {
         RectTransform card = UIKit.Card(side, name, Vector2.zero, Vector2.one, UIStyle.PanelLight, UIStyle.Line);
-        UIKit.PlaceInGrid(card, index, 2, 2);
+        UIKit.PlaceInGrid(card, index, 3, 2);
         UIStyle.AddTick(card, accent);
         RectTransform stage = UIKit.Stage(card, new Vector2(0f, 0.6f), Vector2.one, accent, 0.4f);
         stage.offsetMin = new Vector2(3f, 0f);
@@ -104,7 +106,7 @@ public static class StorePage
     }
 
     // the shop's own price, in the player's money; OWNED once it's theirs
-    static Button Price(RectTransform card, TMP_Text template, ProductInfo product, float size, Action<string> say, Action refresh)
+    public static Button BuyButton(RectTransform card, TMP_Text template, ProductInfo product, float size, Action<string> say, Action refresh)
     {
         // Pro has No Ads in it
         bool owned = product.kept && (Products.Owns(product.id) || product.id == Products.NoAds && Products.HasPro);

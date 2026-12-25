@@ -32,15 +32,26 @@ public static class DailyGift
     public static int DayOfWeek => Taken % Days;
     public static bool Ready(DateTime today) => PlayerPrefs.GetString(DayKey, string.Empty) != PlayerProfile.DateKey(today);
 
-    // hands today's over; false when it has been taken already. The XP is left to the caller, who can celebrate it
-    public static bool Take(DateTime today, out Gift gift)
+    // an offer to double what the bag has no room for would be an ad watched for nothing
+    public static bool WorthDoubling
+    {
+        get
+        {
+            Gift gift = Week[DayOfWeek];
+            return gift.count == 0 || Inventory.Count(gift.item) + gift.count * 2 <= Inventory.Get(gift.item).maxStack;
+        }
+    }
+
+    // hands today's over, twice when an ad was watched for it (the XP stays single); false when it has been taken already. The XP is left to the caller, who can celebrate it
+    public static bool Take(DateTime today, out Gift gift, bool twice = false)
     {
         gift = Week[DayOfWeek];
         if (!Ready(today)) return false;
         PlayerPrefs.SetString(DayKey, PlayerProfile.DateKey(today));
         PlayerPrefs.SetInt(TakenKey, Taken + 1);
-        PlayerProfile.AddSupply(gift.supply);
-        if (gift.count > 0) Inventory.Add(gift.item, gift.count);
+        int times = twice ? 2 : 1;
+        PlayerProfile.AddSupply(gift.supply * times);
+        if (gift.count > 0) Inventory.Add(gift.item, gift.count * times);
         PlayerPrefs.Save();
         return true;
     }

@@ -267,7 +267,7 @@ public class HomeScreen : MonoBehaviour
         missionsBadge = UIKit.Heading(badge, template, string.Empty, 22f, TextAlignmentOptions.Center, Vector2.zero, Vector2.one);
         missionsBadge.color = UIStyle.Ink;
 
-        // a free crate is waiting in the store
+        // a free crate is waiting in the store, or something on the pass
         RectTransform free = UIKit.Card(shop, "Free", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), UIStyle.Toxic, Color.clear);
         free.sizeDelta = new Vector2(66f, 32f);
         free.anchoredPosition = new Vector2(48f, -26f);
@@ -323,7 +323,7 @@ public class HomeScreen : MonoBehaviour
         pointsText.text = Products.HasPro ? "<color=#FFB540>PRO</color>" : streak > 0 ? "<size=80%><color=#B0A99D>Day " + streak + "</color></size>" : string.Empty;
         supplyText.text = PlayerProfile.SupplyPoints.ToString("N0");
         if (proButton != null) proButton.SetActive(!Products.HasPro);
-        crateBadge.SetActive(Earning.RewardReady && AdRules.CratesLeft(DateTime.Now) > 0);
+        crateBadge.SetActive(NightPass.ReadyCount > 0 || Earning.RewardReady && AdRules.CratesLeft(DateTime.Now) > 0);
 
         int next = GameProgress.UnlockedLevel;
         LevelDefinition definition = LevelCatalog.Get(next);

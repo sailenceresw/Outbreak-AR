@@ -16,6 +16,26 @@ public static class DailyTests
         Assert.True(DailyGift.Take(Monday.AddDays(1), out Gift second) && Inventory.Count(second.item) == second.count, "the second is a thing");
     }
 
+    public static void TestAnAdDoublesTheGiftOnce()
+    {
+        PlayerPrefs.DeleteAll();
+        PlayerProfile.SupplyPoints = 0;
+        Assert.True(DailyGift.Take(Monday, out _, true) && !DailyGift.Take(Monday, out _, true), "still one a day");
+        Assert.Equal(DailyGift.Week[0].supply * 2, PlayerProfile.SupplyPoints, "twice the supply");
+        DailyGift.Take(Monday.AddDays(1), out Gift mine, true);
+        Assert.Equal(mine.count * 2, Inventory.Count(mine.item), "twice the things");
+    }
+
+    public static void TestNoDoublingIntoAFullBag()
+    {
+        PlayerPrefs.DeleteAll();
+        Assert.True(DailyGift.WorthDoubling, "supply always fits");
+        DailyGift.Take(Monday, out _);
+        Assert.True(DailyGift.WorthDoubling, "an empty bag has room for two mines");
+        Inventory.Add(DailyGift.Week[1].item, 4);
+        Assert.True(!DailyGift.WorthDoubling, "room for one isn't room for two");
+    }
+
     public static void TestADayAwayLosesNothing()
     {
         PlayerPrefs.DeleteAll();
