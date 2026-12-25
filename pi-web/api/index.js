@@ -1,5 +1,5 @@
 // The live server on Vercel. vercel.json sends /api/*, /pinet/meta and /validation-key.txt here.
-import { createHash } from 'node:crypto';
+import { hkdfSync } from 'node:crypto';
 import { nodeHandler } from '../server/node.js';
 import { piPlatform } from '../server/pi-platform.js';
 import { supabaseStore } from '../server/store-supabase.js';
@@ -7,7 +7,7 @@ import { supabaseStore } from '../server/store-supabase.js';
 const env = process.env;
 const NEEDED = ['PI_API_KEY', 'SUPABASE_URL', 'SUPABASE_SECRET_KEY'];
 // signs the players' sessions. Made from the two keys only this server has, unless one is given
-const secret = () => env.SESSION_SECRET || createHash('sha256').update(`session|${env.PI_API_KEY}|${env.SUPABASE_SECRET_KEY}`).digest('hex');
+const secret = () => env.SESSION_SECRET || Buffer.from(hkdfSync('sha256', env.SUPABASE_SECRET_KEY, env.PI_API_KEY, 'three-knocks-session', 32)).toString('hex');
 const site = env.SITE_URL || (env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${env.VERCEL_PROJECT_PRODUCTION_URL}` : '');
 
 function json(res, status, body) {
