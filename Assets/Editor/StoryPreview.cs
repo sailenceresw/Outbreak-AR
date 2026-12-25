@@ -28,7 +28,12 @@ public static class StoryPreview
             if (choice.firstAnswer != null) Render(choice.firstAnswer, folder + "/choice-" + choice.id + "-first");
             if (choice.secondAnswer != null) Render(choice.secondAnswer, folder + "/choice-" + choice.id + "-second");
         }
-        for (int i = 0; i < StoryChoices.EndingCount; i++) Render(StoryChoices.Scene((StoryEnding)i, "You"), folder + "/ending-" + (StoryEnding)i);
+        for (int i = 0; i < StoryChoices.EndingCount; i++)
+        {
+            StoryScene asked = StoryChoices.Unanswered((StoryEnding)i);
+            if (asked != null) Render(asked, folder + "/asked-" + (StoryEnding)i);
+            Render(StoryChoices.Scene((StoryEnding)i, "You"), folder + "/ending-" + (StoryEnding)i);
+        }
         Debug.Log("StoryPreview: done");
     }
 
@@ -38,7 +43,7 @@ public static class StoryPreview
             Debug.LogError("StoryPreview: no sound " + scene.Sound);
         for (int i = 0; i < scene.lines.Count; i++)
         {
-            if (Resources.Load<AudioClip>("StoryVoices/" + scene.lines[i].voice) == null)
+            if (!scene.lines[i].silence && Resources.Load<AudioClip>("StoryVoices/" + scene.lines[i].voice) == null)
                 Debug.LogError("StoryPreview: no recording for " + scene.lines[i].voice + ": " + scene.lines[i].text);
             Shoot(scene, i, i == 0 ? 0.7f : 1.7f + i * 3f, path + (i + 1) + ".png");
             // people on the run need a second look
@@ -53,7 +58,11 @@ public static class StoryPreview
         StoryStage stage = StoryStage.Create(scene);
         RenderTexture target = new RenderTexture(Width, Height, 24) { antiAliasing = 2 };
         stage.View.targetTexture = target;
-        for (int i = 0; i <= line; i++) stage.Frame(StoryScript.CharacterFor(scene.lines[i].speaker));
+        for (int i = 0; i <= line; i++)
+        {
+            if (scene.lines[i].silence) stage.Hold(i > 0 ? StoryScript.CharacterFor(scene.lines[i - 1].speaker) : null);
+            else stage.Frame(StoryScript.CharacterFor(scene.lines[i].speaker));
+        }
         foreach (StoryActor actor in stage.GetComponentsInChildren<StoryActor>()) actor.Pose(time);
         stage.Reframe();
         RenderTexture.active = target;

@@ -11,6 +11,8 @@ public struct StoryLine
     public string text;
     // its recording in Resources/StoryVoices: 05a2 is level 5, opening, second line
     public string voice;
+    // nobody speaks: the picture stays on whoever should have answered
+    public bool silence;
 }
 
 // One scene: where it happens, who is standing there and what is said.
@@ -38,6 +40,8 @@ public class StoryScene
 public static class StoryScript
 {
     public const string Mira = "Mira", Suraj = "Suraj", Asha = "Asha", Dinesh = "Dinesh", Kamala = "Kamala";
+    // on a row of its own in a scene's text: a question left hanging
+    public const string Silence = "[silence]";
     public static readonly string[] Characters = { Mira, Suraj, Asha, Dinesh, Kamala };
 
     struct Staging
@@ -136,10 +140,13 @@ public static class StoryScript
     static StoryScene Stage(Staging staging, string text, string id)
     {
         List<StoryLine> lines = Parse(text);
+        // silences aren't counted, so adding one never renames a recording
+        int spoken = 0;
         for (int i = 0; i < lines.Count; i++)
         {
             StoryLine line = lines[i];
-            line.voice = id + (i + 1);
+            if (line.silence) continue;
+            line.voice = id + ++spoken;
             lines[i] = line;
         }
         return new StoryScene
@@ -159,6 +166,12 @@ public static class StoryScript
         foreach (string row in text.Split('\n'))
         {
             string words = row.Trim();
+            if (words == Silence)
+            {
+                // whoever was talking may carry on after it
+                lines.Add(new StoryLine { speaker = string.Empty, label = string.Empty, text = string.Empty, voice = string.Empty, silence = true });
+                continue;
+            }
             if (!quoting)
             {
                 speaker = label = string.Empty;

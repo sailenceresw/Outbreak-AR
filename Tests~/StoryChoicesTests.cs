@@ -27,8 +27,10 @@ public static class StoryChoicesTests
     static void CheckScene(StoryScene scene, HashSet<string> recordings)
     {
         Assert.True(scene.lines.Count > 0, "a scene has nothing to say");
+        Assert.True(!scene.lines[0].silence && !scene.lines[scene.lines.Count - 1].silence, "a silence needs a line on both sides");
         foreach (StoryLine line in scene.lines)
         {
+            if (line.silence) continue;
             Assert.True(line.text.Length > 0 && line.text.Length <= 105, "a subtitle that fits: " + line.text);
             Assert.True(line.speaker != "HALDEN" && line.speaker.Length > 0 ? StoryScript.CharacterFor(line.speaker) != null : true, "who is " + line.speaker + "?");
             if (recordings != null) Assert.True(recordings.Add(line.voice), "recording name used twice: " + line.voice);
@@ -69,6 +71,20 @@ public static class StoryChoicesTests
         });
         Assert.Equal(StoryChoices.EndingCount, reached.Count, "all endings");
         Assert.Equal(StoryChoices.EndingCount, Enum.GetValues(typeof(StoryEnding)).Length, "endings counted");
+    }
+
+    // the question is only asked when the player isn't there to answer it
+    public static void TestSomeoneAsksWhereThePlayerIs()
+    {
+        HashSet<string> recordings = new HashSet<string>();
+        foreach (StoryEnding ending in Enum.GetValues(typeof(StoryEnding)))
+        {
+            StoryScene asked = StoryChoices.Unanswered(ending);
+            Assert.Equal(ending == StoryEnding.Donor || ending == StoryEnding.Property, asked != null, ending + ": asked only when they're gone");
+            if (asked == null) continue;
+            CheckScene(asked, recordings);
+            Assert.True(asked.lines.Exists(line => line.silence), ending + ": and nobody answers");
+        }
     }
 
     public static void TestTheDoorIsRememberedAtTheEnd()

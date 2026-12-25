@@ -191,6 +191,18 @@ public class StoryStage : MonoBehaviour
         return speaker != null;
     }
 
+    // nobody speaks: stay on someone who was asked and isn't answering, or on the shot there already is
+    public void Hold(string asked)
+    {
+        foreach (StoryActor person in people) person.Rest();
+        StoryActor listener = asked == null ? null : people.Find(person => person.Character != asked);
+        if (listener == null) return;
+        closeOn = listener;
+        closeOnSpeaker = false;
+        Reframe();
+        shots++;
+    }
+
     // points a close-up at where the face is now
     public void Reframe()
     {

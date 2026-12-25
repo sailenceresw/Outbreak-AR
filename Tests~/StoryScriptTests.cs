@@ -61,6 +61,15 @@ public static class StoryScriptTests
         }
     }
 
+    public static void TestASilenceInterruptsNobodyAndRenamesNothing()
+    {
+        StoryScene scene = StoryScript.Custom(StoryPlace.Roof, "hush", "MIRA: \"One.\n[silence]\nTwo.\"", false, false, StoryScript.Mira);
+        Assert.Equal(3, scene.lines.Count, "two lines and the silence between them");
+        Assert.True(scene.lines[1].silence && scene.lines[1].text.Length == 0, "nothing is written on screen");
+        Assert.Equal("MIRA", scene.lines[2].speaker, "she carries on after it");
+        Assert.Equal("hush2", scene.lines[2].voice, "her second recording is still the second");
+    }
+
     public static void TestSpeechCarriesOnOverLines()
     {
         List<StoryLine> lines = StoryScript.Parse("ASHA: \"One.\nTwo.\"\nThe radio dies.\nMIRA, your sister: \"Three.\"");

@@ -10,6 +10,8 @@ public class StoryPlayer : MonoBehaviour
 {
     const float LettersPerSecond = 32f;
     const float FadeSeconds = 0.45f;
+    // how long a question hangs with nobody answering it
+    const float SilenceSeconds = 2.6f;
 
     StoryScene scene;
     StoryStage stage;
@@ -214,7 +216,9 @@ public class StoryPlayer : MonoBehaviour
         black.color = new Color(0f, 0f, 0f, fade);
         if (background != null)
         {
-            float loud = (voice.isPlaying ? BackgroundUnder : BackgroundLoud) * (1f - fade);
+            // a silence is silent
+            bool hushed = line >= 0 && line < scene.lines.Count && scene.lines[line].silence;
+            float loud = hushed ? 0f : (voice.isPlaying ? BackgroundUnder : BackgroundLoud) * (1f - fade);
             background.volume = Mathf.MoveTowards(background.volume, loud, step * (leaving ? 4f : 1.5f));
         }
         if (leaving)
@@ -242,7 +246,7 @@ public class StoryPlayer : MonoBehaviour
         if (line > 0) titles.alpha = Mathf.MoveTowards(titles.alpha, 0f, step * 2f);
         if (line < scene.lines.Count - 1)
         {
-            if (waited > (voice.clip != null ? 0.6f : 1.3f + length * 0.022f)) NextLine();
+            if (waited > (scene.lines[line].silence ? SilenceSeconds : voice.clip != null ? 0.6f : 1.3f + length * 0.022f)) NextLine();
         }
         else if (choice != null)
         {
@@ -275,6 +279,15 @@ public class StoryPlayer : MonoBehaviour
         if (line >= scene.lines.Count) return;
 
         StoryLine said = scene.lines[line];
+        if (said.silence)
+        {
+            stage.Hold(line > 0 ? StoryScript.CharacterFor(scene.lines[line - 1].speaker) : null);
+            nameText.text = words.text = string.Empty;
+            words.ForceMeshUpdate();
+            voice.Stop();
+            voice.clip = null;
+            return;
+        }
         string character = StoryScript.CharacterFor(said.speaker);
         bool here = stage.Frame(character);
         bool narrator = said.speaker.Length == 0;
