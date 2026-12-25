@@ -699,6 +699,7 @@ public class LevelFlowManager : GameSystem
         bool newHighScore = GameProgress.SubmitHighScore(Score);
         StoryEnding ending = StoryChoices.Resolve();
         StoryChoices.MarkFound(ending);
+        yield return PlayStory(StoryChoices.Unanswered(ending), "One question", "CONTINUE");
         yield return PlayStory(StoryChoices.Scene(ending, PlayerProfile.StoryName), StoryChoices.Name(ending), "CONTINUE");
         // the quiet night in the radio room only follows when everyone lived to see it
         if (ending == StoryEnding.EveryoneHome) yield return PlayStory(StoryScript.FinalEnding(), "The trials are over", "CONTINUE");

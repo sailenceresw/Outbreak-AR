@@ -68,7 +68,7 @@ public static class StoryChoices
                 "KAMALA: \"Thank you. I was a nurse for thirty years. Sit down, you're shaking.\"\nShe keeps her sleeve pulled down.",
                 false, false, StoryScript.Kamala),
             secondAnswer = StoryScript.Custom(StoryPlace.Corridor, "knock-shut",
-                "You hold your breath until the knocking stops.\nKAMALA: \"I can see your feet under the door.\"",
+                "You hold your breath until the knocking stops.\n[silence]\nKAMALA: \"I can see your feet under the door.\"",
                 true, false, StoryScript.Kamala),
         },
         new StoryChoice
@@ -84,7 +84,7 @@ public static class StoryChoices
                 "MIRA: \"She's out! She's carrying her brother on her back!\nThirteen. We're thirteen!\"",
                 false, false, StoryScript.Mira),
             secondAnswer = StoryScript.Custom(StoryPlace.Roof, "lila-lost",
-                "MIRA: \"The knocking stopped.\nI'm going to say it was the wind. Please let me say that.\"",
+                "MIRA: \"The knocking stopped.\n[silence]\nI'm going to say it was the wind. Please let me say that.\"",
                 true, false, StoryScript.Mira),
         },
         new StoryChoice
@@ -142,7 +142,7 @@ public static class StoryChoices
             scene = StoryScript.Custom(StoryPlace.RadioRoom, "blood",
                 "ASHA: \"I said seven trials. I lied. There was an eighth.\n" +
                 "A fever vaccine. We paid people to test it. You signed up to cover Mira's school fees.\n" +
-                "Two hundred doses. Yours is the only one that worked.\"\n" +
+                "Two hundred doses. Yours is the only one that worked.\"\n[silence]\n" +
                 "It's why they walk past every other house. It's why the antidote brings you back.\n" +
                 "ASHA: \"Dinesh's blood saved Suraj. Yours could save everyone. But I'd need nearly all of it.\"",
                 true, false, StoryScript.Asha),
@@ -379,6 +379,32 @@ public static class StoryChoices
                     "MIRA: \"They won't let me see you. They showed me a paper. It says you belong to them.\"\n" +
                     "The lights in Lab B7 never go off. You count the steps in the corridor. Forty-two.",
                     true, false);
+        }
+    }
+
+    // Played before the ending when the player doesn't come home. Nobody says so: someone asks, and the
+    // people who know go quiet. Null for the endings where there is nothing to ask.
+    public static StoryScene Unanswered(StoryEnding ending)
+    {
+        switch (ending)
+        {
+            case StoryEnding.Donor:
+                return StoryScript.Custom(StoryPlace.RadioRoom, "asked-donor",
+                    "MIRA: \"It worked! The whole street is shouting! Which room? I want to be the one who says it.\"\n" +
+                    "ASHA: \"Mira. Come and sit with me a minute.\"\n" +
+                    "MIRA: \"I don't want to sit. Which room?\"\n[silence]\n" +
+                    "She finds the last door by herself. Three knocks, then two.\n[silence]\n" +
+                    "MIRA: \"That's our knock. You always answer our knock.\"",
+                    true, false, StoryScript.Mira, StoryScript.Asha);
+            case StoryEnding.Property:
+                return StoryScript.Custom(StoryPlace.Corridor, "asked-property",
+                    "MIRA: \"They said one night. One night of tests, then a van home.\"\n" +
+                    "SURAJ: \"Maybe the road's shut. Half the roads are shut.\"\n" +
+                    "MIRA: \"It's been nine nights. I still put out two cups. Why hasn't anyone called?\"\n[silence]\n" +
+                    "Someone knocks. Only once.\nIt's a man with a paper for her to read.",
+                    true, false, StoryScript.Mira, StoryScript.Suraj);
+            default:
+                return null;
         }
     }
 
