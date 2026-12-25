@@ -1,6 +1,8 @@
-// The street outside the player's door: houses, trees, lamp, wreck, sky and weather.
+// The street outside the player's door, modelled in Blender (art/street.py), under a sky with weather.
+// In the player's own room (camera mode) all of it steps aside and only the light is left.
 import * as THREE from 'three';
 import { dice } from './rules.js';
+import { picture, street } from './models.js';
 
 const SKIES = {
   fog: { fog: '#28343a', near: '#28343a', high: '#0b1216', density: 0.062, moon: 0.5 },
@@ -9,189 +11,59 @@ const SKIES = {
   storm: { fog: '#1c2326', near: '#222c2e', high: '#050708', density: 0.05, moon: 0.35 },
 };
 
-function paint(size, draw) {
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = size;
-  draw(canvas.getContext('2d'), size);
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
-  texture.colorSpace = THREE.SRGBColorSpace;
-  texture.anisotropy = 4;
-  return texture;
-}
 
-const speckle = (ink, size, roll, count, low, high, tones) => {
-  for (let i = 0; i < count; i++) {
-    ink.globalAlpha = roll.between(0.08, 0.5);
-    ink.fillStyle = roll.pick(tones);
-    const r = roll.between(low, high);
-    ink.fillRect(roll() * size, roll() * size, r, r);
-  }
-  ink.globalAlpha = 1;
-};
+const ROUGH = { asphalt: 0.55, glass: 0.12, car: 0.32, metal: 0.45, stone: 0.85, paint: 0.7 };
+const SOFT = { metal: [0.35, 0.35], grass: [0.55, 0.55], asphalt: [0.6, 0.6] };
+const PLAIN = { car: '#ffffff', rubber: '#0b0b0c', bulb: null, blink: null, tail: null, line: '#8d8a7c', dim: null };
 
-export function buildWorld(scene) {
+export async function buildWorld(scene) {
   const roll = dice(4242);
   const world = new THREE.Group();
   scene.add(world);
-
-  const asphalt = paint(512, (ink, size) => {
-    ink.fillStyle = '#3a3a3b';
-    ink.fillRect(0, 0, size, size);
-    speckle(ink, size, roll, 9000, 1, 4, ['#1d1c1c', '#5d5b58', '#2a2928', '#47443f']);
-    ink.strokeStyle = '#141313';
-    for (let i = 0; i < 9; i++) {
-      ink.lineWidth = roll.between(1, 3);
-      ink.beginPath();
-      let x = roll() * size, y = roll() * size;
-      ink.moveTo(x, y);
-      for (let s = 0; s < 14; s++) ink.lineTo((x += roll.between(-26, 26)), (y += roll.between(-6, 30)));
-      ink.stroke();
-    }
-  });
-  asphalt.repeat.set(14, 14);
-  const wet = new THREE.MeshStandardMaterial({ map: asphalt, bumpMap: asphalt, bumpScale: 1.5, roughness: 0.62, metalness: 0.05 });
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(90, 90), wet);
-  ground.rotation.x = -Math.PI / 2;
-  ground.receiveShadow = true;
-  world.add(ground);
-
-  const wood = paint(256, (ink, size) => {
-    ink.fillStyle = '#5a4636';
-    ink.fillRect(0, 0, size, size);
-    for (let i = 0; i < 260; i++) {
-      ink.globalAlpha = roll.between(0.1, 0.5);
-      ink.fillStyle = roll.pick(['#2c2019', '#7b6249', '#3d2d22']);
-      ink.fillRect(0, roll() * size, size, roll.between(0.5, 3));
-    }
-    ink.globalAlpha = 1;
-    speckle(ink, size, roll, 400, 1, 5, ['#1a120d']);
-  });
-  const timber = new THREE.MeshStandardMaterial({ map: wood, bumpMap: wood, bumpScale: 2, roughness: 0.9 });
-  const box = (w, h, d, x, y, z, material, parent = world) => {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
-    m.position.set(x, y, z);
-    m.castShadow = m.receiveShadow = true;
-    parent.add(m);
-    return m;
-  };
-
-  // the porch the player stands on: a rail the dead have to lean over
-  const porch = new THREE.Group();
-  world.add(porch);
-  for (let i = 0; i < 11; i++) {
-    const angle = -1.25 + i * 0.25;
-    const post = box(0.055, 0.8, 0.055, Math.sin(angle) * 1.45, 0.4, -Math.cos(angle) * 1.45, timber, porch);
-    post.rotation.set(roll.between(-0.06, 0.06), -angle, roll.between(-0.07, 0.07));
-    if (i < 10) {
-      const mid = angle + 0.125;
-      for (const [y, h] of [[0.83, 0.06], [0.34, 0.045]]) {
-        if (h < 0.05 && roll() < 0.3) continue;
-        const rail = box(0.39, h, 0.075, Math.sin(mid) * 1.45, y, -Math.cos(mid) * 1.45, timber, porch);
-        rail.rotation.set(0, -mid, roll.between(-0.035, 0.035));
+  const glow = { bulb: new THREE.MeshBasicMaterial({ color: '#ffd9a0' }), blink: new THREE.MeshBasicMaterial({ color: '#ff8a1e' }), tail: new THREE.MeshStandardMaterial({ color: '#5a0a06', roughness: 0.3 }) };
+  let wet = null, rust = null;
+  await Promise.all((await street()).map(async ({ name, geometry }) => {
+    let material = glow[name];
+    if (!material) {
+      const lit = name === 'lit' || name === 'dim', bare = name in PLAIN && !lit;
+      const map = bare ? null : await picture(`s-${lit ? 'lit' : name}`, { repeat: true });
+      if (lit) material = new THREE.MeshBasicMaterial({ map, color: name === 'dim' ? '#4d443c' : '#ffffff' });
+      else {
+        const normalMap = bare || name === 'glass' ? null : await picture(`s-${name}-n`, { data: true, repeat: true });
+        material = new THREE.MeshStandardMaterial({ map, normalMap, normalScale: new THREE.Vector2(...(SOFT[name] || [1, 1])), vertexColors: true, color: PLAIN[name] || '#ffffff', roughness: ROUGH[name] ?? 0.92, metalness: name === 'car' ? 0.35 : name === 'metal' ? 0.4 : 0 });
       }
     }
-  }
-
-  // houses across the street, some windows still lit
-  const wall = (tone) => new THREE.MeshStandardMaterial({ color: tone, map: wood, bumpMap: wood, bumpScale: 1, roughness: 0.95 });
-  const walls = ['#8d8578', '#6e7a80', '#8a6f60', '#77806f'].map(wall);
-  const roofs = new THREE.MeshStandardMaterial({ color: '#231f20', roughness: 0.9 });
-  const lit = new THREE.MeshBasicMaterial({ color: '#d08a3c' }), dark = new THREE.MeshStandardMaterial({ color: '#0a0d10', roughness: 0.55 });
-  const dim = new THREE.MeshBasicMaterial({ color: '#5a3416' });
-  for (let i = 0; i < 9; i++) {
-    const angle = -1.3 + i * 0.325, far = 20 + roll.between(0, 5) + (i % 2) * 2;
-    const house = new THREE.Group();
-    house.position.set(Math.sin(angle) * far, 0, -Math.cos(angle) * far);
-    house.rotation.y = -angle + roll.between(-0.12, 0.12);
-    world.add(house);
-    const w = roll.between(5, 6.6), h = roll.between(3.4, 5.6);
-    box(w, h, 5, 0, h / 2, 0, walls[i % 4], house);
-    const roof = new THREE.Mesh(new THREE.ConeGeometry(w * 0.82, roll.between(1.6, 2.6), 4), roofs);
-    roof.rotation.y = Math.PI / 4;
-    roof.position.y = h + 0.9;
-    house.add(roof);
-    box(0.95, 2, 0.1, roll.between(-0.6, 0.6), 1, 2.52, dark, house);
-    for (const y of h > 4.4 ? [1.5, 3.6] : [1.6]) for (const x of [-w * 0.32, w * 0.32]) {
-      const glow = roll() < 0.3 ? (roll() < 0.5 ? dim : lit) : dark;
-      const pane = box(1, 1.05, 0.06, x, y, 2.52, glow, house);
-      pane.castShadow = false;
-      box(1.14, 0.07, 0.1, x, y, 2.56, roofs, house);
-      box(0.06, 1.1, 0.1, x, y, 2.56, roofs, house);
-    }
-  }
-
-  // bare trees
-  const bark = new THREE.MeshStandardMaterial({ color: '#2a2420', map: wood, roughness: 1 });
-  const branch = (parent, length, thick, depth) => {
-    const m = new THREE.Mesh(new THREE.CylinderGeometry(thick * 0.6, thick, length, 6), bark);
-    m.position.y = length / 2;
-    m.castShadow = depth > 1;
-    const g = new THREE.Group();
-    g.add(m);
-    parent.add(g);
-    if (depth) for (let i = 0; i < 3; i++) {
-      const next = branch(g, length * roll.between(0.55, 0.75), thick * 0.58, depth - 1);
-      next.position.y = length * roll.between(0.65, 1);
-      next.rotation.set(roll.between(-0.8, 0.8), roll() * 6, roll.between(-0.9, 0.9));
-    }
-    return g;
-  };
-  for (const [angle, far, size] of [[-0.86, 11, 2.3], [0.62, 13.5, 2.7], [1.12, 9.5, 2], [-0.3, 17, 2.5]]) {
-    const tree = branch(world, size, 0.17, 3);
-    tree.position.set(Math.sin(angle) * far, 0, -Math.cos(angle) * far);
-  }
-
-  // a wreck, hazard lights still going
-  const car = new THREE.Group();
-  car.position.set(4.4, 0, -9.4);
-  car.rotation.set(0, 0.7, 0.03);
-  world.add(car);
-  const shell = new THREE.MeshStandardMaterial({ color: '#4b1f1b', map: asphalt, roughness: 0.42, metalness: 0.45 });
-  const side = (points, width) => {
-    const shape = new THREE.Shape(points.map(([x, y]) => new THREE.Vector2(x, y)));
-    const geometry = new THREE.ExtrudeGeometry(shape, { depth: width, bevelSize: 0.06, bevelThickness: 0.06, bevelSegments: 2 });
-    geometry.translate(0, 0, -width / 2);
-    return geometry;
-  };
-  const add = (geometry, material) => { const m = new THREE.Mesh(geometry, material); m.castShadow = true; car.add(m); return m; };
-  add(side([[-2.05, 0.32], [2.05, 0.32], [2.1, 0.62], [1.95, 0.8], [1.0, 0.92], [-1.5, 0.95], [-2.08, 0.86]], 1.62), shell);
-  add(side([[-1.4, 0.93], [0.95, 0.9], [0.35, 1.36], [-0.95, 1.4]], 1.36), dark);
-  add(side([[-0.98, 1.38], [0.38, 1.35], [0.28, 1.42], [-0.88, 1.46]], 1.3), shell);
-  for (const x of [-1.3, 1.32]) for (const z of [-0.82, 0.82]) {
-    const wheel = add(new THREE.CylinderGeometry(0.33, 0.33, 0.2, 16), roofs);
-    wheel.rotation.x = Math.PI / 2;
-    wheel.position.set(x, x > 0 && z > 0 ? 0.24 : 0.33, z);
-  }
-  const blinkers = new THREE.MeshBasicMaterial({ color: '#ff8a1e' });
-  for (const z of [-0.68, 0.68]) {
-    const bulb = add(new THREE.BoxGeometry(0.05, 0.1, 0.24), blinkers);
-    bulb.position.set(2.13, 0.66, z);
-  }
+    if (name === 'asphalt') wet = material;
+    if (name === 'car') rust = material;
+    const m = new THREE.Mesh(geometry, material);
+    m.receiveShadow = true;
+    m.castShadow = !['asphalt', 'grass', 'stone', 'line', 'lit', 'dim'].includes(name);
+    world.add(m);
+  }));
+  // rust eats the wreck's paint
+  rust.map = await picture('s-metal', { repeat: true });
+  const { bulb: bulbGlow, blink: blinkers } = glow;
   const blink = new THREE.PointLight('#ff7a1a', 0, 7, 1.6);
-  blink.position.set(6, 0.8, -7.9);
+  blink.position.set(3.2, 0.75, -9.2);
   world.add(blink);
-
-  // one street lamp, not well
-  box(0.09, 4.6, 0.09, -3.7, 2.3, -8.6, roofs);
-  box(0.9, 0.07, 0.1, -3.3, 4.58, -8.6, roofs);
-  const bulbGlow = new THREE.MeshBasicMaterial({ color: '#ffcf8a' });
-  box(0.34, 0.06, 0.16, -2.95, 4.52, -8.6, bulbGlow).castShadow = false;
-  const lamp = new THREE.PointLight('#ffb463', 26, 15, 1.7);
-  lamp.position.set(-2.95, 4.3, -8.6);
+  const LAMP = [-3.78, 5.6, -14.35];
+  const lamp = new THREE.PointLight('#ffb463', 60, 20, 1.6);
+  lamp.position.set(...LAMP);
   world.add(lamp);
+  const far = new THREE.PointLight('#ffb463', 40, 18, 1.6);
+  far.position.set(13.9, 5.6, -14.35);
+  world.add(far);
   const cone = new THREE.Mesh(
-    new THREE.ConeGeometry(2.5, 4.5, 28, 1, true),
+    new THREE.ConeGeometry(2.9, 5.6, 28, 1, true),
     new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
       uniforms: { strength: { value: 1 } },
       vertexShader: 'varying float h; varying float e; void main(){ h = uv.y; vec3 n = normalize(normalMatrix * normal); vec4 p = modelViewMatrix * vec4(position,1.); e = abs(dot(n, normalize(-p.xyz))); gl_Position = projectionMatrix * p; }',
-      fragmentShader: 'varying float h; varying float e; uniform float strength; void main(){ gl_FragColor = vec4(vec3(1.,.68,.36) * pow(h, 2.2) * pow(e, 1.6) * .2 * strength, 1.); }',
+      fragmentShader: 'varying float h; varying float e; uniform float strength; void main(){ gl_FragColor = vec4(vec3(1.,.68,.36) * pow(h, 2.2) * pow(e, 1.6) * .17 * strength, 1.); }',
     }),
   );
-  cone.position.set(-2.95, 2.25, -8.6);
+  cone.position.set(LAMP[0], 2.85, LAMP[2]);
   world.add(cone);
-
   // sky dome, brightening towards the houses; dawn raises it
   const sky = new THREE.Mesh(
     new THREE.SphereGeometry(60, 32, 20),
@@ -246,17 +118,28 @@ export function buildWorld(scene) {
   rain.frustumCulled = false;
   scene.add(rain);
 
-  let look = SKIES.fog, weather = 'fog', dawn = 0, flash = 0, nextFlash = 6;
+  let look = SKIES.fog, weather = 'fog', dawn = 0, flash = 0, nextFlash = 6, inRoom = false, daylight = 0.5;
   const api = {
     lampOn: true,
+    // camera mode: the street steps aside, and light follows how bright the real room is (0 to 1)
+    room(on) {
+      inRoom = on;
+      world.visible = sky.visible = !on;
+      api.dress(weather);
+    },
+    brightness(value) {
+      daylight = value;
+      if (inRoom) fill.intensity = 0.35 + value * 2.6;
+    },
     dress(name) {
       weather = name;
       look = SKIES[name];
       sky.material.uniforms.near.value.set(look.near);
       sky.material.uniforms.high.value.set(look.high);
       sky.material.uniforms.moon.value = look.moon;
-      rain.visible = name === 'rain' || name === 'storm';
-      wet.roughness = rain.visible ? 0.3 : 0.72;
+      const falling = name === 'rain' || name === 'storm';
+      rain.visible = falling && !inRoom;
+      wet.roughness = falling ? 0.22 : 0.6;
       api.dawn(0);
     },
     dawn(amount) {
@@ -267,12 +150,14 @@ export function buildWorld(scene) {
       scene.fog.density = look.density * (1 - amount * 0.35);
       moonlight.color.set('#8fb2dd').lerp(new THREE.Color('#ffb27a'), amount);
       moonlight.intensity = look.moon * 1.7 + amount * 3;
-      fill.intensity = 0.5 + amount * 1.5;
+      fill.intensity = inRoom ? 0.35 + daylight * 2.6 : 0.5 + amount * 1.5;
+      if (inRoom) scene.fog.density = 0.004;
     },
     // returns true on the frame lightning strikes
     tick(time, step) {
       const buzz = api.lampOn && !(Math.sin(time * 1.7) > 0.93 && Math.sin(time * 47) > -0.2) ? 1 : 0.06;
-      lamp.intensity = 26 * buzz * (1 - dawn * 0.8);
+      lamp.intensity = 60 * buzz * (1 - dawn * 0.8);
+      far.intensity = api.lampOn ? 40 * (1 - dawn * 0.8) : 0;
       cone.material.uniforms.strength.value = buzz * (1 - dawn);
       bulbGlow.color.set('#ffcf8a').multiplyScalar(0.15 + buzz * 0.85);
       const on = time % 1.1 < 0.55 && api.lampOn;

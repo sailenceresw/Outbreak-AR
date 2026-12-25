@@ -73,6 +73,18 @@ export const sound = {
     shake.stop(start + length);
     burst({ length, volume: loud * 0.5, type: 'bandpass', from: 700, to: 420, pan, soft: true });
   },
+  // two torn voices sliding up and breaking
+  scream(where) {
+    for (const [f, v, at] of [[620, 0.16, 0], [935, 0.11, 0.04], [410, 0.12, 0.09]]) tone({ at, from: f, to: f * 1.9, length: 1.1, volume: v, pan: where, shape: 'sawtooth', soft: true });
+    for (const [f, v] of [[1240, 0.13], [1710, 0.08]]) tone({ at: 0.8, from: f, to: f * 0.55, length: 1.5, volume: v, pan: where, shape: 'sawtooth', soft: true });
+    burst({ length: 2.3, volume: 0.22, type: 'bandpass', from: 1500, to: 2600, pan: where, soft: true });
+  },
+  toss() { burst({ length: 0.25, volume: 0.14, type: 'bandpass', from: 500, to: 1400, soft: true }); click(2600, 0.25, 0.02); },
+  blast(where, near) {
+    burst({ length: 1.5, volume: 1.1 * near, type: 'lowpass', from: 1800, to: 50, pan: where });
+    tone({ from: 95, to: 24, length: 0.9, volume: 1.2 * near, pan: where });
+    burst({ at: 0.25, length: 2.4, volume: 0.2 * near, type: 'bandpass', from: 700, to: 160, soft: true });
+  },
   knock() {
     tone({ from: 172, to: 74, length: 0.13, volume: 1 });
     burst({ length: 0.05, volume: 0.6, type: 'lowpass', from: 1300, to: 300 });

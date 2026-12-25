@@ -1,19 +1,25 @@
 // One night at the door, from midnight to dawn. Runs the fight, the knocks, the quiet hour and both endings.
 import * as THREE from 'three';
-import { HOURS, KINDS, KNOCK_AFTER, QUIET_AFTER, STORY_NAMES, buildNight, buildVisitors, dice, scoreOf } from './rules.js';
-import { bodyMaterial, buildFigure, fall, pose, stand } from './figures.js';
+import { GRENADES, HOURS, KINDS, KNOCK_AFTER, QUIET_AFTER, STORY_NAMES, buildNight, buildVisitors, dice, scoreOf } from './rules.js';
+import { Body, LOOKS, everybody, loadCast, mesh, personFor, picture } from './models.js';
+import { createRoom } from './room.js';
 import { buildGun } from './gun.js';
 import { buildWorld } from './world.js';
 import { sound } from './sound.js';
 
-const EYE_HEIGHT = 1.62, RAIL = 1.85, MAGAZINE = 12, RELOAD_SECONDS = 1.15;
+const EYE_HEIGHT = 1.62,
+  RAIL = 1.85,
+  MAGAZINE = 12,
+  RELOAD_SECONDS = 1.15;
 const TURN_LIMIT = 1.12;
 class Stopped extends Error {}
 
 const clamp = (v, low, high) => Math.max(low, Math.min(high, v));
 
-export function createStage(canvas, hud) {
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+export async function createStage(canvas, hud, progress) {
+  // see-through, so the camera picture can lie behind it
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
+  renderer.setClearColor(0, 0);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.3;
   renderer.shadowMap.enabled = true;
@@ -21,8 +27,37 @@ export function createStage(canvas, hud) {
   const camera = new THREE.PerspectiveCamera(62, 1, 0.04, 90);
   camera.rotation.order = 'YXZ';
   scene.add(camera);
-  const world = buildWorld(scene);
-  const material = bodyMaterial();
+  // the title needs the street, the gun and three of the dead; the others arrive while the player reads
+  const parts = [0, 0];
+  const share = (i) => (part) => {
+    parts[i] = part;
+    progress(parts[0] * 0.4 + parts[1] * 0.6);
+  };
+  const [world, gun] = await Promise.all([
+    buildWorld(scene).then((w) => {
+      share(0)(1);
+      return w;
+    }),
+    buildGun(),
+    loadCast(['girl', 'neighbour', 'jogger'], share(1)),
+  ]);
+  let everyone = null;
+  const prepare = () =>
+    (everyone ||= loadCast(everybody).catch((error) => {
+      everyone = null;
+      throw error;
+    }));
+  const [grenadeMesh, grenadeMap] = await Promise.all([mesh('grenade'), picture('grenade')]);
+  const grenadeLook = new THREE.MeshStandardMaterial({ map: grenadeMap, roughness: 0.6 });
+  const room = createRoom();
+  const poolShape = new THREE.CircleGeometry(0.62, 24).rotateX(-Math.PI / 2);
+  const poolLook = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    vertexShader: 'varying vec2 at; void main(){ at = uv * 2. - 1.; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
+    fragmentShader: 'varying vec2 at; void main(){ gl_FragColor = vec4(0., 0., 0., .72 * pow(max(0., 1. - length(at)), 1.3)); }',
+  });
+  const eyeshine = new THREE.MeshBasicMaterial({ color: '#ffe0b0' });
 
   const torch = new THREE.SpotLight('#ffe6c0', 44, 34, 0.44, 0.75, 1.15);
   torch.castShadow = true;
@@ -43,8 +78,9 @@ export function createStage(canvas, hud) {
   porchLight.shadow.mapSize.set(512, 512);
   porchLight.shadow.bias = -0.002;
   scene.add(porchLight, porchLight.target);
-  const gun = buildGun();
   camera.add(gun.root);
+  const blast = new THREE.PointLight('#ff9a48', 0, 26, 1.3);
+  scene.add(blast);
 
   // blood, breath and dust share one pool of soft dots
   const DOTS = 260;
@@ -54,11 +90,17 @@ export function createStage(canvas, hud) {
   dotShape.setAttribute('position', new THREE.BufferAttribute(dots.at, 3));
   dotShape.setAttribute('tint', new THREE.BufferAttribute(dots.tint, 4));
   dotShape.setAttribute('size', new THREE.BufferAttribute(dots.size, 1));
-  const dotCloud = new THREE.Points(dotShape, new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, uniforms: { scale: { value: 500 } },
-    vertexShader: 'attribute vec4 tint; attribute float size; uniform float scale; varying vec4 c; void main(){ c = tint; vec4 p = modelViewMatrix * vec4(position,1.); gl_PointSize = size * scale / max(.2,-p.z); gl_Position = projectionMatrix * p; }',
-    fragmentShader: 'varying vec4 c; void main(){ float d = length(gl_PointCoord - .5) * 2.; gl_FragColor = vec4(c.rgb, c.a * smoothstep(1., .2, d)); }',
-  }));
+  const dotCloud = new THREE.Points(
+    dotShape,
+    new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      uniforms: { scale: { value: 500 } },
+      vertexShader:
+        'attribute vec4 tint; attribute float size; uniform float scale; varying vec4 c; void main(){ c = tint; vec4 p = modelViewMatrix * vec4(position,1.); gl_PointSize = size * scale / max(.2,-p.z); gl_Position = projectionMatrix * p; }',
+      fragmentShader: 'varying vec4 c; void main(){ float d = length(gl_PointCoord - .5) * 2.; gl_FragColor = vec4(c.rgb, c.a * smoothstep(1., .2, d)); }',
+    }),
+  );
   dotCloud.frustumCulled = false;
   scene.add(dotCloud);
   function dot(where, speed, size, seconds, colour, alpha, weight = 7, grow = 0) {
@@ -71,7 +113,10 @@ export function createStage(canvas, hud) {
       d.left -= step;
       d.v.y -= d.weight * step;
       d.p.addScaledVector(d.v, step);
-      if (d.weight && d.p.y < 0.03) { d.p.y = 0.03; d.v.set(0, 0, 0); }
+      if (d.weight && d.p.y < 0.03) {
+        d.p.y = 0.03;
+        d.v.set(0, 0, 0);
+      }
       const fade = Math.max(0, d.left / d.seconds);
       dots.at.set([d.p.x, d.p.y, d.p.z], i * 3);
       dots.tint.set([...d.colour, d.alpha * Math.min(1, fade * 2)], i * 4);
@@ -80,17 +125,45 @@ export function createStage(canvas, hud) {
     });
     for (const name of ['position', 'tint', 'size']) dotShape.attributes[name].needsUpdate = true;
   }
-  const BLOOD = [0.2, 0.012, 0.008], MIST = [0.75, 0.8, 0.85];
+  const BLOOD = [0.2, 0.012, 0.008],
+    MIST = [0.75, 0.8, 0.85];
   const spatter = (where, count, force) => {
-    for (let i = 0; i < count; i++) dot(where, new THREE.Vector3((Math.random() - 0.5) * force, Math.random() * force * 0.7, (Math.random() - 0.65) * force), 0.02 + Math.random() * 0.05, 0.5 + Math.random() * 0.7, BLOOD, 0.95);
+    for (let i = 0; i < count; i++)
+      dot(
+        where,
+        new THREE.Vector3((Math.random() - 0.5) * force, Math.random() * force * 0.7, (Math.random() - 0.65) * force),
+        0.02 + Math.random() * 0.05,
+        0.5 + Math.random() * 0.7,
+        BLOOD,
+        0.95,
+      );
     dot(where, new THREE.Vector3(0, 0.1, -0.3), 0.2, 0.35, BLOOD, 0.5, 0, 0.35);
   };
 
   // ---------- the player ----------
   const view = { yaw: 0, pitch: -0.05, toYaw: 0, toPitch: -0.05, shake: 0, sink: 0, roll: 0 };
-  const aim = new THREE.Vector2(), ray = new THREE.Raycaster();
-  let mode = 'home', time = 0, dead = [], sleepers = [], run = null, frame = 0, last = 0, paused = false;
-  let ammo = MAGAZINE, reload = -1, cooldown = 0, health = 100, heartAt = 0, quiet = null, visitor = null, dawning = -1, turning = -1;
+  const aim = new THREE.Vector2(),
+    ray = new THREE.Raycaster();
+  let mode = 'home',
+    time = 0,
+    dead = [],
+    sleepers = [],
+    run = null,
+    frame = 0,
+    last = 0,
+    paused = false;
+  let ammo = MAGAZINE,
+    grenades = GRENADES,
+    flying = [],
+    hurry = 0,
+    reload = -1,
+    cooldown = 0,
+    health = 100,
+    heartAt = 0,
+    quiet = null,
+    visitor = null,
+    dawning = -1,
+    turning = -1;
   let dressed = 'fog';
 
   const wait = (seconds) => new Promise((resolve, reject) => sleepers.push({ left: seconds, resolve, reject }));
@@ -98,16 +171,19 @@ export function createStage(canvas, hud) {
   const pan = (x, z) => clamp(Math.sin(Math.atan2(x, -z) + view.yaw) * 1.1, -1, 1);
 
   function clearDead() {
-    for (const z of dead) remove(z.figure);
+    for (const z of dead) remove(z.body);
     dead = [];
   }
-  function remove(figure) {
-    scene.remove(figure.root);
-    figure.root.traverse((m) => {
-      if (m.isMesh && m.geometry.attributes.color) m.geometry.dispose();
-      if (m.isSprite) { m.material.map.dispose(); m.material.dispose(); }
+  // shapes and pictures are shared, so only what belongs to this one body goes
+  function remove(body) {
+    scene.remove(body.root);
+    body.root.traverse((m) => {
+      if (m.isSprite) {
+        m.material.map.dispose();
+        m.material.dispose();
+      }
     });
-    figure.eyeMaterial.dispose();
+    body.drop();
   }
 
   // a name over a fallen pioneer's head, with their last words when they are close
@@ -131,68 +207,134 @@ export function createStage(canvas, hud) {
     return tag;
   }
 
+  // the clip each kind moves by, and how fast that clip covers ground at normal speed
+  const GAIT = { walker: ['walk', 0.36], runner: ['run', 2.7], crawler: ['dash', 1.75], screamer: ['walk', 0.36], brute: ['walk', 0.38], boss: ['walk', 0.36] };
+  function stride(z, fade = 0.25) {
+    const [clip, covers] = GAIT[z.kind];
+    z.body.play(clip, { rate: Math.min(2.6, (z.speed * z.pace) / covers), fade, from: z.phase });
+  }
+
   function spawn({ kind, angle, look }, pioneer) {
-    const figure = buildFigure({ look, kind, material });
-    const far = kind === 'runner' ? 17 : kind === 'crawler' ? 11 : 14.5;
+    const cast = LOOKS[kind],
+      body = new Body(cast[look % cast.length]);
     const z = {
-      figure, kind, counted: kind, pioneer, angle, far, hp: KINDS[kind].hp, hit: 0, beat: 0, attack: -1, down: -1, way: 1,
-      groanAt: time + Math.random() * 3, speed: KINDS[kind].speed * (0.9 + (look % 100) / 500),
+      body,
+      kind,
+      counted: kind,
+      pioneer,
+      angle,
+      far: { runner: 16, crawler: 13, boss: 14 }[kind] || 12.5,
+      hp: KINDS[kind].hp,
+      hit: 0,
+      attack: -1,
+      down: -1,
+      scream: kind === 'screamer' ? 0 : -1,
+      pace: 1,
+      phase: (look % 97) / 20,
+      tilt: ((look % 13) - 6) / 30,
+      groanAt: time + Math.random() * 3,
+      speed: KINDS[kind].speed * (0.9 + (look % 100) / 500),
     };
+    if (kind === 'brute' || kind === 'boss') body.root.scale.multiplyScalar(1.12);
     if (pioneer) {
       z.tag = nameTag(pioneer.name, pioneer.words);
-      z.tag.position.y = 2.02;
-      figure.root.add(z.tag);
+      const size = body.root.scale.x;
+      z.tag.position.y = (body.model.tall + 0.26) / size;
+      z.tag.scale.multiplyScalar(1 / size);
+      body.root.add(z.tag);
       if (pioneer.id) run.met.set(pioneer.id, pioneer);
     }
-    pose(figure, 0);
+    // a real floor can't catch a drawn shadow, so in the player's room each body brings its own
+    if (room.on) {
+      const pool = new THREE.Mesh(poolShape, poolLook);
+      pool.position.y = 0.01;
+      pool.scale.setScalar(1 / body.root.scale.x);
+      body.root.add(pool);
+    }
+    stride(z);
+    body.tick(0);
     place(z);
-    scene.add(figure.root);
+    scene.add(body.root);
     dead.push(z);
     return z;
   }
   function place(z) {
-    z.figure.root.position.set(Math.sin(z.angle) * z.far, 0, -Math.cos(z.angle) * z.far);
-    z.figure.root.rotation.y = -z.angle;
+    const deep = Math.cos(z.angle) * z.far;
+    // the garden and pavement stand a step above the road
+    z.body.root.position.set(Math.sin(z.angle) * z.far, room.on ? 0 : deep < 7.5 ? 0.1 * clamp((7.7 - deep) * 5, 0, 1) : 0, -deep);
+    z.body.root.rotation.y = -z.angle;
+  }
+
+  function lieDown(z, step) {
+    z.down += step;
+    z.body.tick(step);
+    if (z.tag) z.tag.material.opacity = Math.max(0, 1 - z.down * 1.5);
+    if (z.down > 5) z.body.root.position.y -= step * 0.3;
+    if (z.down > 6.5) {
+      remove(z.body);
+      z.gone = true;
+    }
+  }
+
+  // halfway in, a screamer stops and calls; everything on the street hurries until it is shot or runs out of breath
+  function screaming(z) {
+    if (z.scream !== 0 || z.far > 8.5) return z.scream > time;
+    z.scream = time + 2.8;
+    hurry = z.scream + 1.5;
+    z.body.play('scream', { fade: 0.15 });
+    sound.scream(pan(z.body.root.position.x, z.body.root.position.z));
+    if (!run.warned) {
+      run.warned = true;
+      hud.line('', 'A screamer. It calls the others. Shoot it.', 3);
+    }
+    return true;
   }
 
   function moveDead(z, step) {
-    z.hit = Math.max(0, z.hit - step * 4);
-    if (z.down >= 0) {
-      z.down += step;
-      fall(z.figure, z.down, z.way);
-      if (z.tag) z.tag.material.opacity = Math.max(0, 1 - z.down * 1.5);
-      if (z.down > 0.8) z.figure.eyeMaterial.color.multiplyScalar(0.9);
-      if (z.down > 4) z.figure.root.position.y -= step * 0.25;
-      if (z.down > 5.5) { remove(z.figure); z.gone = true; }
-      return;
-    }
+    z.hit = Math.max(0, z.hit - step * 2.2);
+    if (z.down >= 0) return void lieDown(z, step);
     // hauls itself up on the rail
-    if (z.kind === 'crawler' && z.far < 2.5) z.kind = z.figure.kind = 'walker';
-    if (z.far > RAIL) {
-      const move = z.speed * step * (1 - z.hit * 0.85);
-      z.far = Math.max(RAIL, z.far - move);
-      z.beat += move * (z.kind === 'runner' ? 2.7 : 3.4);
+    if (z.kind === 'crawler' && z.far < 2.6) {
+      z.kind = 'walker';
+      stride(z, 0.5);
+    }
+    const pace = hurry > time && z.counted !== 'screamer' ? 1.55 : 1;
+    if (screaming(z)) z.wasBusy = true;
+    else if (z.far > RAIL) {
+      if (z.hit <= 0.05 && (z.wasBusy || z.pace !== pace)) {
+        z.wasBusy = false;
+        z.pace = pace;
+        stride(z);
+      }
+      z.far = Math.max(RAIL, z.far - z.speed * z.pace * step * (1 - Math.min(1, z.hit * 1.4)));
       for (const other of dead) {
         if (other === z || other.down >= 0 || Math.abs(other.far - z.far) > 0.8) continue;
-        const gap = z.angle - other.angle, room = 0.55 / Math.max(z.far, 1.5);
-        if (Math.abs(gap) < room) z.angle = clamp(z.angle + (gap >= 0 ? 1 : -1) * step * 0.35, -1.1, 1.1);
+        const gap = z.angle - other.angle,
+          space = 0.62 / Math.max(z.far, 1.5);
+        if (Math.abs(gap) < space) z.angle = clamp(z.angle + (gap >= 0 ? 1 : -1) * step * 0.35, -1.1, 1.1);
       }
       place(z);
-    } else {
-      z.beat += step * 2;
-      z.attack = z.attack < 0 ? 0 : z.attack + step;
-      if (z.attack > 1.45) {
+    } else if (z.hit <= 0.05) {
+      if (z.attack < 0) {
         z.attack = 0;
-        if (z.hit < 0.3) hurt(KINDS[z.counted].bite, pan(z.figure.root.position.x, z.figure.root.position.z));
+        z.bitten = false;
+        z.body.play('attack', { rate: 1.75, fade: 0.2 });
       }
+      z.attack += step;
+      if (z.attack > 0.72 && !z.bitten) {
+        z.bitten = true;
+        hurt(KINDS[z.counted].bite, pan(z.body.root.position.x, z.body.root.position.z));
+      }
+      if (z.attack > 1.45) z.attack = -1;
     }
-    const reach = z.attack >= 0 ? clamp(z.attack - 0.7, 0, 0.75) / 0.75 : clamp(1.6 - z.far * 0.3, 0, 0.6);
-    pose(z.figure, z.beat, { hit: z.hit, reach });
-    if (z.attack >= 0) z.figure.hips.position.z = reach * 0.22;
+    // jaws work harder the closer they get
+    z.body.jaw = 0.16 + Math.sin(time * 3 + z.phase) * 0.1 + clamp(1.2 - z.far * 0.2, 0, 0.35);
+    z.body.bend('head', -0.15, 0, z.tilt);
+    z.body.tick(step);
     if (z.tag) z.tag.material.opacity = clamp((9 - z.far) / 3, 0, 1);
     if (time > z.groanAt) {
       z.groanAt = time + 2.4 + Math.random() * 4;
-      sound.groan(pan(z.figure.root.position.x, z.figure.root.position.z), clamp(1 - z.far / 15, 0.08, 1), z.kind === 'brute' ? 1.7 : 1);
+      sound.groan(pan(z.body.root.position.x, z.body.root.position.z), clamp(1 - z.far / 15, 0.08, 1), KINDS[z.counted].hp > 9 ? 1.7 : 1);
     }
   }
 
@@ -206,7 +348,10 @@ export function createStage(canvas, hud) {
   }
 
   // ---------- shooting ----------
-  const spot = new THREE.Vector3(), chestAt = new THREE.Vector3(), line = new THREE.Line3(), close = new THREE.Vector3();
+  const spot = new THREE.Vector3(),
+    chestAt = new THREE.Vector3(),
+    line = new THREE.Line3(),
+    close = new THREE.Vector3();
   function shoot(x, y) {
     if (mode !== 'fight' || cooldown > 0 || reload >= 0 || health <= 0) return;
     aim.set((x / innerWidth) * 2 - 1, 1 - (y / innerHeight) * 2);
@@ -215,7 +360,7 @@ export function createStage(canvas, hud) {
     cooldown = 0.15;
     gun.fire();
     sound.shot();
-    muzzle.intensity = 26;
+    muzzle.intensity = 7;
     view.shake = Math.max(view.shake, 0.22);
     // the head follows the hand a little, so a tap near the edge also turns you
     turn(aim.x * -0.13, aim.y * 0.02);
@@ -223,13 +368,14 @@ export function createStage(canvas, hud) {
     let best = null;
     for (const z of dead) {
       if (z.down >= 0) continue;
-      z.figure.root.updateWorldMatrix(true, true);
-      z.figure.head.localToWorld(spot.set(0, 0.02, 0.01));
-      z.figure.hips.localToWorld(chestAt.set(0, z.kind === 'crawler' ? -0.2 : -0.45, 0));
-      const away = spot.distanceTo(camera.position), size = z.figure.root.scale.x;
+      z.body.root.updateWorldMatrix(true, true);
+      z.body.head.localToWorld(spot.copy(z.body.face).multiplyScalar(0.7));
+      z.body.hips.localToWorld(chestAt.set(0, z.kind === 'crawler' ? 0 : -0.5, 0));
+      const away = spot.distanceTo(camera.position),
+        size = z.body.model.tall / 1.75;
       const forgive = away * 0.013;
       let part = null;
-      if (Math.sqrt(ray.ray.distanceSqToPoint(spot)) < 0.135 * size + forgive) part = 'head';
+      if (Math.sqrt(ray.ray.distanceSqToPoint(spot)) < 0.14 * size + forgive) part = 'head';
       else {
         line.set(chestAt, spot);
         const reach = ray.ray.distanceSqToSegment(line.start, line.end, close);
@@ -245,27 +391,108 @@ export function createStage(canvas, hud) {
   function wound({ z, part, where, away }) {
     z.hp -= part === 'head' ? 3 : 1;
     z.hit = 1;
-    if (z.attack >= 0) z.attack = 0;
+    z.attack = -1;
+    if (z.scream > time) {
+      z.scream = -1;
+      hurry = 0;
+    }
     spatter(where, part === 'head' ? 16 : 8, 1.8);
     sound.hit(pan(where.x, where.z), part === 'head');
     if (z.hp > 0) {
-      if (z.kind !== 'brute' && away < 9) z.far += 0.14;
+      if (KINDS[z.counted].hp > 9) z.hit = 0.25;
+      else if (away < 9) z.far += 0.14;
+      if (z.kind !== 'crawler' && z.hit === 1) {
+        z.body.play('hit', { rate: 2.1, from: 0.12, fade: 0.07 });
+        z.wasBusy = true;
+      }
       return;
     }
+    fell(z, part, where);
+  }
+  function fell(z, part, where) {
     z.down = 0;
-    z.way = part === 'head' ? 1 : -1;
+    z.body.jaw = 0.3;
+    if (z.kind === 'crawler') z.body.play('crawl', { rate: 0, fade: 0.35 });
+    else z.body.play(part === 'head' ? 'death' : 'dying', { rate: 1.5, from: 0.25, fade: 0.12 });
     run.result.kills[z.counted] = (run.result.kills[z.counted] || 0) + 1;
     if (part === 'head') run.result.heads++;
     sound.drop(pan(where.x, where.z));
     hud.score(scoreOf(run.result));
   }
+  // ---------- grenades ----------
+  function throwGrenade() {
+    if (mode !== 'fight' || grenades < 1 || health <= 0) return;
+    grenades--;
+    hud.grenades(grenades);
+    // towards the nearest one in front, or a little way down the path
+    const front = dead.filter((z) => z.down < 0 && Math.abs(z.angle + view.yaw) < 0.5).sort((a, b) => a.far - b.far);
+    const far = clamp(front[1]?.far ?? front[0]?.far ?? 6, 3, 11),
+      angle = front[0] ? front[0].angle : -view.yaw;
+    const m = new THREE.Mesh(grenadeMesh.geometry, grenadeLook);
+    m.castShadow = true;
+    scene.add(m);
+    flying.push({ m, t: 0, from: new THREE.Vector3(0.2, -0.1, -0.4).applyMatrix4(camera.matrixWorld), to: new THREE.Vector3(Math.sin(angle) * far, 0.06, -Math.cos(angle) * far) });
+    sound.toss();
+  }
+  function moveGrenades(step) {
+    for (const g of flying) {
+      g.t += step;
+      const k = Math.min(1, g.t / 0.75);
+      g.m.position.lerpVectors(g.from, g.to, k);
+      g.m.position.y += Math.sin(k * Math.PI) * 1.5;
+      g.m.rotation.set(g.t * 9, g.t * 5, 0);
+      if (g.t < 1.05) continue;
+      g.done = true;
+      scene.remove(g.m);
+      explode(g.to);
+    }
+    if (flying.some((g) => g.done)) flying = flying.filter((g) => !g.done);
+  }
+  function explode(at) {
+    blast.position.copy(at).setY(1);
+    blast.intensity = 80;
+    view.shake = 1;
+    sound.blast(pan(at.x, at.z), clamp(1.2 - at.length() / 14, 0.3, 1));
+    for (let i = 0; i < 46; i++)
+      dot(
+        at,
+        new THREE.Vector3((Math.random() - 0.5) * 9, Math.random() * 7, (Math.random() - 0.5) * 9),
+        0.04 + Math.random() * 0.07,
+        0.4 + Math.random() * 0.6,
+        i % 3 ? [1, 0.45, 0.12] : [0.07, 0.06, 0.05],
+        1,
+      );
+    for (let i = 0; i < 12; i++)
+      dot(at, new THREE.Vector3((Math.random() - 0.5) * 1.5, 0.6 + Math.random(), (Math.random() - 0.5) * 1.5), 0.6, 1.6 + Math.random(), [0.13, 0.12, 0.12], 0.4, 0, 2.2);
+    for (const z of dead) {
+      if (z.down >= 0) continue;
+      const away = z.body.root.position.distanceTo(at);
+      if (away > 3.4) continue;
+      z.hp -= away < 2.2 ? 7 : 3;
+      z.hit = 1;
+      z.attack = -1;
+      const where = z.body.hips.getWorldPosition(new THREE.Vector3());
+      spatter(where, 10, 2.6);
+      if (z.hp <= 0) fell(z, 'body', where);
+      else {
+        z.wasBusy = true;
+        if (z.kind !== 'crawler') z.body.play('hit', { rate: 1.6, fade: 0.08 });
+      }
+    }
+  }
+
   function startReload() {
     if (reload >= 0 || ammo === MAGAZINE || mode !== 'fight') return;
     reload = 0;
     sound.reload();
     hud.ammo(ammo, true);
   }
-  function turn(yaw, pitch) {
+  function turn(yaw, pitch, dragged) {
+    // in camera mode the phone itself does the turning; dragging still shifts the scene around you
+    if (room.turning) {
+      if (dragged) view.toYaw += yaw;
+      return;
+    }
     view.toYaw = clamp(view.toYaw + yaw, -TURN_LIMIT, TURN_LIMIT);
     view.toPitch = clamp(view.toPitch + pitch, -0.55, 0.3);
   }
@@ -283,7 +510,7 @@ export function createStage(canvas, hud) {
     const f = fingers.get(e.pointerId);
     if (!f) return;
     if (!f.dragged && Math.hypot(e.clientX - f.sx, e.clientY - f.sy) > 12) f.dragged = true;
-    if (f.dragged && mode === 'fight') turn((e.clientX - f.x) * 0.0052, (e.clientY - f.y) * 0.0034);
+    if (f.dragged && mode === 'fight') turn((e.clientX - f.x) * 0.0052, (e.clientY - f.y) * 0.0034, true);
     f.x = e.clientX;
     f.y = e.clientY;
   });
@@ -298,6 +525,7 @@ export function createStage(canvas, hud) {
     if (e.target.closest?.('button,input')) return;
     if (quiet) return void disturb(0.3);
     if (e.key === 'r') startReload();
+    if (e.key === 'g') throwGrenade();
     if (e.key === 'ArrowLeft') turn(0.2, 0);
     if (e.key === 'ArrowRight') turn(-0.2, 0);
   });
@@ -308,13 +536,19 @@ export function createStage(canvas, hud) {
     hud.hour(hour);
     hud.fighting(true);
     sound.bell();
-    const started = time, waiting = [...run.night.hours[hour]].sort((a, b) => a.at - b.at);
+    const started = time,
+      waiting = [...run.night.hours[hour]].sort((a, b) => a.at - b.at);
+    if (hour === 2) {
+      grenades++;
+      hud.grenades(grenades);
+    }
     // people who were kept out come back
     for (const lost of run.keptOut.splice(0)) waiting.splice(2, 0, { at: 3, kind: 'walker', angle: 0.2, look: lost.look, pioneer: { name: lost.name, words: 'You heard me knock.' } });
     await until(() => {
       while (waiting.length && time - started > waiting[0].at) {
         const next = waiting.shift();
-        const pioneer = next.pioneer || (next.kind !== 'brute' && run.roll() < 0.42 ? run.fallen.shift() : null);
+        if (next.kind === 'boss') hud.line('Dinesh Karki', 'Patient Zero followed your light.', 4);
+        const pioneer = next.pioneer || (KINDS[next.kind].hp < 9 && run.roll() < 0.42 ? run.fallen.shift() : null);
         spawn(next, pioneer);
       }
       return health <= 0 || (!waiting.length && dead.every((z) => z.down >= 0));
@@ -344,12 +578,21 @@ export function createStage(canvas, hud) {
     await wait(0.4);
     clearDead();
     Object.assign(view, { toYaw: 0, toPitch: 0.0, yaw: 0, pitch: 0 });
-    visitor = { figure: buildFigure({ look: guest.look, dead: false, material }), guest, breathAt: time + 2 };
+    visitor = { body: new Body(personFor(name, guest.look)), guest, breathAt: time + 2 };
     // at the door everybody looks like a person: only the knocks, the breath and the stillness tell
-    visitor.figure.still = !guest.alive;
-    visitor.figure.root.position.set(0, 0, -1.12);
-    visitor.figure.root.rotation.y = 0;
-    scene.add(visitor.figure.root);
+    const { body } = visitor;
+    if (guest.alive) body.play(body.woman ? 'nervousF' : 'nervous', { from: (guest.look % 40) / 10 });
+    else {
+      body.play('still', { rate: 0 });
+      body.bend('neck', 0, 0, 0.1);
+      body.bend('head', 0.04, 0, 0.12);
+    }
+    body.tick(0);
+    body.root.position.set(0, 0, -1.15);
+    scene.add(body.root);
+    // the peephole always looks onto the street
+    world.room(false);
+    hud.room(false);
     porchLight.intensity = 9;
     torch.intensity = 3;
     near.intensity = 0.12;
@@ -359,24 +602,34 @@ export function createStage(canvas, hud) {
     hud.dark(false);
     hud.line(name, run.roll.pick(['Please. Open up.', 'I can hear them behind me.', 'It is only me. Let me in.', 'My phone died. Please.']), 4);
     let answer = null;
-    hud.ask((open) => { answer = open; });
+    hud.ask((open) => {
+      answer = open;
+    });
     const LONG = 10;
-    let left = LONG, again = false;
+    let left = LONG,
+      again = false;
     await until((step) => {
       left -= step;
       hud.clock(left / LONG);
-      if (!again && left < 5.4) { again = true; void knocks(guest.knocks).catch(() => {}); }
+      if (!again && left < 5.4) {
+        again = true;
+        void knocks(guest.knocks).catch(() => {});
+        if (guest.alive) body.play('knock', { rate: 1.5 });
+      }
       return answer !== null || left <= 0;
     });
     hud.ask(null);
-    const open = answer === true, right = open === guest.alive;
+    const open = answer === true,
+      right = open === guest.alive;
     if (right) run.result.knocks++;
     if (open) sound.door();
     hud.dark(true);
     await wait(0.4);
     hud.lens(false);
-    remove(visitor.figure);
+    remove(visitor.body);
     visitor = null;
+    world.room(room.on);
+    hud.room(room.on);
     porchLight.intensity = 0;
     torch.intensity = 44;
     near.intensity = 0.6;
@@ -410,7 +663,9 @@ export function createStage(canvas, hud) {
     await wait(1.4);
     hud.line('', 'Hands off the screen.', 7);
     await wait(1.3);
-    const listener = buildFigure({ look: run.night.night * 31 + 5, kind: 'walker', material });
+    const listener = new Body('girl');
+    listener.glow(eyeshine);
+    listener.play('walk', { rate: 1.1 });
     scene.add(listener.root);
     quiet = { heard: 0, left: 9.5, listener, breathAt: 0 };
     hud.heard(0);
@@ -436,7 +691,9 @@ export function createStage(canvas, hud) {
 
   function tidy() {
     clearDead();
-    if (visitor) remove(visitor.figure);
+    if (visitor) remove(visitor.body);
+    for (const g of flying) scene.remove(g.m);
+    flying = [];
     if (quiet) remove(quiet.listener);
     visitor = quiet = null;
     sleepers = [];
@@ -445,32 +702,46 @@ export function createStage(canvas, hud) {
     ammo = MAGAZINE;
     reload = dawning = turning = -1;
     health = 100;
+    grenades = GRENADES;
+    hurry = blast.intensity = 0;
+    room.recentre();
     world.lampOn = true;
     porchLight.intensity = 0;
     torch.intensity = 44;
     near.intensity = 0.6;
     world.dress(dressed);
+    world.room(false);
+    hud.room(false);
   }
 
   // Plays a whole night. Resolves with what happened, or null if the player left.
   async function play({ night, seed, fallen, survivors, finish, first }) {
+    await prepare();
     tidy();
     const roll = dice(seed + 99);
     const story = [...STORY_NAMES].sort(() => roll() - 0.5);
     const result = { hour: 0, survived: false, health: 0, knocks: 0, heads: 0, kills: {} };
     run = {
-      night: buildNight(night), visitors: buildVisitors(seed), result, roll, met: new Map(), keptOut: [],
-      fallen: fallen.filter((f) => !f.mine).sort(() => roll() - 0.5), names: [...survivors.sort(() => roll() - 0.5).slice(0, 2), ...story],
+      night: buildNight(night),
+      visitors: buildVisitors(seed),
+      result,
+      roll,
+      met: new Map(),
+      keptOut: [],
+      fallen: fallen.filter((f) => !f.mine).sort(() => roll() - 0.5),
+      names: [...survivors.sort(() => roll() - 0.5).slice(0, 2), ...story],
     };
     gun.finish(finish);
-    world.dress(dressed = run.night.weather);
-    sound.weather(dressed);
-    hud.start(MAGAZINE);
+    world.dress((dressed = run.night.weather));
+    world.room(room.on);
+    hud.room(room.on);
+    sound.weather(room.on ? 'fog' : dressed);
+    hud.start(MAGAZINE, GRENADES);
     hud.dark(false);
     mode = 'ready';
     try {
       if (first) {
-        hud.line('', 'Drag to look. Tap the dead to shoot. Aim for the head.', 6);
+        hud.line('', `${room.turning ? 'Turn with your phone' : 'Drag to look'}. Tap the dead to shoot. Aim for the head.`, 6);
         await wait(1.5);
       }
       for (let hour = 0; hour < HOURS; hour++) {
@@ -521,14 +792,23 @@ export function createStage(canvas, hud) {
   function home(weather) {
     tidy();
     mode = 'home';
+    // look a little down, so the peephole near the top of the screen frames the street
+    view.pitch = view.toPitch = -0.2;
     dressed = weather;
     world.dress(weather);
     run = { met: new Map(), roll: Math.random };
-    for (const [look, angle, far] of [[5, -0.32, 6.4], [14, 0.22, 4.6], [33, 0.02, 9.5]]) Object.assign(spawn({ kind: 'walker', angle, look }), { far, idle: true, drift: angle > 0 ? -1 : 1 });
+    for (const [look, angle, far] of [
+      [0, -0.24, 5.6],
+      [1, 0.14, 4.3],
+      [5, 0.02, 8],
+    ])
+      Object.assign(spawn({ kind: 'walker', angle, look }), { far, drift: angle > 0 ? -1 : 1 });
   }
 
   // ---------- every frame ----------
-  let slow = 0, counted = 0, level = 0;
+  let slow = 0,
+    counted = 0,
+    level = 0;
   const ratios = [Math.min(devicePixelRatio, 1.75), Math.min(devicePixelRatio, 1.25), 1, 0.75];
   function size() {
     renderer.setPixelRatio(ratios[level]);
@@ -554,10 +834,12 @@ export function createStage(canvas, hud) {
   // the edges glow where something out of view is closing in
   function warnSides() {
     const wide = Math.atan(Math.tan((camera.fov * Math.PI) / 360) * camera.aspect);
-    let left = 0, right = 0;
+    let left = 0,
+      right = 0;
     for (const z of dead) {
       if (z.down >= 0) continue;
-      const off = z.angle + view.yaw, danger = clamp(1.25 - z.far / 9, 0.12, 1);
+      const off = z.angle + view.yaw,
+        danger = clamp(1.25 - z.far / 9, 0.12, 1);
       if (off < -wide) left = Math.max(left, danger);
       if (off > wide) right = Math.max(right, danger);
     }
@@ -566,32 +848,39 @@ export function createStage(canvas, hud) {
   // behind the title, back and forth
   function crossStreet(step) {
     for (const z of dead) {
-      z.angle += (z.drift * step * 0.42) / z.far;
+      z.angle += (z.drift * step * 0.36) / z.far;
       if (Math.abs(z.angle) > 0.5) z.drift = z.angle > 0 ? -1 : 1;
-      z.beat += step * 1.5;
+      z.body.play('walk', { rate: 1 });
+      z.body.jaw = 0.2;
       place(z);
-      z.figure.root.rotation.y = -z.angle + z.drift * 1.15;
-      pose(z.figure, z.beat);
+      // turns round slowly at the ends of its walk
+      z.facing = (z.facing ?? z.drift) + (z.drift - (z.facing ?? z.drift)) * Math.min(1, step * 1.2);
+      z.body.root.rotation.y = -z.angle + z.facing * 1.25;
+      z.body.tick(step);
     }
   }
   // the living sway, blink and breathe
-  function moveVisitor() {
-    stand(visitor.figure, time);
+  function moveVisitor(step) {
+    visitor.body.tick(step);
+    if (visitor.body.over) visitor.body.play(visitor.body.woman ? 'nervousF' : 'nervous', { fade: 0.4 });
     if (visitor.guest.breath && time > visitor.breathAt) {
       visitor.breathAt = time + 2.1;
-      visitor.figure.head.localToWorld(spot.set(0, -0.045, 0.1));
-      for (let i = 0; i < 9; i++) dot(spot, new THREE.Vector3((Math.random() - 0.5) * 0.09, 0.03 + Math.random() * 0.07, 0.12 + Math.random() * 0.14), 0.03, 1.3 + Math.random() * 0.6, MIST, 0.16, 0, 0.16);
+      visitor.body.head.localToWorld(spot.copy(visitor.body.face)).add(new THREE.Vector3(0, -0.075, 0.05));
+      for (let i = 0; i < 9; i++)
+        dot(spot, new THREE.Vector3((Math.random() - 0.5) * 0.09, 0.03 + Math.random() * 0.07, 0.12 + Math.random() * 0.14), 0.03, 1.3 + Math.random() * 0.6, MIST, 0.16, 0, 0.16);
     }
   }
   // it walks along the rail, stops in front of the player, and leaves if nobody makes a sound
   function moveListener(step) {
     quiet.left -= step;
-    const t = 1 - quiet.left / 9.5, x = (t - 0.5) * 3.4;
-    quiet.listener.root.position.set(x * Math.min(1, Math.abs(x) + 0.35), 0, -1.08);
+    const t = 1 - quiet.left / 9.5,
+      x = (t - 0.5) * 3.4;
+    quiet.listener.root.position.set(x * Math.min(1, Math.abs(x) + 0.35), 0, -1.3);
     const facing = clamp(1.4 - Math.abs(t - 0.5) * 6, 0, 1);
     quiet.listener.root.rotation.y = 1.45 * (1 - facing);
-    pose(quiet.listener, t * 13, { reach: 0 });
-    quiet.listener.neck.rotation.z = Math.sin(time * 1.4) * 0.4;
+    quiet.listener.rate = 1.1 - facing;
+    quiet.listener.bend('head', -0.35 - facing * 0.45, Math.sin(time * 0.9) * 0.25, Math.sin(time * 1.4) * 0.35);
+    quiet.listener.tick(step);
     quiet.heard = Math.max(0, quiet.heard - step * 0.045);
     hud.heard(quiet.heard);
     if (time > quiet.breathAt) {
@@ -605,11 +894,21 @@ export function createStage(canvas, hud) {
     view.yaw += (view.toYaw - view.yaw) * follow;
     view.pitch += (view.toPitch - view.pitch) * follow;
     view.shake = Math.max(0, view.shake - step * 2.6);
-    const jolt = view.shake * view.shake * 0.05, atDoor = mode === 'door', wanted = atDoor ? 58 : 62;
+    const jolt = view.shake * view.shake * 0.05,
+      atDoor = mode === 'door',
+      wanted = atDoor ? 58 : mode === 'home' ? 46 : 62;
     if (camera.fov !== wanted) camera.fov = wanted;
     camera.updateProjectionMatrix();
     camera.position.set(Math.sin(time * 0.8) * 0.006, EYE_HEIGHT - view.sink + Math.sin(time * 1.6) * 0.006 + (atDoor ? -0.03 : 0), atDoor ? -0.08 : 0);
-    camera.rotation.set(view.pitch + Math.sin(time * 61) * jolt, view.yaw + Math.cos(time * 53) * jolt, view.roll);
+    if (room.turning && !atDoor && mode !== 'home') {
+      view.yaw = room.aim(camera, view.toYaw);
+      camera.rotateX(Math.sin(time * 61) * jolt);
+      camera.rotateZ(view.roll);
+    } else camera.rotation.set(view.pitch + Math.sin(time * 61) * jolt, view.yaw + Math.cos(time * 53) * jolt, view.roll);
+    if (room.on) {
+      world.brightness(room.brightness(time));
+      hud.beam(aim, mode === 'quiet');
+    }
     // the torch leans towards the last place you touched
     torch.target.position.lerp(spot.set(aim.x * 1.6, aim.y * 2 - 0.1, -6), follow * 0.5);
     gun.root.visible = mode !== 'home' && mode !== 'door';
@@ -634,7 +933,7 @@ export function createStage(canvas, hud) {
       if (dead.some((z) => z.gone)) dead = dead.filter((z) => !z.gone);
     }
     if (visitor) {
-      moveVisitor();
+      moveVisitor(step);
     }
     if (quiet) {
       moveListener(step);
@@ -652,7 +951,9 @@ export function createStage(canvas, hud) {
     }
     if (world.tick(time, step) && mode !== 'home') sound.thunder();
     moveDots(step);
-    muzzle.intensity = Math.max(0, muzzle.intensity - step * 330);
+    moveGrenades(step);
+    blast.intensity = Math.max(0, blast.intensity - step * 190);
+    muzzle.intensity = Math.max(0, muzzle.intensity - step * 90);
 
     moveCamera(step);
     const due = sleepers;
@@ -674,14 +975,44 @@ export function createStage(canvas, hud) {
   frame = requestAnimationFrame(loop);
 
   return {
-    play, home, leave, startReload,
-    pause(on) { paused = on; if (on) sound.sleep(); else sound.wake(); },
+    play,
+    home,
+    leave,
+    startReload,
+    throwGrenade,
+    prepare,
+    room,
+    pause(on) {
+      paused = on;
+      if (on) sound.sleep();
+      else sound.wake();
+    },
     // for the tests and for filming: stop the clock and step it by hand
     debug: {
-      hold() { cancelAnimationFrame(frame); },
-      step(seconds) { tick(seconds); },
-      draw() { renderer.render(scene, camera); },
-      state: () => ({ mode, health, ammo, time, reload, dead: dead.filter((z) => z.down < 0).map((z) => ({ far: z.far, angle: z.angle, kind: z.kind, name: z.pioneer?.name })), yaw: view.yaw, quiet: Boolean(quiet), guest: visitor?.guest, result: run?.result }),
+      hold() {
+        cancelAnimationFrame(frame);
+      },
+      step(seconds) {
+        tick(seconds);
+      },
+      draw() {
+        renderer.render(scene, camera);
+      },
+      state: () => ({
+        mode,
+        health,
+        ammo,
+        time,
+        reload,
+        grenades,
+        triangles: renderer.info.render.triangles,
+        calls: renderer.info.render.calls,
+        dead: dead.filter((z) => z.down < 0).map((z) => ({ far: z.far, angle: z.angle, kind: z.kind, name: z.pioneer?.name })),
+        yaw: view.yaw,
+        quiet: Boolean(quiet),
+        guest: visitor?.guest,
+        result: run?.result,
+      }),
       aimAt(i) {
         const z = dead.filter((d) => d.down < 0)[i];
         if (!z) return null;
@@ -689,8 +1020,8 @@ export function createStage(canvas, hud) {
         view.yaw = view.toYaw;
         camera.rotation.set(view.pitch, view.yaw, 0);
         camera.updateMatrixWorld(true);
-        z.figure.root.updateWorldMatrix(true, true);
-        const p = z.figure.head.localToWorld(new THREE.Vector3(0, 0.02, 0.01)).project(camera);
+        z.body.root.updateWorldMatrix(true, true);
+        const p = z.body.head.localToWorld(z.body.face.clone().multiplyScalar(0.7)).project(camera);
         return [((p.x + 1) / 2) * innerWidth, ((1 - p.y) / 2) * innerHeight];
       },
       shoot,

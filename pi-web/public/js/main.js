@@ -49,10 +49,11 @@ async function attempt(button, work) {
 
 // ---------- what the night shows ----------
 const hud = {
-  start(magazine) {
+  start(magazine, grenades) {
     $('hud').hidden = false;
     $('rounds').replaceChildren(...Array.from({ length: magazine }, () => el('i')));
     this.ammo(magazine, false);
+    this.grenades(grenades);
     this.health(100);
     this.score(0);
     $('hour').textContent = HOUR_NAMES[0];
@@ -75,6 +76,10 @@ const hud = {
     [...$('rounds').children].forEach((round, i, all) => round.classList.toggle('spent', all.length - i > left));
     $('reload').classList.toggle('busy', busy);
   },
+  grenades(left) { $('grenades').textContent = left; $('grenade').classList.toggle('none', !left); },
+  // the camera picture, shown only while the night is played in the player's room
+  room(on) { $('room').hidden = $('shade').hidden = !on; },
+  beam(aim, out) { $('shade').classList.toggle('out', out); $('shade').style.setProperty('--x', `${50 + aim.x * 34}%`); $('shade').style.setProperty('--y', `${50 - aim.y * 30}%`); },
   fighting(on) { document.querySelector('.bottom').classList.toggle('on', on); if (!on) this.sides(0, 0); },
   sides(left, right) { $('left').style.opacity = left; $('right').style.opacity = right; },
   shot(x, y, part) {
@@ -144,6 +149,7 @@ function home() {
       window.outbreakNote && el('p', { className: 'quiet', style: 'margin:0 0 6px;font-size:17px' }, window.outbreakNote),
       el('strong', { className: 'night' }, `Night ${tonight.night}. ${WEATHER_NAMES[buildNight(tonight.night).weather]}.`),
       el('p', { className: 'toll' }, toll),
+      el('div', { className: 'where' }, [['The street', false], ['My room', true]].map(([label, inRoom]) => el('button', { 'aria-pressed': stage.room.on === inRoom, onclick: (e) => choosePlace(inRoom, e.currentTarget) }, label))),
       el('button', { className: 'slab', id: 'play', onclick: (e) => begin(e.currentTarget) }, me?.counts ? 'Hold the door' : 'Practise the night', el('small', {}, status)),
       !me && !signing && el('button', { className: 'slab dim', style: 'margin-top:10px', onclick: (e) => signIn(e.currentTarget) }, net.insidePi ? 'Sign in with Pi' : 'Play it for real in Pi Browser'),
       el('div', { className: 'row' },
@@ -151,6 +157,13 @@ function home() {
         el('button', { onclick: showBoard }, el('u', {}, 'Board')),
         el('button', { onclick: showGun }, el('u', {}, 'Gun')),
         el('button', { onclick: showMore }, el('u', {}, 'More'))))));
+}
+
+// the player's room through the camera, or the street
+async function choosePlace(inRoom, button) {
+  if (inRoom) await attempt(button, () => stage.room.start());
+  else stage.room.stop();
+  home();
 }
 
 async function signIn(button) {
@@ -178,6 +191,14 @@ async function begin(button) {
   });
   if (!start) return;
   playing = true;
+  if (button) button.textContent = 'Getting ready';
+  try {
+    await stage.prepare();
+  } catch {
+    playing = false;
+    toast('The street did not load. Check your signal.');
+    return void home();
+  }
   document.body.classList.remove('home');
   $('screen').replaceChildren();
   closeSheet();
@@ -359,7 +380,8 @@ const soundSwitch = () => toggle('Sound', remembered.get('muted') !== '1', (on) 
 function showMore() {
   sheet(back(),
     el('h2', {}, 'How a night works'),
-    el('p', {}, `Hold your door from midnight to dawn: ${HOURS} short hours, about four minutes in all. Drag to look around. Tap the dead to shoot, and aim for the head. The edges of the screen glow where something is closing in.`),
+    el('p', {}, `Hold your door from midnight to dawn: ${HOURS} short hours, about four minutes in all. Drag to look around. Tap the dead to shoot, and aim for the head. The edges of the screen glow where something is closing in. Grenades clear a crowd.`),
+    el('p', {}, 'Choose My room and the dead come at you through your own camera. The picture stays on your phone: it is never saved or sent.'),
     el('p', {}, 'People knock. The living always knock three times, and you can see their breath in the cold. The dead miscount, or stand there without breathing. After three o\'clock the lights go out and something listens for you. Take your hands off the screen.'),
     el('p', {}, 'One night counts each day. Fall, and you walk through other players\' games as one of the dead until somebody spends an antidote on you. Every third night you survive in a row earns you one.'),
     el('h2', { style: 'margin-top:14px' }, 'Settings'),
@@ -398,6 +420,7 @@ function pause() {
 // ---------- opening ----------
 $('pause').addEventListener('click', pause);
 $('reload').addEventListener('click', () => stage.startReload());
+$('grenade').addEventListener('click', () => stage.throwGrenade());
 $('ask').addEventListener('click', (e) => { const b = e.target.closest('[data-open]'); if (b) answerAsk?.(b.dataset.open === 'yes'); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(); sound.sleep(); } });
 sound.mute(remembered.get('muted') === '1');
@@ -405,12 +428,14 @@ sound.mute(remembered.get('muted') === '1');
 async function open() {
   const shown = new Promise((resolve) => setTimeout(resolve, 1500));
   try {
-    stage = createStage($('scene'), hud);
-  } catch {
+    stage = await createStage($('scene'), hud, (part) => { document.querySelector('#loading b').style.transform = `scaleX(${part})`; });
+  } catch (error) {
+    console.error(error);
     document.body.className = '';
-    return void sheet(el('h2', {}, 'This browser cannot draw the street.'), el('p', {}, 'The game needs WebGL. Update Pi Browser, or try another phone.'));
+    return void sheet(el('h2', {}, 'The street did not load.'), el('p', {}, 'Check your signal and try again. If it keeps happening, update Pi Browser: the game needs WebGL.'), foot(el('button', { className: 'slab', onclick: () => location.reload() }, 'Try again')));
   }
   window.outbreak = { stage };
+  stage.prepare().catch(() => { /* asked for again when the night starts */ });
   let problem = null;
   try {
     await refresh();

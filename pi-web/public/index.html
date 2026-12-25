@@ -20,6 +20,8 @@
   <script type="module" src="/js/main.js"></script>
 </head>
 <body class="opening">
+  <video id="room" playsinline muted hidden></video>
+  <div id="shade" aria-hidden="true" hidden></div>
   <canvas id="scene" aria-label="The street outside your door"></canvas>
   <div id="lens" aria-hidden="true"></div>
   <div id="blood" aria-hidden="true"></div>
@@ -41,6 +43,7 @@
     </div>
     <div class="bottom">
       <div class="health"><i><b id="life"></b></i><span id="lifeText">100</span></div>
+      <button id="grenade" aria-label="Throw a grenade"><b id="grenades">2</b><small>Grenade</small></button>
       <button id="reload" aria-label="Reload"><span id="rounds"></span><small>Reload</small></button>
     </div>
   </div>
@@ -48,6 +51,6 @@
   <main id="screen"></main>
   <div id="sheet" hidden></div>
   <p id="toast" role="status"></p>
-  <div id="company"><img src="/img/seven.webp" alt="#7 CO"></div>
+  <div id="company"><img src="/img/seven.webp" alt="#7 CO"><i id="loading"><b></b></i></div>
 </body>
 </html>

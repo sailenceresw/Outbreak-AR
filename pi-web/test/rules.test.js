@@ -27,6 +27,8 @@ test('every night climbs, and stays inside the street', () => {
     for (let i = 1; i < HOURS; i++) assert.ok(hours[i].length > hours[i - 1].length);
     assert.ok(hours[0].every((dead) => dead.kind === 'walker'));
     assert.ok(hours[4].some((dead) => dead.kind === 'brute'));
+    assert.equal(hours[4].at(-1).kind, 'boss');
+    assert.equal(hours.flat().filter((dead) => dead.kind === 'boss').length, 1);
     assert.ok(hours.flat().every((dead) => Math.abs(dead.angle) < 1.05 && dead.at < 28));
   }
 });

@@ -1,20 +1,22 @@
 # Outbreak: Three Knocks
 
-The Pi Browser edition of [Outbreak AR](../README.md), made for the Pi Next hackathon. No AR and no install: it opens in Pi Browser on an ordinary phone and downloads about 0.4 MB on the first visit.
+The Pi Browser edition of [Outbreak AR](../README.md), made for the Pi Next hackathon. It uses the real game's zombies, story characters, motion and pistol, and opens in Pi Browser with nothing to install. The first visit downloads about 6 MB.
 
 <p align="center">
   <img src="docs/home.jpg" alt="The title screen, with the street seen through a peephole" width="190">
   <img src="docs/fallen.jpg" alt="A fallen player walking at the door with their name and last words" width="190">
   <img src="docs/knock.jpg" alt="Somebody at the door, seen through the peephole" width="190">
-  <img src="docs/quiet.jpg" alt="Lights out, with something listening at the rail" width="190">
+  <img src="docs/room.jpg" alt="Camera mode: a zombie standing in a room behind the player's gun" width="190">
 </p>
 
-The names in these pictures are made up.
+The names in these pictures are made up, and the room is a stand-in for a phone camera.
 
 ## The game
 
 - There is one night a day, and every player gets the same dead at the same moments. It takes about four minutes.
 - Drag to look, tap to shoot. The street gets busier each hour until dawn.
+- Play on the street, or choose **My room** and the dead come at you through your own camera. Turn the phone to look. A browser can't find floors or furniture the way the phone app does, so this is simpler than the app's AR. Where the browser gives no camera, the street is always there.
+- Runners, crawlers, soldiers, and screamers that call the others until you shoot them. Dinesh Karki, Patient Zero, comes last. Two grenades, and a third at 2 AM.
 - Three times a night somebody knocks. The living knock three times and you can see their breath. The dead miscount, or stand there without breathing. Open, or stay silent.
 - After the third hour the lights go out and something listens. The way through is to take your hands off the screen.
 - If you fall, you walk through other players' games that night as one of the dead, with your Pi username and last words over your head.
@@ -47,7 +49,9 @@ Node 22 or newer, with nothing to install. `npx --yes esbuild --version && node 
 | --- | --- |
 | `public/js/rules.js` | The night, the visitors, the score and what counts as impossible. The browser and the server share it |
 | `public/js/night.js` | Runs a night: fighting, knocks, the quiet hour, dawn |
-| `public/js/figures.js`, `world.js`, `gun.js`, `sound.js` | People, street, pistol and sound, all made in code. No store assets |
+| `public/js/models.js` | Loads the packed bodies and plays motion clips on them |
+| `public/js/world.js`, `gun.js`, `room.js`, `sound.js` | Street and sky, pistol and hands, camera mode, and sound made in code |
+| `art/` | The Blender scripts that make everything in `public/models` |
 | `public/js/net.js` | Pi sign-in, payments, adverts and sharing |
 | `server/app.js` | Every rule that matters: who you are, prices, delivery, streaks, cures |
 | `server/store-supabase.js`, `db/schema.sql` | Storage. Players' browsers have no access to the tables |
@@ -105,5 +109,13 @@ A demo video that covers what the rules ask for:
 | 2:50 | Title and address |
 
 ## Licences
+
+- Zombie girl, soldier and zombie motion: Adobe Mixamo.
+- Townspeople, Mira, Suraj, Asha, Dinesh and their motion: Microsoft Rocketbox, MIT.
+- PT-9M pistol: NZ Bullet Studio, bought from the Unity Asset Store.
+- Hands: made from MakeHuman's body, CC0.
+- Street: made for this game.
+
+Mixamo and Asset Store files may be used inside a game but not handed out as files. The web versions are cut down and packed in the game's own format, and this public repository also holds the originals, which is worth fixing.
 
 three.js is MIT (`public/vendor/three-LICENSE.txt`). Oswald and Barlow Condensed are under the SIL Open Font Licence (`public/fonts/OFL.txt`).

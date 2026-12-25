@@ -8,7 +8,7 @@ import { nodeHandler } from './server/node.js';
 import { piPlatform } from './server/pi-platform.js';
 import { memoryStore } from './server/store-memory.js';
 
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json', '.txt': 'text/plain' };
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json', '.txt': 'text/plain', '.json': 'application/json', '.bin': 'application/octet-stream' };
 const root = join(import.meta.dirname, 'public');
 const port = Number(process.env.PORT || 4400);
 const api = nodeHandler({ store: memoryStore(), pi: piPlatform({ apiKey: process.env.PI_API_KEY || 'none' }), secret: 'only-for-local-work-1234', validationKey: process.env.PI_VALIDATION_KEY || '' });

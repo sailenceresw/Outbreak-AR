@@ -1,0 +1,227 @@
+// The game's real people: loads the packed bodies and plays motion-captured clips on them.
+// Every body has the same bones, resting square to the world, so one clip fits all of them.
+import * as THREE from 'three';
+
+const PATH = window.outbreakModels || '/models/';
+const fetched = new Map();
+const once = (key, make) => { if (!fetched.has(key)) fetched.set(key, make()); return fetched.get(key); };
+
+async function bytes(name) {
+  // the preview carries its files inside the page
+  if (window.outbreakFiles) return Uint8Array.from(atob(window.outbreakFiles[name]), (c) => c.charCodeAt(0)).buffer;
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const answer = await fetch(`${PATH}${name}`);
+      if (!answer.ok) throw new Error(`${name}: ${answer.status}`);
+      return await answer.arrayBuffer();
+    } catch (error) {
+      if (attempt > 1) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 700 * (attempt + 1)));
+    }
+  }
+}
+
+export const picture = (name, { data = false, repeat = false } = {}) => once(`${name}.webp`, async () => {
+  const image = await createImageBitmap(new Blob([await bytes(`${name}.webp`)], { type: 'image/webp' }), { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
+  const texture = new THREE.Texture(image);
+  texture.flipY = false;
+  if (!data) texture.colorSpace = THREE.SRGBColorSpace;
+  if (repeat) texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+  texture.anisotropy = 4;
+  texture.needsUpdate = true;
+  return texture;
+});
+
+// a file is a length, a small JSON heading, then plain arrays
+function open(buffer) {
+  const length = new DataView(buffer).getUint32(0, true);
+  const heading = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 4, length)));
+  let at = 4 + length;
+  return { heading, seek(to) { at = 4 + length + to; }, take(Type, count) { const a = new Type(buffer, at, count); at += Math.ceil(a.byteLength / 4) * 4; return a; } };
+}
+
+export const mesh = (name) => once(`${name}.bin`, async () => {
+  const { heading: h, take } = open(await bytes(`${name}.bin`));
+  const geometry = new THREE.BufferGeometry();
+  const packed = take(Uint16Array, h.verts * 3), position = new Float32Array(h.verts * 3);
+  for (let i = 0; i < position.length; i++) position[i] = h.low[i % 3] + (packed[i] / 65535) * h.size[i % 3];
+  geometry.setAttribute('position', new THREE.BufferAttribute(position, 3));
+  geometry.setAttribute('normal', new THREE.BufferAttribute(take(Int8Array, h.verts * 3), 3, true));
+  geometry.setAttribute('uv', new THREE.BufferAttribute(take(Uint16Array, h.verts * 2), 2, true));
+  if (h.rest) {
+    geometry.setAttribute('skinIndex', new THREE.BufferAttribute(take(Uint8Array, h.verts * 4), 4));
+    geometry.setAttribute('skinWeight', new THREE.BufferAttribute(take(Uint8Array, h.verts * 4), 4, true));
+  }
+  geometry.setIndex(new THREE.BufferAttribute(take(Uint16Array, h.tris * 3), 1));
+  geometry.computeBoundingSphere();
+  return { geometry, heading: h };
+});
+
+export const street = () => once('street', async () => {
+  const { heading, seek, take } = open(await bytes('street.bin'));
+  return heading.map(({ m, v, t, at, big }) => {
+    seek(at);
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.BufferAttribute(take(Float32Array, v * 3), 3));
+    geometry.setAttribute('uv', new THREE.BufferAttribute(take(Float32Array, v * 2), 2));
+    geometry.setAttribute('normal', new THREE.BufferAttribute(take(Int8Array, v * 3), 3, true));
+    geometry.setAttribute('color', new THREE.BufferAttribute(take(Uint8Array, v * 3), 3, true));
+    geometry.setIndex(new THREE.BufferAttribute(take(big ? Uint32Array : Uint16Array, t * 3), 1));
+    return { name: m, geometry };
+  });
+});
+
+let motion = null;
+const loadMotion = () => once('motion', async () => {
+  const [head, data] = await Promise.all([bytes('motion.json'), bytes('motion.bin')]);
+  motion = { ...JSON.parse(new TextDecoder().decode(head)), data: new Int16Array(data) };
+});
+
+// who plays whom; tall is in metres
+const CAST = {
+  girl: { tall: 1.72 }, soldier: { tall: 1.84 }, neighbour: { tall: 1.7, plain: true }, shopkeeper: { tall: 1.68, plain: true }, jogger: { tall: 1.8, plain: true }, student: { tall: 1.76, plain: true }, dinesh: { tall: 1.95, shade: '#a39a8c' },
+  mira: { tall: 1.66, woman: true }, suraj: { tall: 1.78 }, asha: { tall: 1.69, woman: true },
+  // the same four neighbours, before
+  town1: { body: 'neighbour', skin: 'neighbour-alive', tall: 1.7, plain: true, woman: true }, town2: { body: 'shopkeeper', skin: 'shopkeeper-alive', tall: 1.68, plain: true, woman: true }, town4: { body: 'student', skin: 'student-alive', tall: 1.76, plain: true },
+};
+export const LOOKS = {
+  walker: ['girl', 'neighbour', 'shopkeeper', 'student', 'girl', 'jogger'],
+  runner: ['jogger', 'girl', 'student'],
+  crawler: ['shopkeeper', 'neighbour', 'girl'],
+  screamer: ['girl'],
+  brute: ['soldier'],
+  boss: ['dinesh'],
+};
+export const PEOPLE = ['mira', 'suraj', 'asha', 'town1', 'town2', 'town4'];
+export const personFor = (name, look) => ({ Mira: 'mira', Suraj: 'suraj', Asha: 'asha', Kamala: 'town1', Anita: 'town2', Rekha: 'town2', Bishnu: 'suraj', Dipesh: 'town4', 'Karki Sir': 'suraj', 'Old Tamang': 'town4' }[name] || PEOPLE[look % PEOPLE.length]);
+
+const ready = {};
+const load = (who) => once(`who:${who}`, async () => {
+  const c = CAST[who], body = c.body || who;
+  const [{ geometry, heading }, map, normalMap] = await Promise.all([mesh(body), picture(c.skin || who), c.plain ? null : picture(`${body}-n`, { data: true })]);
+  const material = new THREE.MeshStandardMaterial({ map, normalMap, roughness: 0.78, metalness: 0, alphaTest: 0.42, color: c.shade || '#ffffff', side: THREE.DoubleSide });
+  const top = heading.low[1] + heading.size[1];
+  ready[who] = { ...c, geometry, heading, material, scale: c.tall / top, aligned: {} };
+});
+export async function loadCast(names, progress = () => {}) {
+  let done = 0;
+  const all = [loadMotion(), ...names.map(load)];
+  await Promise.all(all.map((p) => p.then(() => progress(++done / all.length))));
+}
+export const everybody = Object.keys(CAST);
+
+const q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), q3 = new THREE.Quaternion(), v1 = new THREE.Vector3(), v2 = new THREE.Vector3();
+const X = new THREE.Vector3(1, 0, 0);
+const NEXT = { armL: 'foreL', foreL: 'handL', armR: 'foreR', foreR: 'handR', thighL: 'shinL', shinL: 'footL', thighR: 'shinR', shinR: 'footR' };
+
+// this body rests with its arms at one angle and the actor rested at another: the turn between the two
+function align(model, clip) {
+  return (model.aligned[clip] ||= model.heading.names.map((name) => {
+    const to = NEXT[name] || (/^(hand|grip|shoulder)/.test(name) ? null : undefined);
+    const parent = /^(hand|grip)/.test(name) ? `fore${name.at(-1)}` : name, next = to || NEXT[parent];
+    const aim = motion.clips[clip].rest[parent];
+    if (!next || !aim) return null;
+    const { rest, names } = model.heading;
+    v1.fromArray(rest[names.indexOf(next)]).sub(v2.fromArray(rest[names.indexOf(parent)])).normalize();
+    return new THREE.Quaternion().setFromUnitVectors(v1, v2.fromArray(aim).normalize());
+  }));
+}
+
+export class Body {
+  constructor(who) {
+    const model = ready[who];
+    if (!model) throw new Error(`${who} is not loaded`);
+    this.who = who;
+    this.model = model;
+    this.root = new THREE.Group();
+    this.root.scale.setScalar(model.scale);
+    const { rest, parents, names, eyes } = model.heading;
+    this.bones = rest.map((p, i) => {
+      const bone = new THREE.Bone();
+      bone.position.fromArray(p);
+      if (parents[i] >= 0) bone.position.sub(v1.fromArray(rest[parents[i]]));
+      return bone;
+    });
+    this.bones.forEach((bone, i) => { if (parents[i] >= 0) this.bones[parents[i]].add(bone); });
+    this.at = Object.fromEntries(names.map((n, i) => [n, this.bones[i]]));
+    this.names = names;
+    const inverse = rest.map((p) => new THREE.Matrix4().makeTranslation(-p[0], -p[1], -p[2]));
+    this.skin = new THREE.SkinnedMesh(model.geometry, model.material);
+    this.skin.add(this.bones[0]);
+    this.skin.bind(new THREE.Skeleton(this.bones, inverse), new THREE.Matrix4());
+    this.skin.castShadow = true;
+    this.skin.frustumCulled = false;
+    this.root.add(this.skin);
+    this.head = this.at.head;
+    this.hips = this.at.hips;
+    this.eyes = eyes.map((e) => new THREE.Vector3().fromArray(e).sub(v1.fromArray(rest[names.indexOf('head')])));
+    this.face = this.eyes[0].clone().add(this.eyes[1]).multiplyScalar(0.5);
+    this.world = names.map(() => new THREE.Quaternion());
+    this.turns = names.map(() => new THREE.Quaternion());
+    this.old = names.map(() => new THREE.Quaternion());
+    this.hipAt = new THREE.Vector3();
+    this.oldHip = new THREE.Vector3();
+    this.blend = 1;
+    this.jaw = 0;
+    this.extra = {};
+  }
+  get woman() { return Boolean(this.model.woman); }
+
+  play(clip, { rate = 1, from = 0, fade = 0.2 } = {}) {
+    if (this.clip === clip && motion.clips[clip].loop) return void (this.rate = rate);
+    this.old.forEach((q, i) => q.copy(this.turns[i]));
+    this.oldHip.copy(this.hipAt);
+    this.blend = this.clip ? 0 : 1;
+    this.fade = fade;
+    this.clip = clip;
+    this.rate = rate;
+    this.time = from;
+  }
+  get length() { return (motion.clips[this.clip].frames - 1) / motion.rate; }
+  get over() { return !motion.clips[this.clip].loop && this.time >= this.length; }
+
+  tick(step) {
+    const clip = motion.clips[this.clip], { data, rate } = motion, count = this.names.length, wide = count * 4 + 3;
+    this.time += step * this.rate;
+    let f = this.time * rate;
+    const last = clip.frames - 1;
+    f = clip.loop ? ((f % last) + last) % last : Math.min(f, last - 0.001);
+    const a = clip.at + Math.floor(f) * wide, b = a + wide, k = f % 1, turned = align(this.model, this.clip);
+    if (this.blend < 1) this.blend = Math.min(1, this.blend + step / this.fade);
+    const mix = this.blend * this.blend * (3 - 2 * this.blend), { parents } = this.model.heading;
+    const hip = this.model.heading.rest[0][1];
+    for (let i = 0; i < 3; i++) v1.setComponent(i, ((data[a + count * 4 + i] * (1 - k) + data[b + count * 4 + i] * k) / 8192) * hip);
+    this.hipAt.copy(v1);
+    if (mix < 1) this.hipAt.lerpVectors(this.oldHip, v1, mix);
+    this.hips.position.copy(this.hipAt);
+    for (let i = 0; i < count; i++) {
+      const q = this.turns[i];
+      q1.fromArray(data, a + i * 4);
+      q2.fromArray(data, b + i * 4);
+      q.set(q1.x * (1 - k) + q2.x * k, q1.y * (1 - k) + q2.y * k, q1.z * (1 - k) + q2.z * k, q1.w * (1 - k) + q2.w * k).normalize();
+      if (turned[i]) q.multiply(turned[i]);
+      if (mix < 1) q.slerpQuaternions(this.old[i], q3.copy(q), mix);
+    }
+    for (let i = 0; i < count; i++) {
+      const name = this.names[i], w = this.world[i].copy(this.turns[i]), e = this.extra[name];
+      if (e) w.premultiply(q1.setFromEuler(e));
+      if (name === 'jaw' && this.jaw) w.multiply(q1.setFromAxisAngle(X, this.jaw));
+      // measured from the parent's own clip pose, so an extra turn there carries its children along
+      const p = parents[i];
+      this.bones[i].quaternion.copy(w);
+      if (p >= 0) this.bones[i].quaternion.premultiply(q2.copy(this.turns[p]).invert());
+    }
+  }
+  bend(name, x = 0, y = 0, z = 0) { (this.extra[name] ||= new THREE.Euler()).set(x, y, z); }
+
+  glow(material) {
+    for (const at of this.eyes) {
+      const eye = new THREE.Mesh(EYE, material);
+      eye.position.copy(at);
+      eye.position.z += 0.013;
+      this.head.add(eye);
+    }
+  }
+  drop() { this.skin.skeleton.dispose(); }
+}
+const EYE = new THREE.SphereGeometry(0.0085, 8, 6);

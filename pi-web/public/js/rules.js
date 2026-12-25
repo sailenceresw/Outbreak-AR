@@ -5,10 +5,14 @@ export const DAY_MS = 86400000;
 export const NIGHT_ONE = Date.UTC(2026, 11, 25);
 
 export const KINDS = {
-  walker: { hp: 3, speed: 1.05, bite: 14, points: 10 },
+  walker: { hp: 3, speed: 0.85, bite: 14, points: 10 },
   runner: { hp: 2, speed: 2.4, bite: 12, points: 15 },
-  crawler: { hp: 2, speed: 0.8, bite: 10, points: 15 },
+  crawler: { hp: 2, speed: 1.45, bite: 10, points: 15 },
+  // stops halfway and screams; the others hurry while it does
+  screamer: { hp: 2, speed: 0.95, bite: 12, points: 25 },
   brute: { hp: 11, speed: 0.72, bite: 30, points: 40 },
+  // Dinesh Karki, patient zero, closes the night
+  boss: { hp: 20, speed: 0.95, bite: 35, points: 100 },
 };
 
 // What Pi buys. Finishes change looks only. An antidote brings one fallen player back.
@@ -71,8 +75,9 @@ export function buildNight(night) {
       let kind = 'walker';
       if (hour >= 1 && chance > 0.72) kind = 'runner';
       if (hour >= 2 && chance < 0.2) kind = 'crawler';
-      // the brute closes the last two hours
-      if (hour >= 3 && i === count - 2) kind = 'brute';
+      if (hour >= 1 && i === Math.floor(count * 0.55)) kind = 'screamer';
+      if (hour >= 3 && i === Math.floor(count * 0.7)) kind = 'brute';
+      if (hour === 4 && i === count - 1) kind = 'boss';
       dead.push({
         at: (i / count) * (19 + hour * 1.5) + roll.between(0, 1.2),
         kind,
@@ -109,6 +114,7 @@ export function buildVisitors(seed) {
 // a visitor comes after these hours; after hour 3 something is already inside
 export const KNOCK_AFTER = [1, 2, 4];
 export const QUIET_AFTER = 3;
+export const GRENADES = 2;
 
 export function scoreOf(result) {
   let score = 0;
