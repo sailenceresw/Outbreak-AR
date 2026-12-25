@@ -2,7 +2,7 @@
 // In the player's own room (camera mode) all of it steps aside and only the light is left.
 import * as THREE from 'three';
 import { dice } from './rules.js';
-import { picture, street } from './models.js';
+import { picture, place } from './models.js';
 
 const SKIES = {
   fog: { fog: '#28343a', near: '#28343a', high: '#0b1216', density: 0.062, moon: 0.5 },
@@ -23,8 +23,8 @@ export async function buildWorld(scene) {
   const glow = { bulb: new THREE.MeshBasicMaterial({ color: '#ffd9a0' }), blink: new THREE.MeshBasicMaterial({ color: '#ff8a1e' }), tail: new THREE.MeshStandardMaterial({ color: '#5a0a06', roughness: 0.3 }) };
   let wet = null, rust = null;
   const bumps = [];
-  await Promise.all((await street()).map(async ({ name, geometry }) => {
-    let material = glow[name];
+  const build = (parts) => Promise.all(parts.map(async ({ name, geometry }) => {
+    let material = glow[name] || made[name];
     if (!material) {
       const lit = name === 'lit' || name === 'dim', bare = name in PLAIN && !lit;
       const map = bare ? null : await picture(`s-${lit ? 'lit' : name}`, { repeat: true });
@@ -33,14 +33,17 @@ export async function buildWorld(scene) {
         material = new THREE.MeshStandardMaterial({ map, normalScale: new THREE.Vector2(...(SOFT[name] || [1, 1])), vertexColors: true, color: PLAIN[name] || '#ffffff', roughness: ROUGH[name] ?? 0.92, metalness: name === 'car' ? 0.35 : name === 'metal' ? 0.4 : 0 });
       }
     }
-    if (!glow[name] && !(name in PLAIN) && !['lit', 'glass'].includes(name)) bumps.push([name, material]);
+    if (!made[name] && !glow[name] && !(name in PLAIN) && !['lit', 'glass'].includes(name)) bumps.push([name, material]);
     if (name === 'asphalt') wet = material;
     if (name === 'car') rust = material;
+    made[name] = material;
     const m = new THREE.Mesh(geometry, material);
     m.receiveShadow = true;
     m.castShadow = !['asphalt', 'grass', 'stone', 'line', 'lit', 'dim'].includes(name);
     world.add(m);
   }));
+  const made = {};
+  await build(await place('street'));
   // rust eats the wreck's paint
   rust.map = await picture('s-metal', { repeat: true });
   const { bulb: bulbGlow, blink: blinkers } = glow;
@@ -155,6 +158,12 @@ export async function buildWorld(scene) {
       if (inRoom) scene.fog.density = 0.004;
     },
     // the roughness of brick, wood and tar: worth having, not worth waiting for
+    town: async () => build(await place('town')),
+    // keeps the sky and the rain round somebody who walks
+    follow(x, z) {
+      sky.position.set(x, 0, z);
+      rain.position.set(x, 0, z + 8);
+    },
     detail: () => Promise.all(bumps.map(async ([name, material]) => {
       material.normalMap = await picture(`s-${name}-n`, { data: true, repeat: true });
       material.needsUpdate = true;

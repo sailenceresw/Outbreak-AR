@@ -85,10 +85,17 @@ export const sound = {
     tone({ from: 95, to: 24, length: 0.9, volume: 1.2 * near, pan: where });
     burst({ at: 0.25, length: 2.4, volume: 0.2 * near, type: 'bandpass', from: 700, to: 160, soft: true });
   },
-  knock() {
-    tone({ from: 172, to: 74, length: 0.13, volume: 1 });
-    burst({ length: 0.05, volume: 0.6, type: 'lowpass', from: 1300, to: 300 });
-    burst({ at: 0.02, length: 0.3, volume: 0.13, type: 'bandpass', from: 260, to: 150 });
+  // feet: boards ring, tar scrapes, grass gives
+  step(push, on) {
+    const [from, to, volume] = { wood: [420, 120, 0.2], road: [900, 300, 0.1], grass: [520, 260, 0.08] }[on];
+    burst({ length: 0.1, volume: volume * (0.35 + push), type: 'lowpass', from, to, pan: (this.foot = -(this.foot || 0.12)) });
+  },
+  take() { click(1300, 0.3); click(2100, 0.3, 0.07); },
+  radio() { burst({ length: 0.16, volume: 0.07, type: 'highpass', from: 2600, to: 3400 }); click(1700, 0.12, 0.15); },
+  knock(at = 0) {
+    tone({ at, from: 172, to: 74, length: 0.13, volume: 1 });
+    burst({ at, length: 0.05, volume: 0.6, type: 'lowpass', from: 1300, to: 300 });
+    burst({ at: at + 0.02, length: 0.3, volume: 0.13, type: 'bandpass', from: 260, to: 150 });
   },
   breath(pan, close) {
     burst({ length: 1.15, volume: 0.09 + close * 0.3, type: 'bandpass', from: 380, to: 900, pan, soft: true });

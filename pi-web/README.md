@@ -49,6 +49,8 @@ Node 22 or newer, with nothing to install. `npx --yes esbuild --version && node 
 | --- | --- |
 | `public/js/rules.js` | The night, the visitors, the score and what counts as impossible. The browser and the server share it |
 | `public/js/night.js` | Runs a night: fighting, knocks, the quiet hour, dawn |
+| `public/js/walk.js`, `town.js` | Going outside: walking, what blocks the way, the dead that roam and hear you, things to find |
+| `public/js/story.js` | Five chapters, one a night, seven choices and five endings. Kept on the player's phone |
 | `public/js/models.js` | Loads the packed bodies and plays motion clips on them |
 | `public/js/world.js`, `gun.js`, `room.js`, `sound.js` | Street and sky, pistol and hands, camera mode, and sound made in code |
 | `art/` | The Blender scripts that make everything in `public/models` |

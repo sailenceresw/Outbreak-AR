@@ -6,12 +6,16 @@ import { createRoom } from './room.js';
 import { buildGun } from './gun.js';
 import { buildWorld } from './world.js';
 import { sound } from './sound.js';
+import { createWalk } from './walk.js';
+import { BEAT_COUNT, beatFor } from './story.js';
 
 const EYE_HEIGHT = 1.62,
   RAIL = 1.85,
   MAGAZINE = 12,
   RELOAD_SECONDS = 1.15;
 const TURN_LIMIT = 1.12;
+// after these hours the street is quiet enough to go out
+const OUT_AFTER = [1, 3];
 const STREET_FILES = allFiles.filter((name) => /^(street\.bin|s-.*)$/.test(name) && !name.endsWith('-n.webp'));
 // the dead who wander behind the title: look, angle, distance
 const ON_TITLE = [
@@ -43,7 +47,7 @@ export async function createStage(canvas, hud, progress) {
   async function bringEverything() {
     // the three on the title first, so the street isn't empty for long
     await loadCast(ON_TITLE.map(([look]) => LOOKS.walker[look]));
-    const [made, bomb, paint] = await Promise.all([buildGun(), mesh('grenade'), picture('grenade'), loadCast(everybody), world.detail()]);
+    const [made, bomb, paint] = await Promise.all([buildGun(), mesh('grenade'), picture('grenade'), loadCast(everybody), world.detail(), world.town()]);
     grenadeMesh = bomb;
     grenadeLook.map = paint;
     grenadeLook.needsUpdate = true;
@@ -177,7 +181,10 @@ export async function createStage(canvas, hud, progress) {
 
   const wait = (seconds) => new Promise((resolve, reject) => sleepers.push({ left: seconds, resolve, reject }));
   const until = (test) => new Promise((resolve, reject) => sleepers.push({ test, resolve, reject }));
-  const pan = (x, z) => clamp(Math.sin(Math.atan2(x, -z) + view.yaw) * 1.1, -1, 1);
+  const pan = (x, z) => clamp(Math.sin(Math.atan2(x - walk.me.x, walk.me.z - z) + view.yaw) * 1.1, -1, 1);
+  // in camera mode the phone itself turns the head, but nobody walks through their own walls: outside is always the street
+  const phoneTurns = () => room.turning && mode !== 'out';
+  const armed = () => mode === 'fight' || (mode === 'out' && !walk.state()?.talking);
 
   function clearDead() {
     for (const z of dead) remove(z.body);
@@ -302,6 +309,10 @@ export async function createStage(canvas, hud, progress) {
   function moveDead(z, step) {
     z.hit = Math.max(0, z.hit - step * 2.2);
     if (z.down >= 0) return void lieDown(z, step);
+    if (z.free) {
+      walk.roam(z, step, time);
+      return void seem(z, step);
+    }
     // hauls itself up on the rail
     if (z.kind === 'crawler' && z.far < 2.6) {
       z.kind = 'walker';
@@ -336,12 +347,16 @@ export async function createStage(canvas, hud, progress) {
       }
       if (z.attack > 1.45) z.attack = -1;
     }
+    seem(z, step);
+  }
+  // the small signs of life, wherever it stands
+  function seem(z, step) {
     // jaws work harder the closer they get
     z.body.jaw = 0.16 + Math.sin(time * 3 + z.phase) * 0.1 + clamp(1.2 - z.far * 0.2, 0, 0.35);
-    z.body.bend('head', -0.15, 0, z.tilt);
+    if (z.gait !== 'stare') z.body.bend('head', -0.15, 0, z.tilt);
     z.body.tick(step);
     if (z.tag) z.tag.material.opacity = clamp((9 - z.far) / 3, 0, 1);
-    if (time > z.groanAt) {
+    if (time > z.groanAt && !z.calm) {
       z.groanAt = time + 2.4 + Math.random() * 4;
       sound.groan(pan(z.body.root.position.x, z.body.root.position.z), clamp(1 - z.far / 15, 0.08, 1), KINDS[z.counted].hp > 9 ? 1.7 : 1);
     }
@@ -362,7 +377,7 @@ export async function createStage(canvas, hud, progress) {
     line = new THREE.Line3(),
     close = new THREE.Vector3();
   function shoot(x, y) {
-    if (mode !== 'fight' || cooldown > 0 || reload >= 0 || health <= 0) return;
+    if (!armed() || cooldown > 0 || reload >= 0 || health <= 0) return;
     aim.set((x / innerWidth) * 2 - 1, 1 - (y / innerHeight) * 2);
     if (ammo < 1) return void startReload();
     ammo--;
@@ -373,10 +388,11 @@ export async function createStage(canvas, hud, progress) {
     view.shake = Math.max(view.shake, 0.22);
     // the head follows the hand a little, so a tap near the edge also turns you
     turn(aim.x * -0.13, aim.y * 0.02);
+    walk.shotHeard();
     ray.setFromCamera(aim, camera);
     let best = null;
     for (const z of dead) {
-      if (z.down >= 0) continue;
+      if (z.down >= 0 || z.calm) continue;
       z.body.root.updateWorldMatrix(true, true);
       z.body.head.localToWorld(spot.copy(z.body.face).multiplyScalar(0.7));
       z.body.hips.localToWorld(chestAt.set(0, z.kind === 'crawler' ? 0 : -0.5, 0));
@@ -409,6 +425,7 @@ export async function createStage(canvas, hud, progress) {
     sound.hit(pan(where.x, where.z), part === 'head');
     if (z.hp > 0) {
       if (KINDS[z.counted].hp > 9) z.hit = 0.25;
+      else if (z.free) walk.knockBack(z);
       else if (away < 9) z.far += 0.14;
       if (z.kind !== 'crawler' && z.hit === 1) {
         z.body.play('hit', { rate: 2.1, from: 0.12, fade: 0.07 });
@@ -423,24 +440,27 @@ export async function createStage(canvas, hud, progress) {
     z.body.jaw = 0.3;
     if (z.kind === 'crawler') z.body.play('crawl', { rate: 0, fade: 0.35 });
     else z.body.play(part === 'head' ? 'death' : 'dying', { rate: 1.5, from: 0.25, fade: 0.12 });
+    sound.drop(pan(where.x, where.z));
+    // the score counts the night's own dead, the same ones for everybody
+    if (z.free) return;
     run.result.kills[z.counted] = (run.result.kills[z.counted] || 0) + 1;
     if (part === 'head') run.result.heads++;
-    sound.drop(pan(where.x, where.z));
     hud.score(scoreOf(run.result));
   }
   // ---------- grenades ----------
   function throwGrenade() {
-    if (mode !== 'fight' || grenades < 1 || health <= 0) return;
+    if (!armed() || grenades < 1 || health <= 0) return;
+    walk.shotHeard();
     grenades--;
     hud.grenades(grenades);
     // towards the nearest one in front, or a little way down the path
-    const front = dead.filter((z) => z.down < 0 && Math.abs(z.angle + view.yaw) < 0.5).sort((a, b) => a.far - b.far);
+    const front = dead.filter((z) => z.down < 0 && Math.abs(Math.sin((z.angle + view.yaw) / 2)) < 0.25).sort((a, b) => a.far - b.far);
     const far = clamp(front[1]?.far ?? front[0]?.far ?? 6, 3, 11),
       angle = front[0] ? front[0].angle : -view.yaw;
     const m = new THREE.Mesh(grenadeMesh.geometry, grenadeLook);
     m.castShadow = true;
     scene.add(m);
-    flying.push({ m, t: 0, from: new THREE.Vector3(0.2, -0.1, -0.4).applyMatrix4(camera.matrixWorld), to: new THREE.Vector3(Math.sin(angle) * far, 0.06, -Math.cos(angle) * far) });
+    flying.push({ m, t: 0, from: new THREE.Vector3(0.2, -0.1, -0.4).applyMatrix4(camera.matrixWorld), to: new THREE.Vector3(walk.me.x + Math.sin(angle) * far, 0.06, walk.me.z - Math.cos(angle) * far) });
     sound.toss();
   }
   function moveGrenades(step) {
@@ -461,7 +481,7 @@ export async function createStage(canvas, hud, progress) {
     blast.position.copy(at).setY(1);
     blast.intensity = 80;
     view.shake = 1;
-    sound.blast(pan(at.x, at.z), clamp(1.2 - at.length() / 14, 0.3, 1));
+    sound.blast(pan(at.x, at.z), clamp(1.2 - at.distanceTo(camera.position) / 14, 0.3, 1));
     for (let i = 0; i < 46; i++)
       dot(
         at,
@@ -491,27 +511,29 @@ export async function createStage(canvas, hud, progress) {
   }
 
   function startReload() {
-    if (reload >= 0 || ammo === MAGAZINE || mode !== 'fight') return;
+    if (reload >= 0 || ammo === MAGAZINE || !armed()) return;
     reload = 0;
     sound.reload();
     hud.ammo(ammo, true);
   }
   function turn(yaw, pitch, dragged) {
     // in camera mode the phone itself does the turning; dragging still shifts the scene around you
-    if (room.turning) {
+    if (phoneTurns()) {
       if (dragged) view.toYaw += yaw;
       return;
     }
-    view.toYaw = clamp(view.toYaw + yaw, -TURN_LIMIT, TURN_LIMIT);
+    view.toYaw += yaw;
+    if (mode !== 'out') view.toYaw = clamp(view.toYaw, -TURN_LIMIT, TURN_LIMIT);
     view.toPitch = clamp(view.toPitch + pitch, -0.55, 0.3);
   }
 
-  // ---------- touch: drag to look, tap to shoot ----------
+  // ---------- touch: drag to look, tap to shoot; outside, the left thumb walks ----------
+  const STICK = 56;
   const fingers = new Map();
   canvas.addEventListener('pointerdown', (e) => {
     sound.wake();
     if (quiet) return void disturb(0.3);
-    fingers.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, at: performance.now(), dragged: false });
+    fingers.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, at: performance.now(), dragged: false, walks: mode === 'out' && e.clientX < innerWidth * 0.46 && e.clientY > innerHeight * 0.38 && ![...fingers.values()].some((f) => f.walks) });
     canvas.setPointerCapture(e.pointerId);
   });
   canvas.addEventListener('pointermove', (e) => {
@@ -519,13 +541,25 @@ export async function createStage(canvas, hud, progress) {
     const f = fingers.get(e.pointerId);
     if (!f) return;
     if (!f.dragged && Math.hypot(e.clientX - f.sx, e.clientY - f.sy) > 12) f.dragged = true;
-    if (f.dragged && mode === 'fight') turn((e.clientX - f.x) * 0.0052, (e.clientY - f.y) * 0.0034, true);
+    if (f.walks) {
+      const dx = e.clientX - f.sx,
+        dy = e.clientY - f.sy,
+        far = Math.max(STICK, Math.hypot(dx, dy));
+      walk.stick.x = dx / far;
+      walk.stick.y = dy / far;
+      hud.stick(f.sx, f.sy, walk.stick.x * STICK, walk.stick.y * STICK);
+    } else if (f.dragged && mode === 'fight') turn((e.clientX - f.x) * 0.0052, (e.clientY - f.y) * 0.0034, true);
+    else if (f.dragged && mode === 'out') turn((e.clientX - f.x) * -0.0075, (e.clientY - f.y) * -0.004, true);
     f.x = e.clientX;
     f.y = e.clientY;
   });
   const lift = (e) => {
     const f = fingers.get(e.pointerId);
     fingers.delete(e.pointerId);
+    if (f?.walks) {
+      walk.stick.x = walk.stick.y = 0;
+      hud.stick(null);
+    }
     if (f && !f.dragged && e.type === 'pointerup' && performance.now() - f.at < 450) shoot(e.clientX, e.clientY);
   };
   canvas.addEventListener('pointerup', lift);
@@ -537,7 +571,20 @@ export async function createStage(canvas, hud, progress) {
     if (e.key === 'g') throwGrenade();
     if (e.key === 'ArrowLeft') turn(0.2, 0);
     if (e.key === 'ArrowRight') turn(-0.2, 0);
+    if (e.key === 'e' || e.key === 'Enter') hud.press();
+    steer(e, 1);
   });
+  addEventListener('keyup', (e) => steer(e, 0));
+  const held = {};
+  function steer(e, down) {
+    if (!'wasd'.includes(e.key) || mode !== 'out') return;
+    held[e.key] = down;
+    const x = (held.d || 0) - (held.a || 0),
+      y = (held.s || 0) - (held.w || 0),
+      size = (e.shiftKey ? 2.2 : 1) * (Math.hypot(x, y) || 1);
+    walk.stick.x = x / size;
+    walk.stick.y = y / size;
+  }
 
   // ---------- the parts of a night ----------
   async function fight(hour) {
@@ -659,6 +706,12 @@ export async function createStage(canvas, hud, progress) {
     hud.dark(false);
   }
 
+  // out or in: staying in is safe, and the story waits
+  function offer(beat) {
+    mode = 'ready';
+    hud.line('', beat ? `The street is quiet for now. ${beat.goal}.`.replace('..', '.') : 'The street is quiet for now. There may be something out there you can use.', 30);
+    return hud.choose('Go outside', 'Stay in', (check) => until(check)).finally(() => hud.line('', '', 0));
+  }
   // Lights out. Something is on the porch and it hunts by sound: the only right move is none.
   async function quietHour() {
     mode = 'quiet';
@@ -698,8 +751,93 @@ export async function createStage(canvas, hud, progress) {
     if (quiet && quiet.left < 9.1) quiet.heard = Math.min(1, quiet.heard + amount);
   }
 
-  function tidy() {
+  // ---------- outside ----------
+  const walk = createWalk({
+    scene,
+    camera,
+    view,
+    hud,
+    night: {
+      until,
+      wait,
+      clearDead,
+      stride,
+      dead: () => dead,
+      health: () => health,
+      spawn: (kind, pioneer) => spawn({ kind, angle: 0, look: Math.floor(Math.random() * 1e6) }, pioneer),
+      groan: (z) => sound.groan(pan(z.at.x, z.at.z), 0.9),
+      bite: (z) => hurt(KINDS[z.counted].bite, pan(z.at.x, z.at.z)),
+      grenade: () => new THREE.Mesh(grenadeMesh.geometry, grenadeLook),
+      fire() {
+        gun.fire();
+        sound.shot();
+        muzzle.intensity = 7;
+      },
+      gain(what) {
+        if (what === 'grenade') hud.grenades(++grenades);
+        else hud.health((health = Math.min(100, health + 25)));
+        hud.line('', what === 'grenade' ? 'One more grenade.' : 'You bind the worst of it.', 1.8);
+      },
+    },
+  });
+  // from the door to the street and back. story: { state, night, tell } from the screens
+  async function goOut(story, bell) {
+    const beat = story && beatFor(story.state(), story.night);
+    hud.dark(true);
+    hud.fighting(false);
+    await wait(0.4);
     clearDead();
+    world.room(false);
+    hud.room(false);
+    mode = 'out';
+    Object.assign(view, { yaw: 0, toYaw: 0, pitch: -0.05, toPitch: -0.05 });
+    torch.intensity = 44;
+    ammo = MAGAZINE;
+    reload = -1;
+    hud.ammo(ammo, false);
+    hud.fighting(true);
+    const chapter = beat ? beat.chapter : Math.floor((story?.state().beat ?? 0) / BEAT_COUNT) * 2;
+    const ending = await walk.out({ beat, bell, chapter, fallen: run.fallen, told: (choice) => story.tell(choice), hint: story.hint() });
+    hud.fighting(false);
+    if (health <= 0) throw new Stopped('turned');
+    mode = 'fight';
+    Object.assign(view, { yaw: 0, toYaw: 0, pitch: -0.05, toPitch: -0.05 });
+    world.follow(0, 0);
+    world.room(room.on);
+    hud.room(room.on);
+    return ending;
+  }
+  // a walk of its own, with no night around it and nothing to lose but the walk
+  async function stroll({ story, fallen, finish }) {
+    await prepare();
+    tidy();
+    run = { result: { hour: 0, survived: false, health: 0, knocks: 0, heads: 0, kills: {} }, roll: Math.random, met: new Map(), fallen: fallen.filter((f) => !f.mine) };
+    gun.finish(finish);
+    world.dress((dressed = buildNight(story.night).weather));
+    sound.weather(dressed);
+    hud.start(MAGAZINE, GRENADES);
+    try {
+      const ending = await goOut(story, 0);
+      return { ending };
+    } catch (reason) {
+      if (!(reason instanceof Stopped)) throw reason;
+      if (reason.message !== 'turned') return null;
+      mode = 'over';
+      turning = 0;
+      sound.turned();
+      hud.turned(true);
+      await wait(2.6);
+      return { fell: true };
+    } finally {
+      hud.stop();
+      hud.dark(false);
+      sound.weather(null);
+    }
+  }
+
+  function tidy() {
+    walk.clearUp();
+    world.follow(0, 0);
     if (visitor) remove(visitor.body);
     for (const g of flying) scene.remove(g.m);
     flying = [];
@@ -724,11 +862,11 @@ export async function createStage(canvas, hud, progress) {
   }
 
   // Plays a whole night. Resolves with what happened, or null if the player left.
-  async function play({ night, seed, fallen, survivors, finish, first }) {
+  async function play({ night, seed, fallen, survivors, finish, first, story }) {
     await prepare();
     tidy();
     const roll = dice(seed + 99);
-    const story = [...STORY_NAMES].sort(() => roll() - 0.5);
+    const neighbours = [...STORY_NAMES].sort(() => roll() - 0.5);
     const result = { hour: 0, survived: false, health: 0, knocks: 0, heads: 0, kills: {} };
     run = {
       night: buildNight(night),
@@ -738,7 +876,7 @@ export async function createStage(canvas, hud, progress) {
       met: new Map(),
       keptOut: [],
       fallen: fallen.filter((f) => !f.mine).sort(() => roll() - 0.5),
-      names: [...survivors.sort(() => roll() - 0.5).slice(0, 2), ...story],
+      names: [...survivors.sort(() => roll() - 0.5).slice(0, 2), ...neighbours],
     };
     gun.finish(finish);
     world.dress((dressed = run.night.weather));
@@ -764,6 +902,12 @@ export async function createStage(canvas, hud, progress) {
           await door(knock);
         }
         if (hour + 1 === QUIET_AFTER) await quietHour();
+        if (OUT_AFTER.includes(hour + 1)) {
+          const next = beatFor(story.state(), story.night);
+          if ((await offer(next)) === 'yes') result.ending = (await goOut(story, 75)) || result.ending;
+          hud.dark(false);
+          if (result.ending) hud.black(false);
+        }
       }
       result.survived = true;
       result.health = health;
@@ -851,8 +995,9 @@ export async function createStage(canvas, hud, progress) {
     let left = 0,
       right = 0;
     for (const z of dead) {
-      if (z.down >= 0) continue;
-      const off = z.angle + view.yaw,
+      if (z.down >= 0 || (z.free && !z.awake)) continue;
+      const round = z.angle + view.yaw,
+        off = Math.atan2(Math.sin(round), Math.cos(round)),
         danger = clamp(1.25 - z.far / 9, 0.12, 1);
       if (off < -wide) left = Math.max(left, danger);
       if (off > wide) right = Math.max(right, danger);
@@ -913,13 +1058,18 @@ export async function createStage(canvas, hud, progress) {
       wanted = atDoor ? 58 : mode === 'home' ? 46 : 62;
     if (camera.fov !== wanted) camera.fov = wanted;
     camera.updateProjectionMatrix();
-    camera.position.set(Math.sin(time * 0.8) * 0.006, EYE_HEIGHT - view.sink + Math.sin(time * 1.6) * 0.006 + (atDoor ? -0.03 : 0), atDoor ? -0.08 : 0);
-    if (room.turning && !atDoor && mode !== 'home') {
+    camera.position.set(walk.me.x + Math.sin(time * 0.8) * 0.006, walk.me.y + EYE_HEIGHT - view.sink + Math.sin(time * 1.6) * 0.006 + walk.bobbing * 0.028 + (atDoor ? -0.03 : 0), walk.me.z + (atDoor ? -0.08 : 0));
+    if (walk.on) {
+      world.follow(walk.me.x, walk.me.z);
+      // a bare wall at arm's length would blind you
+      torch.intensity += ((walk.indoors() ? 9 : 30) - torch.intensity) * follow * 0.4;
+    }
+    if (phoneTurns() && !atDoor && mode !== 'home') {
       view.yaw = room.aim(camera, view.toYaw);
       camera.rotateX(Math.sin(time * 61) * jolt);
       camera.rotateZ(view.roll);
     } else camera.rotation.set(view.pitch + Math.sin(time * 61) * jolt, view.yaw + Math.cos(time * 53) * jolt, view.roll);
-    if (room.on) {
+    if (room.on && mode !== 'out') {
       world.brightness(room.brightness(time));
       hud.beam(aim, mode === 'quiet');
     }
@@ -932,7 +1082,7 @@ export async function createStage(canvas, hud, progress) {
   function tick(step) {
     time += step;
     cooldown -= step;
-    if (mode === 'fight') {
+    if (mode === 'fight' || mode === 'out') {
       if (reload >= 0 && (reload += step / RELOAD_SECONDS) >= 1) {
         reload = -1;
         ammo = MAGAZINE;
@@ -940,6 +1090,7 @@ export async function createStage(canvas, hud, progress) {
       }
       warnSides();
     }
+    walk.tick(step, time);
     if (mode === 'home') {
       crossStreet(step);
     } else {
@@ -990,6 +1141,7 @@ export async function createStage(canvas, hud, progress) {
 
   return {
     play,
+    stroll,
     home,
     leave,
     startReload,
@@ -1026,6 +1178,7 @@ export async function createStage(canvas, hud, progress) {
         quiet: Boolean(quiet),
         guest: visitor?.guest,
         result: run?.result,
+        walk: walk.state(),
       }),
       aimAt(i) {
         const z = dead.filter((d) => d.down < 0)[i];
@@ -1039,6 +1192,11 @@ export async function createStage(canvas, hud, progress) {
         return [((p.x + 1) / 2) * innerWidth, ((1 - p.y) / 2) * innerHeight];
       },
       shoot,
+      to: walk.to,
+      stick: walk.stick,
+      look(yaw) {
+        view.toYaw = view.yaw = yaw;
+      },
     },
   };
 }

@@ -108,8 +108,8 @@ export const mesh = (name) => once(`${name}.bin`, async () => {
   return { geometry, heading: h };
 });
 
-export const street = () => once('street', async () => {
-  const { heading, seek, take } = open(await bytes('street.bin'));
+export const place = (name) => once(`place:${name}`, async () => {
+  const { heading, seek, take } = open(await bytes(`${name}.bin`));
   return heading.map(({ m, v, t, at, big }) => {
     seek(at);
     const geometry = new THREE.BufferGeometry();

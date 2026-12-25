@@ -1,4 +1,4 @@
-# The street outside the door, modelled here: houses, wreck, poles, trees, porch. Shadowing in the corners is baked.
+# The street outside the door and the town round it, modelled here: houses, wreck, poles, trees, porch. Shadowing in the corners is baked.
 import sys
 from paths import OUT, ROOT
 import bpy
@@ -196,8 +196,6 @@ house(-7.6, -22.5, 0.22, 6.2, 3.4, 6.5, 'brick', (0.9, 0.85, 0.8), (0.7, 0.66, 0
 house(0.6, -23.5, -0.03, 7, 5.4, 7, 'siding', (0.8, 0.74, 0.6), (0.9, 0.88, 0.82), (0.5, 0.5, 0.55), ['dark', 'lit', 'boards', 'dark'])
 house(9.4, -22, -0.3, 6.2, 5.2, 6.5, 'siding', (0.5, 0.4, 0.37), (0.8, 0.76, 0.7), (0.55, 0.55, 0.6), ['boards', 'dark', 'dim', 'dim'])
 house(16.8, -16.8, -0.7, 6.4, 3.4, 7, 'brick', (0.72, 0.7, 0.72), (0.8, 0.78, 0.74), (0.5, 0.55, 0.55), ['dim', 'dark'], chimney=False)
-house(-19.5, -7.5, 1.2, 6.4, 5.2, 7, 'brick', (0.8, 0.7, 0.65), (0.75, 0.72, 0.66), (0.6, 0.5, 0.5), ['dark', 'boards', 'dark', 'dark'])
-house(20.5, -6.5, -1.25, 6.4, 5.4, 7, 'siding', (0.52, 0.6, 0.52), (0.82, 0.8, 0.74), (0.55, 0.55, 0.6), ['dark', 'dark', 'lit', 'dark'])
 
 
 # ---------- ground ----------
@@ -440,6 +438,228 @@ box('wood', (1.1, 0.16, 0.03), (0.95, 0.55, -1.24), rot=(-0.65, 0, -0.2), tint=(
 box('roof', (4.4, 0.1, 2.6), (0, 3.05, -0.5), rot=(0, 0.12, 0))
 
 
+# ---------- the rest of the town: only needed by somebody on foot, so it goes in a file of its own ----------
+STREET, M = M, {}
+kept, rng = rng, np.random.default_rng(11)
+DARK, PALE = (0.32, 0.24, 0.2), (0.82, 0.78, 0.7)
+
+house(0, 5.05, np.pi, 7.2, 5.2, 6.4, 'siding', (0.6, 0.57, 0.52), (0.8, 0.77, 0.7), (0.5, 0.5, 0.55), ['boards', 'dim', 'lit', 'dark'], porch=False)
+house(-19.5, 4.2, np.pi - 0.2, 6.4, 5.2, 6.4, 'brick', (0.8, 0.74, 0.7), (0.7, 0.68, 0.62), (0.55, 0.5, 0.5), ['dark', 'boards', 'dark', 'dark'])
+house(19.5, 4.4, np.pi + 0.2, 6.4, 3.4, 6.4, 'siding', (0.55, 0.62, 0.66), (0.8, 0.78, 0.72), (0.5, 0.52, 0.55), ['dark', 'dark'])
+
+house(-31, -4.5, 1.45, 6.4, 5.2, 7, 'brick', (0.8, 0.7, 0.65), (0.75, 0.72, 0.66), (0.6, 0.5, 0.5), ['dark', 'boards', 'dark', 'dark'])
+house(-32, -16, 1.6, 6.4, 5.4, 7, 'siding', (0.52, 0.6, 0.52), (0.82, 0.8, 0.74), (0.55, 0.55, 0.6), ['dark', 'dark', 'lit', 'dark'])
+
+
+def open_house(x, z, wall, tint, trim, roofs, kinds):
+    """A bungalow you can walk into, door towards the road. Returns its frame: front is +z, the doorway is at x 0."""
+    H = At(x, 0, z, np.pi)
+    w, h, d, f = 6.2, 2.85, 6.4, 3.2
+    gap = 0.62
+    side = w / 2 - gap
+    inside = dict(tint=(0.95, 0.86, 0.68), scale=0.35)  # old plaster
+    box('wood', (w, 0.1, d), (0, 0.07, 0), H, tint=(0.62, 0.5, 0.42), grain=1)
+    box('paint', (w, 0.08, d), (0, h, 0), H, tint=(0.5, 0.48, 0.44))
+    for sx in (-1, 1):
+        box(wall, (0.1, h, d), (sx * w / 2, h / 2, 0), H, tint=tint)
+        box('stone', (0.05, h, d - 0.1), (sx * (w / 2 - 0.08), h / 2, 0), H, **inside)
+        box(wall, (side, h, 0.1), (sx * (gap + side / 2), h / 2, f), H, tint=tint)
+        box('stone', (side, h, 0.05), (sx * (gap + side / 2), h / 2, f - 0.08), H, **inside)
+        box('paint', (0.12, 2.3, 0.26), (sx * (gap + 0.03), 1.15, f - 0.02), H, tint=trim, grain=1)
+        box('paint', (0.16, h, 0.16), (sx * w / 2, h / 2, f), H, tint=trim, grain=1)
+    box(wall, (w, h, 0.1), (0, h / 2, -f), H, tint=tint)
+    box('stone', (w - 0.1, h, 0.05), (0, h / 2, -f + 0.08), H, **inside)
+    box(wall, (gap * 2, h - 2.25, 0.1), (0, 2.25 + (h - 2.25) / 2, f), H, tint=tint)
+    box('stone', (gap * 2, h - 2.25, 0.05), (0, 2.25 + (h - 2.25) / 2, f - 0.08), H, **inside)
+    box('paint', (1.5, 0.14, 0.28), (0, 2.3, f - 0.02), H, tint=trim)
+    # the door stands open
+    box('wood', (1.05, 2.1, 0.05), (0, 0, 0), At(*H([(-gap + 0.04, 1.15, f - 0.62)])[0], np.pi + 1.35), tint=DARK, grain=1)
+    rise = 1.5
+    for sz in (f, -f):
+        p = [(-w / 2, h, sz), (w / 2, h, sz), (0, h + rise, sz)]
+        put(wall, H(p), [(0, 0), (w, 0), (w / 2, rise)], [[0, 1, 2]] if sz > 0 else [[2, 1, 0]], tint)
+    long = np.hypot(w / 2 + 0.4, rise * (1 + 0.8 / w))
+    for sx in (-1, 1):
+        box('roof', (long, 0.1, d + 0.8), (sx * (w / 4 + 0.2), h + rise / 2 - 0.05, 0), H, rot=(0, 0, -sx * np.arctan2(rise, w / 2)), tint=roofs)
+    for sx, kind in zip((-1, 1), kinds):
+        window(H, sx * 1.95, 1.55, f + 0.06, 1.1, 1.1, kind, trim)
+    box('stone', (1.6, 0.1, 1.3), (0, 0.06, f + 0.6), H, tint=(0.7, 0.7, 0.7))
+    return H
+
+
+def table(H, x, z, w, d, h=0.76, tint=DARK):
+    box('wood', (w, 0.05, d), (x, h, z), H, tint=tint, grain=1)
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            box('wood', (0.06, h - 0.1, 0.06), (x + sx * (w / 2 - 0.06), (h - 0.1) / 2 + 0.1, z + sz * (d / 2 - 0.06)), H, tint=tint, grain=1)
+
+
+def chair(H, x, z, yaw, down=False):
+    C = At(*H([(x, 0.12, z)])[0], np.pi + yaw)
+    r = (0, -1.5, 0) if down else (0, 0, 0)
+    for size, at in [((0.42, 0.04, 0.42), (0, 0.45, 0)), ((0.42, 0.5, 0.04), (0, 0.75, -0.2))] + [
+        ((0.04, 0.45, 0.04), (sx * 0.18, 0.22, sz * 0.18)) for sx in (-1, 1) for sz in (-1, 1)
+    ]:
+        q = turn([at], *r)[0] + ([0, 0.25, 0.3] if down else [0, 0, 0])
+        box('wood', size, q, C, rot=r, tint=(0.42, 0.32, 0.26), grain=1)
+
+
+def lamp(H, x, y, z):
+    tube('metal', (x, y, z), (x, y + 0.3, z), 0.05, 0.02, 8, where=H, tint=(0.4, 0.34, 0.2))
+    tube('bulb', (x, y + 0.26, z), (x, y + 0.48, z), 0.13, 0.08, 10, where=H)
+
+
+def shelves(H, x, z, length, full):
+    for y in (0.5, 0.95, 1.4, 1.85):
+        box('wood', (0.3, 0.035, length), (x, y, z), H, tint=DARK, grain=1)
+        at = -length / 2 + 0.06
+        while at < length / 2 - 0.1:
+            thick, tall = rng.uniform(0.025, 0.07), rng.uniform(0.2, 0.33)
+            if rng.random() < full:
+                box('paint', (0.2, tall, thick), (x, y + tall / 2 + 0.02, z + at), H, tint=rng.uniform(0.12, 0.6, 3))
+            at += thick + 0.005
+    for s in (-1, 1):
+        box('wood', (0.3, 2.0, 0.04), (x, 1.1, z + s * length / 2), H, tint=DARK, grain=1)
+
+
+# Kamala's: a kitchen, a bed for two, and the cabinet she nursed the street from
+K = open_house(-10.5, 2.4, 'brick', (0.95, 0.85, 0.78), PALE, (0.62, 0.45, 0.4), ['lit', 'dim'])
+table(K, 1.3, -0.9, 1.3, 0.85)
+chair(K, 1.3, -0.2, np.pi)
+chair(K, 0.35, -1.7, 0.5, True)
+lamp(K, 1.7, 0.78, -1.1)
+tube('paint', (1.05, 0.785, -0.75), (1.05, 0.875, -0.75), 0.035, 0.042, 10, where=K, tint=(0.8, 0.78, 0.7))
+box('wood', (1.5, 0.35, 2.05), (-2.1, 0.3, -2.0), K, tint=DARK, grain=1)
+box('paint', (1.42, 0.2, 1.95), (-2.1, 0.55, -1.98), K, tint=(0.62, 0.6, 0.56))
+box('paint', (1.44, 0.06, 1.2), (-2.1, 0.67, -1.62), K, tint=(0.35, 0.13, 0.12))
+for sx in (-0.36, 0.36):
+    box('paint', (0.55, 0.13, 0.35), (-2.1 + sx, 0.7, -2.7), K, tint=PALE)
+box('paint', (1.0, 1.75, 0.4), (1.6, 0.98, -2.9), K, tint=(0.72, 0.74, 0.7))
+box('metal', (0.03, 0.2, 0.03), (1.55, 1.1, -2.68), K, tint=(0.6, 0.6, 0.6))
+box('paint', (0.3, 0.09, 0.02), (1.85, 1.5, -2.69), K, tint=(0.6, 0.08, 0.06))
+box('paint', (0.09, 0.3, 0.02), (1.85, 1.5, -2.69), K, tint=(0.6, 0.08, 0.06))
+box('metal', (0.6, 0.85, 1.9), (2.72, 0.5, 1.3), K, tint=(0.5, 0.5, 0.48))
+box('paint', (1.8, 0.012, 1.3), (-0.2, 0.128, 0.9), K, tint=(0.4, 0.16, 0.12))
+
+# Karki Sir's: books to the ceiling, a blackboard, and a wheelchair nobody needs
+S = open_house(10.5, 2.4, 'siding', (0.5, 0.56, 0.5), (0.75, 0.72, 0.62), (0.45, 0.45, 0.5), ['dim', 'boards'])
+shelves(S, -2.85, -0.9, 3.6, 0.93)
+shelves(S, 2.85, -1.7, 2.4, 0.8)
+box('paint', (2.5, 1.35, 0.05), (0, 1.65, -3.08), S, tint=(0.36, 0.26, 0.18))
+box('rubber', (2.36, 1.2, 0.05), (0, 1.65, -3.06), S, tint=(0.5, 0.62, 0.55))
+for i in range(9):
+    # four strokes and a line through: he counted stairs
+    for k in range(4):
+        box('paint', (0.012, 0.16, 0.01), (-0.95 + (i % 5) * 0.42 + k * 0.05, 1.95 - (i // 5) * 0.36, -3.03), S, rot=(0, 0, rng.normal(0, 0.06)), tint=(0.9, 0.9, 0.86))
+    box('paint', (0.012, 0.26, 0.01), (-0.875 + (i % 5) * 0.42, 1.95 - (i // 5) * 0.36, -3.03), S, rot=(0, 0, 1.15), tint=(0.9, 0.9, 0.86))
+table(S, 0.2, -1.5, 1.6, 0.8)
+lamp(S, 0.75, 0.78, -1.65)
+for i in range(7):
+    box(
+        'paint',
+        (0.21, 0.012 + 0.03 * (i % 3), 0.29),
+        (-0.4 + i * 0.13, 0.8, -1.5 + rng.uniform(-0.2, 0.2)),
+        S,
+        rot=(rng.uniform(-1, 1), 0, 0),
+        tint=PALE if i % 2 else (0.3, 0.2, 0.16),
+    )
+R = At(*S([(1.7, 0.12, 0.9)])[0], np.pi - 0.7)
+for sx in (-0.3, 0.3):
+    ring = [(sx, 0.31 + np.cos(t) * 0.3, np.sin(t) * 0.3) for t in np.linspace(0, 2 * np.pi, 17)]
+    [tube('rubber', a, b, 0.018, sides=5, where=R) for a, b in zip(ring, ring[1:])]
+    [tube('metal', (sx, 0.31, 0), p, 0.004, sides=3, where=R, tint=(0.6, 0.6, 0.6)) for p in ring[::2]]
+    tube('metal', (sx, 0.31, -0.2), (sx, 0.95, -0.28), 0.014, where=R, tint=(0.6, 0.6, 0.6))
+    tube('metal', (sx, 0.68, -0.22), (sx, 0.68, 0.24), 0.016, where=R, tint=(0.6, 0.6, 0.6))
+    tube('metal', (sx, 0.68, 0.22), (sx, 0.12, 0.45), 0.014, where=R, tint=(0.6, 0.6, 0.6))
+box('rubber', (0.56, 0.04, 0.46), (0, 0.48, 0), R, tint=(1.4, 1.4, 1.5))
+box('rubber', (0.56, 0.45, 0.03), (0, 0.75, -0.24), R, rot=(0, -0.12, 0), tint=(1.4, 1.4, 1.5))
+
+
+def wheel(C, x, z, r=0.4):
+    tube('rubber', (x, r, z - 0.13), (x, r, z + 0.13), r, sides=18, where=C)
+    for s in (-1, 1):
+        a = np.linspace(0, 2 * np.pi, 19)[:-1]
+        rim = np.stack([x + np.cos(a) * r, r + np.sin(a) * r, np.full(18, z + s * 0.13)], 1)
+        put(
+            'rubber',
+            C(np.r_[rim, [[x, r, z + s * 0.13]]]),
+            np.r_[np.stack([np.cos(a), np.sin(a)], 1) * 0.3, [[0, 0]]],
+            [[i, (i + 1) % 18, 18] if s > 0 else [(i + 1) % 18, i, 18] for i in range(18)],
+        )
+        tube('metal', (x, r, z + s * 0.12), (x, r, z + s * 0.15), 0.2, 0.16, 12, where=C, tint=(0.5, 0.5, 0.5))
+
+
+# Halden's van, stopped across the west end with its back doors open
+V = At(-19.0, 0, -10.7, 0.45)
+white = (0.78, 0.8, 0.78)
+box('car', (3.4, 0.1, 1.95), (-0.9, 0.62, 0), V, tint=white)
+for sd in (-1, 1):
+    box('car', (3.4, 1.65, 0.06), (-0.9, 1.45, sd * 0.97), V, tint=white)
+    box('paint', (3.4, 0.2, 0.02), (-0.9, 1.15, sd * 1.005), V, tint=(0.1, 0.34, 0.3))
+    box('car', (0.05, 1.6, 0.92), (-2.95, 1.45, sd * 1.32), V, rot=(sd * 0.55, 0, 0), tint=white)
+    box('glass', (0.75, 0.5, 0.03), (1.45, 1.62, sd * 0.95), V)
+    wheel(V, 1.75, sd * 0.86)
+    wheel(V, -1.75, sd * 0.86)
+    box('blink', (0.12, 0.09, 0.3), (0.75, 2.36, sd * 0.45), V)
+    box('metal', (0.05, 0.16, 0.3), (2.72, 0.75, sd * 0.68), V, tint=(0.9, 0.9, 0.85))
+box('car', (3.4, 0.07, 1.98), (-0.9, 2.28, 0), V, tint=white)
+box('car', (0.07, 1.65, 1.9), (0.8, 1.45, 0), V, tint=white)
+box('car', (1.1, 0.75, 1.92), (1.4, 1.0, 0), V, tint=white)
+box('car', (0.8, 0.5, 1.86), (2.3, 0.84, 0), V, tint=white)
+box('glass', (0.05, 0.75, 1.7), (1.98, 1.66, 0), V, rot=(0, 0, 0.42))
+box('car', (1.0, 0.06, 1.86), (1.25, 2.05, 0), V, tint=white)
+box('metal', (2.0, 0.08, 0.6), (-1.3, 0.95, 0.45), V, tint=(0.7, 0.7, 0.7))
+box('paint', (1.9, 0.1, 0.55), (-1.3, 1.04, 0.45), V, tint=(0.75, 0.75, 0.72))
+box('metal', (0.5, 0.9, 0.35), (0.45, 1.12, -0.7), V, tint=(0.5, 0.55, 0.55))
+for i, z in enumerate((-13.6, -12.0, -10.4, -8.8, -7.2)):
+    box('stone', (0.55, 0.85, 1.45), (-23.4, 0.42, z), rot=(rng.normal(0, 0.08), 0, 0), tint=(0.8, 0.8, 0.78))
+for y in (1.25, 1.6):
+    box('tape', (0.03, 0.16, 8), (-23.4, y, -10.4), scale=0.5)
+for z in (-14.4, -10.4, -6.4):
+    box('metal', (0.06, 1.8, 0.06), (-23.4, 0.9, z), tint=(0.5, 0.5, 0.5))
+
+# the school at the east end, its gate chained, and the bus that never left
+for z in (-15.2, -6.6):
+    box('brick', (0.7, 2.7, 0.7), (24.2, 1.35, z), tint=(0.85, 0.72, 0.66))
+    box('stone', (0.86, 0.14, 0.86), (24.2, 2.76, z))
+for z in np.arange(-14.75, -6.95, 0.17):
+    tube('metal', (24.2, 0.1, z), (24.2, 2.25 + 0.3 * np.sin((z + 14.9) / 8.0 * np.pi), z), 0.014, sides=5, tint=(0.24, 0.25, 0.26))
+for y in (0.35, 1.9):
+    box('metal', (0.05, 0.06, 7.9), (24.2, y, -10.9), tint=(0.24, 0.25, 0.26))
+[
+    tube('metal', (24.12, 1.05 + 0.08 * np.sin(k), -11.1 + k * 0.06), (24.12, 1.05 + 0.08 * np.sin(k + 1), -11.04 + k * 0.06), 0.022, sides=5, tint=(0.6, 0.6, 0.55))
+    for k in range(7)
+]
+for z0, z1 in ((-20, -15.6), (-6.2, 0)):
+    box('brick', (0.3, 1.9, z1 - z0), (24.2, 0.95, (z0 + z1) / 2), tint=(0.8, 0.68, 0.62))
+B = At(34, 0, -11, -np.pi / 2)
+box('brick', (24, 8.6, 8), (0, 4.3, 0), B, tint=(0.82, 0.72, 0.66), skip='Y')
+box('stone', (24.4, 0.3, 8.4), (0, 8.7, 0), B, tint=(0.7, 0.7, 0.7))
+box('stone', (24.1, 0.25, 8.1), (0, 4.5, 0), B, tint=(0.75, 0.75, 0.75))
+for i, x in enumerate(np.arange(-10.5, 11, 3)):
+    for y in (2.5, 6.4):
+        window(B, x, y, 4.02, 1.7, 1.7, 'lit' if (i, y) == (5, 6.4) else 'boards' if (i, y) in ((1, 2.5), (4, 2.5)) else 'dark', (0.7, 0.68, 0.6))
+Y = At(17.6, 0, -8.95, np.pi - 0.05)
+sun = (0.72, 0.42, 0.06)
+box('car', (6.2, 1.0, 2.1), (-0.2, 0.95, 0), Y, tint=sun)
+box('car', (6.2, 0.32, 2.1), (-0.2, 2.42, 0), Y, tint=sun)
+box('car', (6.1, 0.1, 1.9), (-0.2, 2.62, 0), Y, tint=sun)
+box('car', (1.0, 0.62, 1.8), (3.35, 0.95, 0), Y, tint=sun)
+box('glass', (6.1, 0.84, 1.98), (-0.2, 1.86, 0), Y, skip='yY')
+for x in np.arange(-3.2, 3.0, 0.88):
+    for sd in (-1, 1):
+        box('car', (0.09, 0.84, 0.05), (x, 1.86, sd * 1.02), Y, tint=sun)
+for sd in (-1, 1):
+    box('rubber', (6.2, 0.09, 0.03), (-0.2, 1.05, sd * 1.06), Y)
+    wheel(Y, 2.1, sd * 0.94, 0.46)
+    wheel(Y, -2.1, sd * 0.94, 0.46)
+    box('blink', (0.05, 0.12, 0.2), (-3.33, 2.4, sd * 0.7), Y)
+    box('tail', (0.05, 0.2, 0.2), (-3.33, 0.95, sd * 0.8), Y)
+picket(-8.0, -5.75, -3.4, -5.75)
+picket(3.4, -5.75, 8.0, -5.75)
+TOWN, M, rng = M, {}, kept
+
+
 # ---------- pictures: colour and bumps for each surface, all repeating ----------
 def tile(p):
     return p
@@ -566,7 +786,7 @@ s = bpy.context.scene
 s.render.engine = 'CYCLES'
 s.cycles.samples = 48
 made = {}
-for mat, items in M.items():
+for mat, items in [(m, i) for m, i in STREET.items()] + [(m + '+', i) for m, i in TOWN.items()]:
     P_, U_, F_, T_ = [], [], [], []
     n = 0
     for p, uv, f, t, sm in items:
@@ -590,36 +810,39 @@ w = bpy.data.worlds.new('w')
 s.world = w
 w.light_settings.distance = 1.6
 s.render.bake.target = 'VERTEX_COLORS'
-index, blob = [], b''
-for mat, (o, P_, U_, F_, T_) in made.items():
-    ao = np.ones(len(P_))
-    if mat not in ('lit', 'dim', 'bulb', 'blink', 'tail', 'line'):
-        bpy.ops.object.select_all(action='DESELECT')
-        o.select_set(True)
-        bpy.context.view_layer.objects.active = o
-        bpy.ops.object.bake(type='AO')
-        a = np.empty(len(P_) * 4)
-        o.data.color_attributes['ao'].data.foreach_get('color', a)
-        ao = np.clip(a.reshape(-1, 4)[:, 0], 0, 1) ** 1.3 * 0.9 + 0.1
-    nn = np.empty(len(P_) * 3)
-    o.data.vertex_normals.foreach_get('vector', nn)
-    nn = nn.reshape(-1, 3)
-    nn = np.stack([nn[:, 0], nn[:, 2], -nn[:, 1]], 1)
-    big = len(P_) > 65535
-    arr = [
-        P_.astype('<f4'),
-        U_.astype('<f4'),
-        (nn * 127).round().astype('i1'),
-        (np.clip(T_ * ao[:, None], 0, 1) * 255).round().astype('u1'),
-        F_.astype('<u4' if big else '<u2'),
-    ]
-    start = len(blob)
-    for a in arr:
-        blob += a.tobytes()
-        blob += b'\0' * (-len(blob) % 4)
-    index.append(dict(m=mat, v=len(P_), t=len(F_), at=start, big=big))
-h = json.dumps(index, separators=(',', ':')).encode()
-h += b' ' * (-(len(h) + 4) % 4)
-open(D + 'street.bin', 'wb').write(len(h).to_bytes(4, 'little') + h + blob)
-print('triangles', sum(i['t'] for i in index), 'bytes', len(blob))
-print({i['m']: i['t'] for i in index})
+for file, mine in (('street', [m for m in made if not m.endswith('+')]), ('town', [m for m in made if m.endswith('+')])):
+    index, blob = [], b''
+    for key in mine:
+        mat = key.rstrip('+')
+        o, P_, U_, F_, T_ = made[key]
+        ao = np.ones(len(P_))
+        if mat not in ('lit', 'dim', 'bulb', 'blink', 'tail', 'line'):
+            bpy.ops.object.select_all(action='DESELECT')
+            o.select_set(True)
+            bpy.context.view_layer.objects.active = o
+            bpy.ops.object.bake(type='AO')
+            a = np.empty(len(P_) * 4)
+            o.data.color_attributes['ao'].data.foreach_get('color', a)
+            ao = np.clip(a.reshape(-1, 4)[:, 0], 0, 1) ** 1.3 * 0.9 + 0.1
+        nn = np.empty(len(P_) * 3)
+        o.data.vertex_normals.foreach_get('vector', nn)
+        nn = nn.reshape(-1, 3)
+        nn = np.stack([nn[:, 0], nn[:, 2], -nn[:, 1]], 1)
+        big = len(P_) > 65535
+        arr = [
+            P_.astype('<f4'),
+            U_.astype('<f4'),
+            (nn * 127).round().astype('i1'),
+            (np.clip(T_ * ao[:, None], 0, 1) * 255).round().astype('u1'),
+            F_.astype('<u4' if big else '<u2'),
+        ]
+        start = len(blob)
+        for a in arr:
+            blob += a.tobytes()
+            blob += b'\0' * (-len(blob) % 4)
+        index.append(dict(m=mat, v=len(P_), t=len(F_), at=start, big=big))
+    h = json.dumps(index, separators=(',', ':')).encode()
+    h += b' ' * (-(len(h) + 4) % 4)
+    open(D + file + '.bin', 'wb').write(len(h).to_bytes(4, 'little') + h + blob)
+    print(file, 'triangles', sum(i['t'] for i in index), 'bytes', len(blob))
+    print({i['m']: i['t'] for i in index})

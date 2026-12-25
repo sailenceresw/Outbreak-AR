@@ -1,0 +1,73 @@
+// What stops you in the street: walls, cars, trees and fences, as seen from above. It matches art/street.py.
+const SOLID = [], ROUND = [];
+// x, z, heading, width, depth; low things block feet but not eyes
+const wall = (x, z, yaw, w, d, low = false) => SOLID.push({ x, z, s: Math.sin(yaw), c: Math.cos(yaw), w: w / 2, d: d / 2, low });
+const round = (x, z, r) => ROUND.push({ x, z, r });
+
+for (const [x, z, yaw, w, d] of [
+  [-15.5, -17.5, 0.62, 6.6, 7], [-7.6, -22.5, 0.22, 6.2, 6.5], [0.6, -23.5, -0.03, 7, 7], [9.4, -22, -0.3, 6.2, 6.5],
+  [16.8, -16.8, -0.7, 6.4, 7],
+  [0, 5.05, 0, 7.2, 6.4], [-19.5, 4.2, -0.2, 6.4, 6.4], [19.5, 4.4, 0.2, 6.4, 6.4],
+]) wall(x, z, yaw, w + 0.2, d + 0.2);
+// the two houses you can go into: back, sides, and a front with a doorway; then what stands inside
+for (const x of [-10.5, 10.5]) {
+  wall(x, 5.6, 0, 6.4, 0.2);
+  for (const side of [-1, 1]) {
+    wall(x + side * 3.1, 2.4, 0, 0.2, 6.4);
+    wall(x + side * 1.86, -0.8, 0, 2.48, 0.2);
+  }
+}
+// both face the road, so their left and right are swapped
+for (const [x, z, w, d] of [[-11.8, 3.3, 1.3, 0.85], [-8.4, 4.4, 1.5, 2.05], [-12.1, 5.3, 1, 0.4], [-13.2, 1.1, 0.6, 1.9], [10.3, 3.9, 1.6, 0.8], [13.35, 3.3, 0.3, 3.6], [7.65, 4.1, 0.3, 2.4], [8.8, 1.5, 0.7, 0.7]]) wall(x, z, 0, w, d, true);
+wall(5.2, -10.4, 0.5, 4.3, 1.8, true);
+wall(-12.5, -12.6, 3.0, 4.3, 1.8, true);
+wall(-19, -10.7, 0.45, 5.6, 2.1);
+wall(17.4, -8.95, -0.05, 7.4, 2.2);
+wall(-7.6, -9.6, 0, 2.7, 0.7, true);
+for (const [x0, x1, z] of [[-19, -11.5, -5.75], [11.5, 19, -5.75], [-24, -11, -16.4], [3.4, 7.5, -16.4], [-8, -3.4, -5.75], [3.4, 8, -5.75]]) wall((x0 + x1) / 2, z, 0, x1 - x0, 0.12, true);
+for (const [x, z] of [[-22, -15.4], [-5.2, -15.4], [12.5, -15.4]]) round(x, z, 0.18);
+for (const [x, z] of [[-9.4, -5], [6.8, -17.6], [11.8, -4.4], [-3.9, -19.2]]) round(x, z, 0.26);
+for (const [x, z] of [[-2.9, -6.6], [-3.9, -7], [5.2, -6.6]]) round(x, z, 0.42);
+round(1.35, -5.55, 0.14);
+// your own porch: you leave it over the rail and come back the same way
+round(0, 0, 1.75);
+
+const EDGE = { left: -22.8, right: 23.7, far: -20, near: 8 };
+
+// moves a point out of everything it is inside of, so feet slide along walls
+export function slide(p, r) {
+  for (const b of SOLID) {
+    const dx = p.x - b.x, dz = p.z - b.z, lx = dx * b.c - dz * b.s, lz = dx * b.s + dz * b.c;
+    const ox = b.w + r - Math.abs(lx), oz = b.d + r - Math.abs(lz);
+    if (ox <= 0 || oz <= 0) continue;
+    const mx = ox < oz ? Math.sign(lx || 1) * ox : 0, mz = ox < oz ? 0 : Math.sign(lz || 1) * oz;
+    p.x += mx * b.c + mz * b.s;
+    p.z += -mx * b.s + mz * b.c;
+  }
+  for (const c of ROUND) {
+    const dx = p.x - c.x, dz = p.z - c.z, away = Math.hypot(dx, dz) || 0.001, over = c.r + r - away;
+    if (over > 0) {
+      p.x += (dx / away) * over;
+      p.z += (dz / away) * over;
+    }
+  }
+  p.x = Math.max(EDGE.left, Math.min(EDGE.right, p.x));
+  p.z = Math.max(EDGE.far, Math.min(EDGE.near, p.z));
+  return p;
+}
+const inside = (x, z) => SOLID.some((b) => !b.low && Math.abs((x - b.x) * b.c - (z - b.z) * b.s) < b.w && Math.abs((x - b.x) * b.s + (z - b.z) * b.c) < b.d);
+export function clear(a, b) {
+  const steps = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 0.15);
+  for (let i = 1; i < steps; i++) if (inside(a.x + ((b.x - a.x) * i) / steps, a.z + ((b.z - a.z) * i) / steps)) return false;
+  return true;
+}
+export const isFree = (p, r = 0.3) => {
+  const q = slide({ x: p.x, z: p.z }, r);
+  return Math.hypot(q.x - p.x, q.z - p.z) < 0.01;
+};
+export const indoors = (p) => p.z > -0.8 && p.z < 5.6 && Math.abs(Math.abs(p.x) - 10.5) < 3.1;
+export const ground = (p) => (indoors(p) ? 0.12 : p.z < -7.4 && p.z > -14.6 ? 0 : 0.1);
+
+// where the dead come from, and where small useful things lie
+export const ARRIVE = [[-21.5, -13.8], [-16.6, -7], [-5.5, 7], [5.5, 7], [13.2, -18.6], [3, -18.4], [-3, -17.8], [21.8, -13.6], [-9.5, -17.4], [15.4, -1.2], [-15.6, -1.4], [21.5, -2.5]].map(([x, z]) => ({ x, z }));
+export const LOOT = [[-9.6, 2.2], [11.6, 1.9], [-19.6, -14], [-14.6, -10.9], [3.2, -12.2], [7.4, -9.3], [19.5, -11], [13.6, -11.2], [-6, -7], [8.7, -7], [0.6, -18.7], [-6.8, -18.2], [-5.5, 1.5], [5.5, 1.5], [15.2, -2]].map(([x, z]) => ({ x, z }));

@@ -63,11 +63,12 @@ export const SIZES = {
   "soldier-n.webp": 46178,
   "soldier.bin": 105661,
   "soldier.webp": 183180,
-  "street.bin": 405063,
+  "street.bin": 373409,
   "student-alive.webp": 147722,
   "student.bin": 72481,
   "student.webp": 127814,
   "suraj-n.webp": 37434,
   "suraj.bin": 92855,
-  "suraj.webp": 261650
+  "suraj.webp": 261650,
+  "town.bin": 303495
 };
