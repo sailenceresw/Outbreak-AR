@@ -68,6 +68,10 @@ public class HomeScreen : MonoBehaviour
 
     // where the picture ends and the menu begins, as a fraction of the width
     const float Split = 0.6f;
+    const float TitleHeight = 236f;
+    const float SupplyWidth = 400f;
+    float titleBottom;
+    bool Wide => root.rect.width > 1500f;
     const float Edge = ScreenLayout.SideMargin, Bottom = 30f;
 
     void Build(Action onPlay, Action onMap, Action onLevels, Action onMissions, Action onShop, Action onDex, Action onEndless, Action onHunt)
@@ -76,23 +80,31 @@ public class HomeScreen : MonoBehaviour
 
         // everything above the picture rises into place together
         page = UIKit.Rect(root, "Page", Vector2.zero, Vector2.one);
-        TMP_Text title = UIKit.Heading(page, template, "OUTBREAK", 128f, TextAlignmentOptions.TopLeft, new Vector2(0f, 1f), new Vector2(Split, 1f));
-        title.rectTransform.offsetMin = new Vector2(Edge, -190f);
-        title.rectTransform.offsetMax = new Vector2(0f, -10f);
-        UIKit.AutoSize(title, 60f);
-        title.textWrappingMode = TextWrappingModes.NoWrap;
-        title.color = new Color(0.93f, 0.17f, 0.11f);
-        title.characterSpacing = 1f;
-        StyleLogo(title);
+        BuildTitle();
         TMP_Text subtitle = UIKit.Text(page, template, "The dead are in your room.", 30f, TextAlignmentOptions.TopLeft, new Vector2(0f, 1f), new Vector2(Split, 1f));
-        subtitle.rectTransform.offsetMin = new Vector2(Edge + 4f, -232f);
-        subtitle.rectTransform.offsetMax = new Vector2(0f, -194f);
+        subtitle.rectTransform.offsetMin = new Vector2(Edge + 4f, -titleBottom - 42f);
+        subtitle.rectTransform.offsetMax = new Vector2(0f, -titleBottom - 4f);
 
         BuildProfile();
         BuildSupply();
         BuildNextLevel(onPlay, onMap, onEndless, onHunt);
         BuildDock(onLevels, onMissions, onShop, onDex);
         UIEnter.Play(gameObject, page);
+    }
+
+    // the game's title, rendered from its own zombie (Assets/Resources/Art/Logo.png)
+    void BuildTitle()
+    {
+        Sprite logo = Resources.Load<Sprite>("Art/Logo");
+        // beside the supply row on a phone, above it on a squarer screen
+        float width = (root.rect.width * Split) - Edge - (Wide ? SupplyWidth + 48f : 20f);
+        width = Mathf.Min(width, TitleHeight * logo.rect.width / logo.rect.height);
+        titleBottom = 8f + (width * logo.rect.height / logo.rect.width);
+        Image title = UIKit.Picture(page, logo, new Vector2(0f, 1f), new Vector2(0f, 1f), Color.white);
+        title.name = "Title";
+        title.rectTransform.pivot = new Vector2(0f, 1f);
+        title.rectTransform.sizeDelta = new Vector2(width, titleBottom - 8f);
+        title.rectTransform.anchoredPosition = new Vector2(Edge - 12f, -8f);
     }
 
     // a burning street at night (rendered in Blender by Tools~/Blender/backdrop.py) with the horde walking at the
@@ -157,11 +169,11 @@ public class HomeScreen : MonoBehaviour
     void BuildSupply()
     {
         // on a squarer screen the title needs the whole row, so these go under it
-        bool wide = root.rect.width > 1400f;
+        bool wide = Wide;
         RectTransform row = UIKit.Rect(page, "Supply", new Vector2(wide ? Split : 0f, 1f), new Vector2(wide ? Split : 0f, 1f));
         row.pivot = new Vector2(wide ? 1f : 0f, 1f);
-        row.sizeDelta = new Vector2(400f, 64f);
-        row.anchoredPosition = wide ? new Vector2(-24f, -26f) : new Vector2(Edge, -252f);
+        row.sizeDelta = new Vector2(SupplyWidth, 64f);
+        row.anchoredPosition = wide ? new Vector2(-24f, -26f) : new Vector2(Edge, -titleBottom - 60f);
 
         RectTransform chip = UIKit.Card(row, "Chip", new Vector2(wide ? 0.32f : 0f, 0f), new Vector2(wide ? 1f : 0.68f, 1f), UIStyle.Panel, UIStyle.Gold);
         UIKit.Picture(chip, UIStyle.Icon("Cache"), new Vector2(0.06f, 0.18f), new Vector2(0.24f, 0.82f), UIStyle.Gold);
@@ -302,13 +314,6 @@ public class HomeScreen : MonoBehaviour
             UIKit.Fill(line.gameObject, UIStyle.Line).raycastTarget = false;
         }
         return tab;
-    }
-
-    // a dark outline, so the red holds against the fire
-    static void StyleLogo(TMP_Text title)
-    {
-        title.outlineWidth = 0.12f;
-        title.outlineColor = new Color32(12, 2, 0, 255);
     }
 
     public void Refresh()
