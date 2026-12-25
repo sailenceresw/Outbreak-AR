@@ -1,5 +1,6 @@
 // Out on foot: walking the street, the dead that roam it, what lies about, and the people you meet.
 // night.js owns the scene and the shooting; this owns everything that only happens outside.
+import { FINISH } from './surface.js';
 import * as THREE from 'three';
 import { Body } from './models.js';
 import { sound } from './sound.js';
@@ -46,7 +47,7 @@ export function createWalk({ scene, camera, view, hud, night }) {
     blending: THREE.AdditiveBlending,
     uniforms: { time: { value: 0 } },
     vertexShader: 'varying vec2 at; void main(){ at = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
-    fragmentShader: 'varying vec2 at; uniform float time; void main(){ float s = 1. - abs(at.x * 2. - 1.); gl_FragColor = vec4(vec3(1.,.6,.3) * s * s * pow(1. - at.y, 1.6) * (.34 + sin(time * 2.4) * .1), 1.); }',
+    fragmentShader: `varying vec2 at; uniform float time; void main(){ float s = 1. - abs(at.x * 2. - 1.); gl_FragColor = vec4(vec3(1.,.6,.3) * s * s * pow(max(1. - at.y, 0.), 1.6) * (.3 + sin(time * 2.4) * .08), 1.);${FINISH} }`,
   });
   const beam = new THREE.PlaneGeometry(0.5, 1.7).translate(0, 0.85, 0);
 

@@ -7,7 +7,8 @@ These scripts turn the Unity game's own files into the small ones in `public/mod
 | `convert.py NAME` | One character from `cast.py`: lighter mesh, twenty-two shared bones, one picture. Townspeople with a `dead` number are given dead skin, wounds and blood |
 | `clips.py` | Motion for all of them, from the Mixamo and Rocketbox clips |
 | `gun.py` | The PT-9M, and hands posed round its grip from MakeHuman's public-domain body |
-| `street.py` | The street, modelled and painted here, with baked shadowing |
+| `street.py` | The street, modelled here, with baked shadowing, and its windows |
+| `surfaces.py` | Paints the road, brick, boards, paint, rust and grass. Run after `street.py` |
 | `grenade.py` | The grenade |
 | `pack.py` | Packs the converted characters for the web |
 | `voices.py` | Speaks every line of the story and writes `public/voice` |

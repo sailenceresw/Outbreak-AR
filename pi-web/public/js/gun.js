@@ -1,6 +1,7 @@
 // The PT-9M in the player's hands: finishes, kick, reload, muzzle flash, and the throwing arm.
 import * as THREE from 'three';
 import { mesh, picture } from './models.js';
+import { FINISH } from './surface.js';
 
 export const FINISHES = {
   steel: { body: '#8d9196', grip: '#1c1815' },
@@ -27,7 +28,7 @@ export async function buildGun() {
       transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending,
       uniforms: { spin: { value: 0 }, power: { value: 0 } },
       vertexShader: 'varying vec2 u; void main(){ u = uv * 2. - 1.; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
-      fragmentShader: 'varying vec2 u; uniform float spin, power; void main(){ float r = length(u), a = atan(u.y,u.x) + spin; float star = pow(abs(cos(a*2.5)), 5.) * .75 + .25; float f = max(0., star - r) * 1.7 + max(0., .3 - r) * 3.; vec3 c = vec3(1.,.66,.3) * f * power + vec3(1.) * max(0.,.18-r) * 4. * power; float seen = clamp(max(c.r, max(c.g, c.b)), 0., 1.); gl_FragColor = vec4(c / max(seen, .001), seen); }',
+      fragmentShader: `varying vec2 u; uniform float spin, power; void main(){ float r = length(u), a = atan(u.y,u.x) + spin; float star = pow(abs(cos(a*2.5)), 5.) * .75 + .25; float f = max(0., star - r) * 1.7 + max(0., .3 - r) * 3.; vec3 c = vec3(1.,.66,.3) * f * power + vec3(1.) * max(0.,.18-r) * 4. * power; float seen = clamp(max(c.r, max(c.g, c.b)), 0., 1.); gl_FragColor = vec4(c / max(seen, .001) * 5., seen);${FINISH} }`,
     }),
   );
   flash.position.set(0, 0.032, -0.23);

@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { dice } from './rules.js';
 import { picture, place } from './models.js';
+import { FINISH, reflections, weathered, wetness } from './surface.js';
 
 const SKIES = {
   fog: { fog: '#28343a', near: '#28343a', high: '#0b1216', density: 0.062, moon: 0.5 },
@@ -12,29 +13,31 @@ const SKIES = {
 };
 
 
-const ROUGH = { asphalt: 0.55, glass: 0.12, car: 0.32, metal: 0.45, stone: 0.85, paint: 0.7 };
-const SOFT = { metal: [0.35, 0.35], grass: [0.55, 0.55], asphalt: [0.6, 0.6] };
-const PLAIN = { car: '#ffffff', rubber: '#0b0b0c', bulb: null, blink: null, tail: null, line: '#8d8a7c', dim: null };
+const ROUGH = { asphalt: 0.72, glass: 0.12, car: 0.32, metal: 0.45, stone: 0.85, paint: 0.7 };
+const SOFT = { metal: [0.7, 0.7] };
+// what the weather has got at, and how
+const WEATHER = { siding: 'wall', brick: 'wall', paint: 'wall', door: 'wall', asphalt: 'ground', stone: 'ground', line: 'ground', car: 'car' };
+const PLAIN = { car: '#ffffff', rubber: '#0b0b0c', bulb: null, blink: null, tail: null, line: '#6f6c60', dim: null };
 
-export async function buildWorld(scene) {
+export async function buildWorld(scene, renderer) {
   const roll = dice(4242);
   const world = new THREE.Group();
   scene.add(world);
-  const glow = { bulb: new THREE.MeshBasicMaterial({ color: '#ffd9a0' }), blink: new THREE.MeshBasicMaterial({ color: '#ff8a1e' }), tail: new THREE.MeshStandardMaterial({ color: '#5a0a06', roughness: 0.3 }) };
-  let wet = null, rust = null;
+  const glow = { bulb: new THREE.MeshBasicMaterial({ color: '#ffd9a0' }), blink: new THREE.MeshBasicMaterial({ color: '#ff8a1e' }), tail: new THREE.MeshStandardMaterial({ color: '#2c0403', roughness: 0.18 }) };
+  let rust = null;
   const bumps = [];
   const build = (parts) => Promise.all(parts.map(async ({ name, geometry }) => {
     let material = glow[name] || made[name];
     if (!material) {
       const lit = name === 'lit' || name === 'dim', bare = name in PLAIN && !lit;
       const map = bare ? null : await picture(`s-${lit ? 'lit' : name}`, { repeat: true });
-      if (lit) material = new THREE.MeshBasicMaterial({ map, color: name === 'dim' ? '#4d443c' : '#ffffff' });
+      if (lit) material = new THREE.MeshBasicMaterial({ map, color: new THREE.Color(name === 'dim' ? '#4d443c' : '#ffffff').multiplyScalar(name === 'dim' ? 1 : 1.9) });
       else {
-        material = new THREE.MeshStandardMaterial({ map, normalScale: new THREE.Vector2(...(SOFT[name] || [1, 1])), vertexColors: true, color: PLAIN[name] || '#ffffff', roughness: ROUGH[name] ?? 0.92, metalness: name === 'car' ? 0.35 : name === 'metal' ? 0.4 : 0 });
+        material = new THREE.MeshStandardMaterial({ map, normalScale: new THREE.Vector2(...(SOFT[name] || [1, 1])), vertexColors: true, color: PLAIN[name] || '#ffffff', roughness: ROUGH[name] ?? 0.92, metalness: name === 'car' ? 0.12 : name === 'metal' ? 0.4 : 0 });
+        if (WEATHER[name]) weathered(material, WEATHER[name], { depth: name === 'asphalt' || name === 'line' ? 1 : 0.35 });
       }
     }
     if (!made[name] && !glow[name] && !(name in PLAIN) && !['lit', 'glass'].includes(name)) bumps.push([name, material]);
-    if (name === 'asphalt') wet = material;
     if (name === 'car') rust = material;
     made[name] = material;
     const m = new THREE.Mesh(geometry, material);
@@ -63,7 +66,7 @@ export async function buildWorld(scene) {
       transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
       uniforms: { strength: { value: 1 } },
       vertexShader: 'varying float h; varying float e; void main(){ h = uv.y; vec3 n = normalize(normalMatrix * normal); vec4 p = modelViewMatrix * vec4(position,1.); e = abs(dot(n, normalize(-p.xyz))); gl_Position = projectionMatrix * p; }',
-      fragmentShader: 'varying float h; varying float e; uniform float strength; void main(){ gl_FragColor = vec4(vec3(1.,.68,.36) * pow(h, 2.2) * pow(e, 1.6) * .17 * strength, 1.); }',
+      fragmentShader: `varying float h; varying float e; uniform float strength; void main(){ gl_FragColor = vec4(vec3(1.,.68,.36) * pow(max(h, 0.), 2.2) * pow(max(e, 0.), 1.6) * .12 * strength, 1.);${FINISH} }`,
     }),
   );
   cone.position.set(LAMP[0], 2.85, LAMP[2]);
@@ -90,7 +93,7 @@ export async function buildWorld(scene) {
           mat2 turn = mat2(.8,.6,-.6,.8);
           float cloud = noise(q) * .42 + noise(turn * q * 2.1 + 3.) * .3 + noise(turn * turn * q * 4.3) * .18 + noise(q * 9.1) * .1;
           float disc = smoothstep(.9988, .9991, a) * (.55 + noise(d.xy * 60.) * .3);
-          c += moon * (vec3(.9,.93,1.) * disc + vec3(.24,.3,.4) * pow(max(a,0.), 90.) + vec3(.05,.07,.11) * pow(max(a,0.), 14.)) * (1. - smoothstep(.35, .95, cloud));
+          c += moon * (vec3(1.7,1.76,1.9) * disc + vec3(.24,.3,.4) * pow(max(a,0.), 90.) + vec3(.05,.07,.11) * pow(max(a,0.), 14.)) * (1. - smoothstep(.35, .95, cloud));
           c *= .7 + cloud * .6;
           c = mix(c, mix(vec3(1.,.5,.22), vec3(.32,.42,.6), smoothstep(0., .4, up)) * (.6 + cloud * .5), dawn);
           gl_FragColor = vec4(c + flash * vec3(.5,.55,.65) * (cloud + .2), 1.);
@@ -102,9 +105,15 @@ export async function buildWorld(scene) {
   scene.add(sky);
 
   const moonlight = new THREE.DirectionalLight('#8fb2dd', 1);
-  moonlight.position.set(6, 9, -15);
   scene.add(moonlight);
-  const fill = new THREE.HemisphereLight('#5f7c96', '#1c1613', 0.55);
+  // the moon never moves, so its shadows are drawn once and kept
+  moonlight.position.set(9, 17, -17);
+  Object.assign(moonlight.shadow.camera, { left: -44, right: 44, top: 34, bottom: -34, near: 1, far: 90 });
+  moonlight.shadow.mapSize.set(2048, 2048);
+  moonlight.shadow.bias = -0.0008;
+  moonlight.shadow.normalBias = 0.06;
+  moonlight.shadow.autoUpdate = false;
+  const fill = new THREE.HemisphereLight('#5f7c96', '#1c1613', 0.3);
   scene.add(fill);
   const fogColour = new THREE.Color(), dawnFog = new THREE.Color('#a9826a');
   scene.fog = new THREE.FogExp2('#000', 0.04);
@@ -122,13 +131,46 @@ export async function buildWorld(scene) {
   rain.frustumCulled = false;
   scene.add(rain);
 
+  // specks of ash that drift past, bright where the torch finds them
+  const SPECKS = 150, speckAt = new Float32Array(SPECKS * 3);
+  for (let i = 0; i < SPECKS * 3; i++) speckAt[i] = roll.between(0, 1);
+  const specks = new THREE.Points(
+    new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(speckAt, 3)),
+    new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      uniforms: { time: { value: 0 }, tall: { value: 800 }, torch: { value: 1 } },
+      vertexShader: `uniform float time, tall, torch; varying float lit;
+        void main(){
+          vec3 room = vec3(7., 3.4, 7.);
+          vec3 p = position * room + vec3(sin(time * .31 + position.y * 40.) * .35 + time * .11, -time * (.05 + position.x * .06), cos(time * .23 + position.z * 40.) * .35);
+          p = mod(p - cameraPosition, room) - room * .5 + cameraPosition;
+          vec4 v = viewMatrix * vec4(p, 1.);
+          float far = max(.05, -v.z);
+          float beam = smoothstep(.46, .1, length(v.xy) / far) * torch;
+          lit = (.03 + beam * .55) * smoothstep(3.5, 2.2, far) * smoothstep(.25, .8, far);
+          gl_PointSize = clamp(tall * .0065 * (.5 + position.z) / far, 1.5, 9.);
+          gl_Position = projectionMatrix * v;
+        }`,
+      fragmentShader: `varying float lit; void main(){ float d = length(gl_PointCoord - .5) * 2.; gl_FragColor = vec4(vec3(1.,.86,.68) * lit * smoothstep(1., .1, d), 1.);${FINISH} }`,
+    }),
+  );
+  specks.frustumCulled = false;
+  scene.add(specks);
+
+  const mirrors = {};
   let look = SKIES.fog, weather = 'fog', dawn = 0, flash = 0, nextFlash = 6, inRoom = false, daylight = 0.5;
   const api = {
     lampOn: true,
+    specks,
+    // moonlight shadows are the first thing a slower phone gives up
+    shadows(on) {
+      moonlight.castShadow = on;
+      moonlight.shadow.needsUpdate = on;
+    },
     // camera mode: the street steps aside, and light follows how bright the real room is (0 to 1)
     room(on) {
       inRoom = on;
-      world.visible = sky.visible = !on;
+      world.visible = sky.visible = specks.visible = !on;
       api.dress(weather);
     },
     brightness(value) {
@@ -143,8 +185,10 @@ export async function buildWorld(scene) {
       sky.material.uniforms.moon.value = look.moon;
       const falling = name === 'rain' || name === 'storm';
       rain.visible = falling && !inRoom;
-      wet.roughness = falling ? 0.22 : 0.6;
+      wetness.value = falling ? 1 : name === 'fog' ? 0.35 : 0;
       api.dawn(0);
+      mirrors[name] ||= reflections(renderer, sky, look);
+      scene.environment = mirrors[name].texture;
     },
     dawn(amount) {
       dawn = amount;
@@ -153,12 +197,15 @@ export async function buildWorld(scene) {
       scene.fog.color.copy(fogColour);
       scene.fog.density = look.density * (1 - amount * 0.35);
       moonlight.color.set('#8fb2dd').lerp(new THREE.Color('#ffb27a'), amount);
-      moonlight.intensity = look.moon * 1.7 + amount * 3;
-      fill.intensity = inRoom ? 0.35 + daylight * 2.6 : 0.5 + amount * 1.5;
+      moonlight.intensity = look.moon * 2.6 + amount * 3;
+      fill.intensity = inRoom ? 0.35 + daylight * 2.6 : 0.3 + amount * 1.5;
       if (inRoom) scene.fog.density = 0.004;
     },
     // the roughness of brick, wood and tar: worth having, not worth waiting for
-    town: async () => build(await place('town')),
+    town: async () => {
+      await build(await place('town'));
+      moonlight.shadow.needsUpdate = moonlight.castShadow;
+    },
     // keeps the sky and the rain round somebody who walks
     follow(x, z) {
       sky.position.set(x, 0, z);
@@ -174,9 +221,11 @@ export async function buildWorld(scene) {
       lamp.intensity = 60 * buzz * (1 - dawn * 0.8);
       far.intensity = api.lampOn ? 40 * (1 - dawn * 0.8) : 0;
       cone.material.uniforms.strength.value = buzz * (1 - dawn);
-      bulbGlow.color.set('#ffcf8a').multiplyScalar(0.15 + buzz * 0.85);
+      scene.environmentIntensity = inRoom ? 0.5 : api.lampOn ? 1 + dawn * 0.4 : 0.3;
+      specks.material.uniforms.time.value = time;
+      bulbGlow.color.set('#ffcf8a').multiplyScalar(0.15 + buzz * 9);
       const on = time % 1.1 < 0.55 && api.lampOn;
-      blinkers.color.set(on ? '#ff9a2e' : '#3a1503');
+      blinkers.color.set(on ? '#ff8a1e' : '#3a1503').multiplyScalar(on ? 5 : 1);
       blink.intensity = on ? 7 : 0;
       if (rain.visible) {
         const p = rainShape.attributes.position.array;
@@ -197,7 +246,7 @@ export async function buildWorld(scene) {
       flash = Math.max(0, flash - step * 2.6);
       const pulse = flash * (Math.sin(flash * 40) > -0.3 ? 1 : 0.2);
       sky.material.uniforms.flash.value = pulse;
-      if (flash > 0) moonlight.intensity = look.moon * 1.7 + pulse * 7;
+      if (flash > 0) moonlight.intensity = look.moon * 2.6 + pulse * 9;
       return struck;
     },
   };

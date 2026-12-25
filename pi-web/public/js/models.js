@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { inflate } from './inflate.js';
 import { SIZES } from './sizes.js';
+import { weathered } from './surface.js';
 
 const PATH = window.outbreakModels || '/models/';
 const fetched = new Map();
@@ -40,7 +41,8 @@ async function download(name) {
   const alive = () => { clearTimeout(timer); timer = setTimeout(() => stop.abort(), STALLED); };
   alive();
   try {
-    const answer = await fetch(`${PATH}${name}`, { signal: stop.signal });
+    // the size in the address lets a phone keep the file for good and still notice a new one
+    const answer = await fetch(`${PATH}${name}${window.outbreakModels ? '' : `?v=${SIZES[name] || 0}`}`, { signal: stop.signal });
     if (!answer.ok) throw new Error(`${name}: ${answer.status}`);
     const reader = answer.body?.getReader(), parts = [];
     if (!reader) return new Uint8Array(await answer.arrayBuffer());
@@ -78,7 +80,7 @@ export const picture = (name, { data = false, repeat = false } = {}) => once(`${
   texture.flipY = false;
   if (!data) texture.colorSpace = THREE.SRGBColorSpace;
   if (repeat) texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
-  texture.anisotropy = 4;
+  texture.anisotropy = 8;
   texture.needsUpdate = true;
   return texture;
 });
@@ -150,7 +152,7 @@ const ready = {};
 const load = (who) => once(`who:${who}`, async () => {
   const c = CAST[who], body = c.body || who;
   const [{ geometry, heading }, map, normalMap] = await Promise.all([mesh(body), picture(c.skin || who), c.plain ? null : picture(`${body}-n`, { data: true })]);
-  const material = new THREE.MeshStandardMaterial({ map, normalMap, roughness: 0.78, metalness: 0, alphaTest: 0.42, color: c.shade || '#ffffff', side: THREE.DoubleSide });
+  const material = weathered(new THREE.MeshStandardMaterial({ map, normalMap, roughness: 0.7, metalness: 0, alphaTest: 0.42, color: c.shade || '#ffffff', side: THREE.DoubleSide }), 'skin');
   const top = heading.low[1] + heading.size[1];
   ready[who] = { ...c, geometry, heading, material, scale: c.tall / top, aligned: {} };
 });

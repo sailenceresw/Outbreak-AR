@@ -5,6 +5,8 @@ import { Body, LOOKS, allFiles, everybody, loadCast, mesh, personFor, picture, w
 import { createRoom } from './room.js';
 import { buildGun } from './gun.js';
 import { buildWorld } from './world.js';
+import { createLens } from './lens.js';
+import { FINISH } from './surface.js';
 import { sound } from './sound.js';
 import { createWalk } from './walk.js';
 import { BEAT_COUNT, beatFor } from './story.js';
@@ -13,7 +15,9 @@ const EYE_HEIGHT = 1.62,
   RAIL = 1.85,
   MAGAZINE = 12,
   RELOAD_SECONDS = 1.15;
-const TURN_LIMIT = 1.12;
+const TURN_LIMIT = 1.12,
+  TORCH = 120,
+  NEAR = 1.5;
 // after these hours the street is quiet enough to go out
 const OUT_AFTER = [1, 3];
 const STREET_FILES = allFiles.filter((name) => /^(street\.bin|s-.*)$/.test(name) && !name.endsWith('-n.webp'));
@@ -27,20 +31,58 @@ class Stopped extends Error {}
 
 const clamp = (v, low, high) => Math.max(low, Math.min(high, v));
 
+// how much each phone is asked to draw, best first; a slow one is moved down and the choice is remembered
+const LEVELS = [
+  { ratio: 1.75, samples: 4, moon: true, shadow: true },
+  { ratio: 1.35, samples: 4, moon: true, shadow: true },
+  { ratio: 1.15, samples: 2, moon: false, shadow: true },
+  { ratio: 1, samples: 0, moon: false, shadow: false },
+  { ratio: 0.75, samples: 0, moon: false, shadow: false },
+];
+const KEPT = 'knocks.look';
+function startLevel() {
+  try {
+    return clamp(Number(localStorage.getItem(KEPT)) || 0, 0, LEVELS.length - 1);
+  } catch {
+    return 0;
+  }
+}
+function keepLevel(level) {
+  try {
+    localStorage.setItem(KEPT, level);
+  } catch {
+    /* a private window forgets, and measures again next time */
+  }
+}
+
+// the ring and the hot middle a real torch throws
+function beamPicture() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 256;
+  const ink = c.getContext('2d'), glow = ink.createRadialGradient(128, 128, 0, 128, 128, 128);
+  for (const [at, v] of [[0, 255], [0.16, 236], [0.3, 160], [0.46, 122], [0.6, 128], [0.68, 104], [0.86, 52], [1, 0]]) glow.addColorStop(at, `rgb(${v},${Math.round(v * 0.97)},${Math.round(v * 0.9)})`);
+  ink.fillStyle = glow;
+  ink.fillRect(0, 0, 256, 256);
+  const picture = new THREE.CanvasTexture(c);
+  return picture;
+}
+
 export async function createStage(canvas, hud, progress) {
   // see-through, so the camera picture can lie behind it
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: true, powerPreference: 'high-performance' });
   renderer.setClearColor(0, 0);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.3;
+  renderer.toneMappingExposure = 1.45;
   renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  const lens = createLens(renderer);
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(62, 1, 0.04, 90);
   camera.rotation.order = 'YXZ';
   scene.add(camera);
   // the title needs only the street; the people, the gun and the grenade arrive while the player reads
   const seen = watch(STREET_FILES, progress);
-  const world = await buildWorld(scene).finally(seen);
+  const world = await buildWorld(scene, renderer).finally(seen);
   let gun = null,
     grenadeMesh = null,
     everything = null;
@@ -51,6 +93,8 @@ export async function createStage(canvas, hud, progress) {
     grenadeMesh = bomb;
     grenadeLook.map = paint;
     grenadeLook.needsUpdate = true;
+    // unseen until it has been placed, or it fills the screen for a frame
+    made.root.visible = false;
     camera.add(made.root);
     gun = made;
   }
@@ -71,16 +115,17 @@ export async function createStage(canvas, hud, progress) {
     vertexShader: 'varying vec2 at; void main(){ at = uv * 2. - 1.; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
     fragmentShader: 'varying vec2 at; void main(){ gl_FragColor = vec4(0., 0., 0., .72 * pow(max(0., 1. - length(at)), 1.3)); }',
   });
-  const eyeshine = new THREE.MeshBasicMaterial({ color: '#ffe0b0' });
+  const eyeshine = new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffd9a0').multiplyScalar(5) });
 
-  const torch = new THREE.SpotLight('#ffe6c0', 44, 34, 0.44, 0.75, 1.15);
+  const torch = new THREE.SpotLight('#ffe9cc', TORCH, 40, 0.5, 0.6, 1.1);
   torch.castShadow = true;
-  torch.shadow.mapSize.set(512, 512);
+  torch.shadow.mapSize.set(1024, 1024);
+  torch.map = beamPicture();
   torch.shadow.camera.near = 0.6;
   torch.shadow.bias = -0.002;
   torch.position.set(0.42, 0.2, 0.1);
   camera.add(torch, torch.target);
-  const near = new THREE.PointLight('#ffdcb0', 0.6, 5, 1.4);
+  const near = new THREE.PointLight('#ffe2c0', NEAR, 6, 1.2);
   camera.add(near);
   const muzzle = new THREE.PointLight('#ffb35c', 0, 14, 1.5);
   muzzle.position.set(0, -0.05, -0.7);
@@ -111,7 +156,7 @@ export async function createStage(canvas, hud, progress) {
       uniforms: { scale: { value: 500 } },
       vertexShader:
         'attribute vec4 tint; attribute float size; uniform float scale; varying vec4 c; void main(){ c = tint; vec4 p = modelViewMatrix * vec4(position,1.); gl_PointSize = size * scale / max(.2,-p.z); gl_Position = projectionMatrix * p; }',
-      fragmentShader: 'varying vec4 c; void main(){ float d = length(gl_PointCoord - .5) * 2.; gl_FragColor = vec4(c.rgb, c.a * smoothstep(1., .2, d)); }',
+      fragmentShader: `varying vec4 c; void main(){ float d = length(gl_PointCoord - .5) * 2.; gl_FragColor = vec4(c.rgb, c.a * smoothstep(1., .2, d));${FINISH} }`,
     }),
   );
   dotCloud.frustumCulled = false;
@@ -138,8 +183,8 @@ export async function createStage(canvas, hud, progress) {
     });
     for (const name of ['position', 'tint', 'size']) dotShape.attributes[name].needsUpdate = true;
   }
-  const BLOOD = [0.2, 0.012, 0.008],
-    MIST = [0.75, 0.8, 0.85];
+  const BLOOD = [0.05, 0.002, 0.0015],
+    MIST = [0.2, 0.22, 0.26];
   const spatter = (where, count, force) => {
     for (let i = 0; i < count; i++)
       dot(
@@ -260,8 +305,8 @@ export async function createStage(canvas, hud, progress) {
       body.root.add(z.tag);
       if (pioneer.id) run.met.set(pioneer.id, pioneer);
     }
-    // a real floor can't catch a drawn shadow, so in the player's room each body brings its own
-    if (room.on) {
+    // every body darkens the ground it stands on; in the player's own room it is the only shadow there is
+    {
       const pool = new THREE.Mesh(poolShape, poolLook);
       pool.position.y = 0.01;
       pool.scale.setScalar(1 / body.root.scale.x);
@@ -492,7 +537,7 @@ export async function createStage(canvas, hud, progress) {
         1,
       );
     for (let i = 0; i < 12; i++)
-      dot(at, new THREE.Vector3((Math.random() - 0.5) * 1.5, 0.6 + Math.random(), (Math.random() - 0.5) * 1.5), 0.6, 1.6 + Math.random(), [0.13, 0.12, 0.12], 0.4, 0, 2.2);
+      dot(at, new THREE.Vector3((Math.random() - 0.5) * 1.5, 0.6 + Math.random(), (Math.random() - 0.5) * 1.5), 0.6, 1.6 + Math.random(), [0.02, 0.018, 0.018], 0.4, 0, 2.2);
     for (const z of dead) {
       if (z.down >= 0) continue;
       const away = z.body.root.position.distanceTo(at);
@@ -687,8 +732,8 @@ export async function createStage(canvas, hud, progress) {
     world.room(room.on);
     hud.room(room.on);
     porchLight.intensity = 0;
-    torch.intensity = 44;
-    near.intensity = 0.6;
+    torch.intensity = TORCH;
+    near.intensity = NEAR;
     if (open && guest.alive) {
       health = Math.min(100, health + 35);
       hud.health(health);
@@ -743,8 +788,8 @@ export async function createStage(canvas, hud, progress) {
     } else hud.line('', 'It moved on.', 2.5);
     await wait(1.6);
     world.lampOn = true;
-    torch.intensity = 44;
-    near.intensity = 0.6;
+    torch.intensity = TORCH;
+    near.intensity = NEAR;
     if (health <= 0) throw new Stopped('turned');
   }
   function disturb(amount) {
@@ -791,7 +836,7 @@ export async function createStage(canvas, hud, progress) {
     hud.room(false);
     mode = 'out';
     Object.assign(view, { yaw: 0, toYaw: 0, pitch: -0.05, toPitch: -0.05 });
-    torch.intensity = 44;
+    torch.intensity = TORCH;
     ammo = MAGAZINE;
     reload = -1;
     hud.ammo(ammo, false);
@@ -854,8 +899,8 @@ export async function createStage(canvas, hud, progress) {
     room.recentre();
     world.lampOn = true;
     porchLight.intensity = 0;
-    torch.intensity = 44;
-    near.intensity = 0.6;
+    torch.intensity = TORCH;
+    near.intensity = NEAR;
     world.dress(dressed);
     world.room(false);
     hud.room(false);
@@ -950,6 +995,7 @@ export async function createStage(canvas, hud, progress) {
     view.pitch = view.toPitch = -0.2;
     dressed = weather;
     world.dress(weather);
+    near.intensity = 0.5;
     run = { met: new Map(), roll: Math.random };
     const here = (visit += 1);
     loadCast(ON_TITLE.map(([look]) => LOOKS.walker[look])).then(
@@ -966,13 +1012,18 @@ export async function createStage(canvas, hud, progress) {
   // ---------- every frame ----------
   let slow = 0,
     counted = 0,
-    level = 0;
-  const ratios = [Math.min(devicePixelRatio, 1.75), Math.min(devicePixelRatio, 1.25), 1, 0.75];
+    patience = 2,
+    level = startLevel();
   function size() {
-    renderer.setPixelRatio(ratios[level]);
+    const { ratio, samples, moon, shadow } = LEVELS[level], dots = Math.min(devicePixelRatio, ratio);
+    renderer.setPixelRatio(dots);
     renderer.setSize(innerWidth, innerHeight, false);
+    lens.size(canvas.width, canvas.height, samples);
+    world.shadows(moon);
+    torch.castShadow = shadow;
+    world.specks.material.uniforms.tall.value = canvas.height;
     camera.aspect = innerWidth / innerHeight;
-    dotCloud.material.uniforms.scale.value = innerHeight * ratios[level] * 0.8;
+    dotCloud.material.uniforms.scale.value = innerHeight * dots * 0.8;
   }
   addEventListener('resize', size);
   size();
@@ -981,10 +1032,14 @@ export async function createStage(canvas, hud, progress) {
     if (step > 0.25) return;
     slow += step;
     if (++counted < 75) return;
-    if (slow / counted > 1 / 36 && level < 3) {
+    // one bad stretch is a phone doing something else; two in a row is a phone that needs help
+    if (slow / counted > 1 / 36) patience--;
+    else patience = 2;
+    if (!patience && level < LEVELS.length - 1) {
       level++;
-      torch.castShadow = level < 2;
+      patience = 2;
       size();
+      keepLevel(level);
     }
     slow = counted = 0;
   }
@@ -1061,8 +1116,6 @@ export async function createStage(canvas, hud, progress) {
     camera.position.set(walk.me.x + Math.sin(time * 0.8) * 0.006, walk.me.y + EYE_HEIGHT - view.sink + Math.sin(time * 1.6) * 0.006 + walk.bobbing * 0.028 + (atDoor ? -0.03 : 0), walk.me.z + (atDoor ? -0.08 : 0));
     if (walk.on) {
       world.follow(walk.me.x, walk.me.z);
-      // a bare wall at arm's length would blind you
-      torch.intensity += ((walk.indoors() ? 9 : 30) - torch.intensity) * follow * 0.4;
     }
     if (phoneTurns() && !atDoor && mode !== 'home') {
       view.yaw = room.aim(camera, view.toYaw);
@@ -1072,6 +1125,12 @@ export async function createStage(canvas, hud, progress) {
     if (room.on && mode !== 'out') {
       world.brightness(room.brightness(time));
       hud.beam(aim, mode === 'quiet');
+    }
+    // eyes adapt: a pale face or a bare wall at arm's length would be nothing but glare
+    if (mode === 'fight' || mode === 'out' || mode === 'home') {
+      const closest = dead.reduce((low, z) => (z.down < 0 ? Math.min(low, z.far) : low), 9);
+      const full = walk.on ? (walk.indoors() ? 0.22 : 0.85) : 1;
+      torch.intensity += (TORCH * Math.min(full, clamp((closest - 0.6) / 8, 0.1, 1)) - torch.intensity) * follow * 0.4;
     }
     // the torch leans towards the last place you touched
     torch.target.position.lerp(spot.set(aim.x * 1.6, aim.y * 2 - 0.1, -6), follow * 0.5);
@@ -1128,13 +1187,14 @@ export async function createStage(canvas, hud, progress) {
       else sleepers.push(s);
     }
   }
+  const draw = () => lens.draw(scene, camera, { time, hurt: run?.result ? clamp(1 - health / 45, 0, 1) : 0, through: room.on && mode !== 'out' });
   function loop(now) {
     frame = requestAnimationFrame(loop);
     const real = (now - last) / 1000;
     last = now;
     if (paused || document.hidden) return;
     tick(Math.min(real, 0.05));
-    renderer.render(scene, camera);
+    draw();
     keepUp(real);
   }
   frame = requestAnimationFrame(loop);
@@ -1161,9 +1221,7 @@ export async function createStage(canvas, hud, progress) {
       step(seconds) {
         tick(seconds);
       },
-      draw() {
-        renderer.render(scene, camera);
-      },
+      draw,
       state: () => ({
         mode,
         health,

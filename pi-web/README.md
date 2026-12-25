@@ -5,7 +5,7 @@ The Pi Browser edition of [Outbreak AR](../README.md), made for the Pi Next hack
 <p align="center">
   <img src="docs/home.jpg" alt="The title screen, with the street seen through a peephole" width="190">
   <img src="docs/choice.jpg" alt="Kamala in her kitchen, and the choice to bring her home or leave her" width="190">
-  <img src="docs/walk.jpg" alt="Walking to the school while the dead step aside" width="190">
+  <img src="docs/walk.jpg" alt="Out on the street at night, with one of the dead at arm's length" width="190">
   <img src="docs/fallen.jpg" alt="A fallen player walking at the door with their name and last words" width="190">
   <img src="docs/knock.jpg" alt="Somebody at the door, seen through the peephole" width="190">
   <img src="docs/room.jpg" alt="Camera mode: a zombie standing in a room behind the player's gun" width="190">

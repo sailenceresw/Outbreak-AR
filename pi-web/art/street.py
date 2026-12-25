@@ -660,11 +660,7 @@ picket(3.4, -5.75, 8.0, -5.75)
 TOWN, M, rng = M, {}, kept
 
 
-# ---------- pictures: colour and bumps for each surface, all repeating ----------
-def tile(p):
-    return p
-
-
+# ---------- pictures of the windows; surfaces.py paints everything else ----------
 def wrap(scale, seed, n=512, oct=4, sx=1, sy=1):  # noise that repeats, by blending across the edge
     y, x = np.mgrid[0:n, 0:n] / n
     f = lambda u, v: fbm(np.stack([u * sx, v * sy, np.full_like(u, seed * 3.3)], -1), scale, seed, oct)
@@ -686,82 +682,7 @@ def save(name, col, high, strength=2.0, rough=None):
 y, x = np.mgrid[0:512, 0:512] / 512
 g = lambda v, c: np.array(c) * v[..., None]
 mixc = lambda a, b, k: a + (np.array(b) - a) * np.clip(k, 0, 1)[..., None]
-n1, n2, n3 = wrap(5, 1), wrap(18, 2), wrap(70, 3, oct=3)
-streak = wrap(3, 4, sx=1, sy=14)
-drip = wrap(10, 5, sx=2.4, sy=0.35)
-b = (y * 8) % 1
-lap = ease(0, 0.1, b)
-h = lap * 0.5 + b * 0.3
-c = g(0.62 + n2 * 0.3, (1, 0.98, 0.94))
-c = c * (0.55 + 0.45 * lap)[..., None]
-c = mixc(c, (0.23, 0.18, 0.14), ease(0.6, 0.7, n1 * 0.6 + n3 * 0.45))
-c = mixc(c, (0.16, 0.13, 0.1), ease(0.52, 0.8, drip) * 0.7)
-save('siding', c, h + n3 * 0.1 - ease(0.6, 0.7, n1 * 0.6 + n3 * 0.45) * 0.12)
-row = np.floor(y * 12)
-bx = (x * 6 + (row % 2) * 0.5) % 1
-by = (y * 12) % 1
-idn = noise(np.stack([np.floor(x * 6 + (row % 2) * 0.5) % 6, row, row * 0], -1) * 1.0, 1.0, 9)
-mortar = 1 - ease(0.02, 0.07, bx) * ease(1, 0.95, bx) * ease(0.05, 0.14, by) * ease(1, 0.92, by)
-c = g(0.55 + idn * 0.5, (0.55, 0.3, 0.23)) * (0.65 + n3 * 0.6)[..., None]
-c = mixc(c, (0.42, 0.39, 0.35), mortar)
-c = mixc(c, (0.09, 0.08, 0.07), ease(0.5, 0.75, drip) * 0.75)
-save('brick', c, (1 - mortar) * 0.6 + n3 * 0.35)
-row = np.floor(y * 10)
-bx = (x * 8 + (row % 2) * 0.5 + 0) % 1
-by = (y * 10) % 1
-idn = noise(np.stack([np.floor(x * 8 + (row % 2) * 0.5) % 8, row, row * 0 + 4], -1), 1.0, 5)
-gap = 1 - ease(0, 0.05, bx) * ease(1, 0.95, bx) * ease(0, 0.12, by)
-c = g(0.32 + idn * 0.3 + n3 * 0.22, (0.9, 0.88, 0.92))
-c = c * (1 - gap * 0.7)[..., None]
-c = mixc(c, (0.2, 0.25, 0.12), ease(0.6, 0.75, n1) * 0.8)
-save('roof', c, by * -0.5 + (1 - gap) * 0.4 + n3 * 0.25)
-grainy = wrap(4, 11, sx=1, sy=22, oct=5)
-ring_ = 0.5 + 0.5 * np.cos((wrap(1.6, 12, sx=1, sy=6) - 0.5) * 70)
-c = g(0.32 + grainy * 0.45 + ring_ * 0.12, (0.78, 0.62, 0.47))
-c = mixc(c, (0.12, 0.09, 0.07), ease(0.55, 0.75, n1) * 0.6)
-save('wood', c, grainy * 0.6 + ring_ * 0.25)
-peel = ease(0.56, 0.62, n1 * 0.55 + n3 * 0.35 + grainy * 0.15)
-c = g(0.74 + n2 * 0.22, (1, 0.99, 0.95))
-c = mixc(c, (0.34, 0.27, 0.2), peel)
-c = mixc(c, (0.2, 0.17, 0.13), ease(0.5, 0.8, wrap(9, 13, sx=0.6, sy=2)) * 0.55)
-save('paint', c, (1 - peel) * 0.35 + grainy * peel * 0.5 + n3 * 0.1)
-ra = wrap(3, 21, oct=5)
-crack = ease(0.984, 0.999, 1 - np.abs(wrap(4.5, 22, oct=3) * 2 - 1))
-patch = ease(0.6, 0.62, wrap(2.2, 23, oct=2))
-c = g(0.17 + n3 * 0.2 + n2 * 0.09, (1, 1, 1.03))
-c = c * (1 - patch * 0.3)[..., None]
-c = c * (1 - crack * 0.8)[..., None]
-c = mixc(c, (0.05, 0.05, 0.055), ease(0.55, 0.75, ra) * 0.6)
-save('asphalt', c, n3 * 0.8 - crack * 1.2 + patch * 0.1, 1.6)
-joint = np.minimum.reduce([ease(0, 0.012, x), ease(1, 0.988, x), ease(0, 0.012, y), ease(1, 0.988, y)])
-c = g(0.36 + n3 * 0.2 + n2 * 0.16, (1, 0.98, 0.94))
-c = c * (0.35 + 0.65 * joint)[..., None]
-c = mixc(c, (0.12, 0.13, 0.09), ease(0.54, 0.75, n1) * 0.75)
-c = c * (1 - crack * 0.6)[..., None]
-save('stone', c, joint * 0.7 + n3 * 0.3 - crack * 0.7)
-blade = wrap(34, 31, oct=3, sx=1.6, sy=0.6)
-c = g(0.2 + blade * 0.5, (0.5, 0.55, 0.28))
-c = mixc(c, (0.24, 0.18, 0.12), ease(0.42, 0.62, n1 * 0.6 + blade * 0.3))
-c = c * (0.55 + n3 * 0.7)[..., None]
-save('grass', c, blade * 1.1 + n3 * 0.4)
-ru = ease(0.52, 0.68, n1 * 0.6 + n3 * 0.4)
-c = g(0.62 + n3 * 0.2, (1, 1, 1))
-c = mixc(c, (0.34, 0.18, 0.1), ru)
-c = mixc(c, (0.12, 0.1, 0.09), ease(0.55, 0.8, drip) * 0.5)
-save('metal', c, n3 * 0.25 + ru * 0.35)
-ba = 1 - np.abs(wrap(6, 41, sx=3.2, sy=0.7, oct=4) * 2 - 1)
-c = g(0.14 + ba * 0.3, (0.95, 0.85, 0.75))
-save('bark', c, ba * 1.4)
-# door: four panels, handle, letterbox
-px = lambda a, b_, c_, d_: ease(a, a + 0.012, x) * ease(b_, b_ - 0.012, x) * ease(c_, c_ + 0.008, 1 - y) * ease(d_, d_ - 0.008, 1 - y)
-pan = sum(px(*q) for q in ((0.13, 0.46, 0.08, 0.42), (0.54, 0.87, 0.08, 0.42), (0.13, 0.46, 0.52, 0.93), (0.54, 0.87, 0.52, 0.93)))
-c = g(0.55 + n2 * 0.2, (0.75, 0.62, 0.55))
-c = c * (1 - pan * 0.22 - (pan > 0.02) * (pan < 0.9) * 0.4)[..., None]
-c = mixc(c, (0.12, 0.09, 0.08), ease(0.5, 0.75, drip) * 0.6)
-knob = np.hypot(x - 0.91, (1 - y - 0.47) * 2.1) < 0.03
-c[knob] = (0.75, 0.6, 0.3)
-c = mixc(c, (0.55, 0.45, 0.25), px(0.38, 0.62, 0.455, 0.49))
-save('door', c, -pan * 0.6 + n3 * 0.1)
+n1, n2 = wrap(5, 1), wrap(18, 2)
 # windows at night: dirty glass, and warm rooms with curtains and somebody's shelves
 c = g(0.05 + n1 * 0.05, (0.8, 1, 1.15))
 c = mixc(c, (0.18, 0.19, 0.18), ease(0.45, 0.8, n2) * 0.35)
@@ -776,9 +697,6 @@ c = c * (1 - shelf * 0.7)[..., None]
 c = mixc(c, (0.62, 0.3, 0.12), cur * (0.65 + 0.35 * fold))
 c = c * (0.75 + n2 * 0.4)[..., None]
 save('lit', c, n2 * 0)
-stripe = (x + y) * 6 % 1 < 0.5
-c = np.where(stripe[..., None], (0.85, 0.62, 0.1), (0.08, 0.07, 0.06)) * (0.6 + n2 * 0.6)[..., None]
-save('tape', c, n3 * 0.1)
 
 # ---------- one mesh per surface, corners darkened by a Blender bake ----------
 bpy.ops.wm.read_factory_settings(use_empty=True)
