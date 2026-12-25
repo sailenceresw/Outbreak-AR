@@ -709,7 +709,7 @@ export async function createStage(canvas, hud, progress) {
   // out or in: staying in is safe, and the story waits
   function offer(beat) {
     mode = 'ready';
-    hud.line('', beat ? `The street is quiet for now. ${beat.goal}.`.replace('..', '.') : 'The street is quiet for now. There may be something out there you can use.', 30);
+    hud.line('', beat ? `The street is quiet for now. ${beat.goal}${beat.goal.endsWith('.') ? '' : '.'}` : 'The street is quiet for now. There may be something out there you can use.', 30);
     return hud.choose('Go outside', 'Stay in', (check) => until(check)).finally(() => hud.line('', '', 0));
   }
   // Lights out. Something is on the porch and it hunts by sound: the only right move is none.
