@@ -1,26 +1,40 @@
 // The live server on Vercel. vercel.json sends /api/*, /pinet/meta and /validation-key.txt here.
+import { createHash } from 'node:crypto';
 import { nodeHandler } from '../server/node.js';
 import { piPlatform } from '../server/pi-platform.js';
 import { supabaseStore } from '../server/store-supabase.js';
 
-const need = (name) => {
-  if (!process.env[name]) throw new Error(`Set ${name} in the project's environment variables`);
-  return process.env[name];
-};
+const env = process.env;
+const NEEDED = ['PI_API_KEY', 'SUPABASE_URL', 'SUPABASE_SECRET_KEY'];
+// signs the players' sessions. Made from the two keys only this server has, unless one is given
+const secret = () => env.SESSION_SECRET || createHash('sha256').update(`session|${env.PI_API_KEY}|${env.SUPABASE_SECRET_KEY}`).digest('hex');
+const site = env.SITE_URL || (env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${env.VERCEL_PROJECT_PRODUCTION_URL}` : '');
+
+function json(res, status, body) {
+  res.statusCode = status;
+  res.setHeader('content-type', 'application/json; charset=utf-8');
+  res.setHeader('cache-control', 'no-store');
+  res.end(JSON.stringify(body));
+}
 
 let handler;
 export default (req, res) => {
+  const path = req.url.split('?')[0];
   // Pi asks for the key before anything else is set up, so it is answered on its own
-  if (req.url.split('?')[0] === '/validation-key.txt') {
-    res.statusCode = process.env.PI_VALIDATION_KEY ? 200 : 404;
+  if (path === '/validation-key.txt') {
+    res.statusCode = env.PI_VALIDATION_KEY ? 200 : 404;
     res.setHeader('content-type', 'text/plain; charset=utf-8');
-    return res.end(process.env.PI_VALIDATION_KEY || '');
+    return res.end((env.PI_VALIDATION_KEY || '').trim());
   }
+  const missing = NEEDED.filter((name) => !env[name]);
+  // which settings are still to be made: names only, never values
+  if (path === '/api/setup') return json(res, 200, { ready: !missing.length, missing, validationKey: Boolean(env.PI_VALIDATION_KEY) });
+  if (missing.length) return json(res, 503, { error: 'Sign-in is not switched on yet. Practice nights work.' });
   handler ||= nodeHandler({
-    store: supabaseStore({ url: need('SUPABASE_URL'), key: need('SUPABASE_SECRET_KEY') }),
-    pi: piPlatform({ apiKey: need('PI_API_KEY') }),
-    secret: need('SESSION_SECRET'),
-    site: { url: process.env.SITE_URL || '' },
+    store: supabaseStore({ url: env.SUPABASE_URL.trim(), key: env.SUPABASE_SECRET_KEY.trim() }),
+    pi: piPlatform({ apiKey: env.PI_API_KEY.trim() }),
+    secret: secret(),
+    site: { url: site },
   });
   return handler(req, res);
 };

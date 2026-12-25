@@ -18,7 +18,7 @@ const page = readFileSync(join(site, 'index.html'), 'utf8')
   .replace(/ {2}<script[\s\S]*?<\/script>\n/g, '')
   .replace('</title>', '</title>\n  <meta name="claude:search" content="Outbreak: Three Knocks, a playable first-person zombie survival game for phones. Hold a door from midnight to dawn: drag to look, tap to shoot, and decide whether to open when somebody knocks. Dark 3D street, bone-coloured buttons, peephole view.">')
   .replace('</head>', () => `<style>${css}.legal{display:none}</style>\n</head>`)
-  .replace('</body>', `<script>window.outbreakModels = 'models/';</script>
+  .replace('</body>', `<script>window.outbreakModels = 'models/'; window.outbreakVoices = 'voice/';</script>
 <script type="module" src="preview.js"></script>
 <script type="module" src="game.js" onerror="document.getElementById('wait').textContent = 'The game did not arrive. Check your signal, then close and open it again.'"></script>
 </body>`);
@@ -27,4 +27,4 @@ mkdirSync(out, { recursive: true });
 writeFileSync(join(out, 'index.html'), inline(page));
 writeFileSync(join(out, 'preview.js'), pack(join(here, 'preview.js')));
 writeFileSync(join(out, 'game.js'), inline(pack(join(site, 'js/main.js'))));
-cpSync(join(site, 'models'), join(out, 'models'), { recursive: true });
+for (const part of ['models', 'voice']) cpSync(join(site, part), join(out, part), { recursive: true });

@@ -101,6 +101,16 @@ body.choosing #stick, body.choosing #act, body.choosing #way, body.choosing .bot
 body.black #dark { opacity: 1; }
 .tale { font-size: 23px; line-height: 1.32; margin-bottom: 18px; }
 
+#title .slab + .slab { margin-top: 10px; }
+#card { display: none; position: absolute; inset: 34% 24px auto; text-align: center; font: 600 46px/1.1 Oswald, sans-serif; }
+#card span { display: block; font: 400 22px/1.4 'Barlow Condensed', sans-serif; color: var(--ember); margin-bottom: 6px; }
+body.card #card { display: block; }
+body.card #hud > :not(#card) { visibility: hidden; }
+.telling { margin-top: 12vh; }
+.telling p { animation: told .9s ease both; }
+@keyframes told { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .telling p { animation: none; } }
+
 /* plates */
 .slab { display: block; width: 100%; min-height: 58px; padding: 9px 18px; font-size: 23px; line-height: 1.15; color: #1a0f0b; text-align: center; clip-path: var(--chip);
   background: radial-gradient(circle at 12% 88%, rgba(90,50,25,.5), transparent 16%), radial-gradient(circle at 91% 10%, rgba(110,40,20,.5), transparent 13%), linear-gradient(#e6dccb, #c4b7a2); }

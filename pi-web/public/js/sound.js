@@ -1,26 +1,121 @@
-// Every sound is made here, so there is nothing to download and nothing to license.
-let audio, out, noise, wind, muted = false;
+// Every sound but the voices is made here, so there is little to download and nothing to license.
+import { SAID } from './said.js';
+
+const VOICES = window.outbreakVoices || '/voice/';
+const LOUD = 1.5;
+let audio, out, noise, wind, score, talking, muted = false;
+const spoken = new Map();
+
+// An iPhone with its side switch on silent mutes web games but not films. Saying "this is playback" makes it treat
+// the game like a film. Older iPhones have no such setting, and there a silent clip on repeat does the same.
+let unmuted = false;
+function unmute() {
+  if (unmuted) return;
+  unmuted = true;
+  if (navigator.audioSession) {
+    navigator.audioSession.type = 'playback';
+    return;
+  }
+  if (!/iP(hone|ad|od)/.test(navigator.userAgent)) return;
+  const rate = 8000, bytes = new Uint8Array(44 + rate), view = new DataView(bytes.buffer);
+  const put = (at, text) => [...text].forEach((c, i) => { bytes[at + i] = c.charCodeAt(0); });
+  put(0, 'RIFF'); view.setUint32(4, 36 + rate, true); put(8, 'WAVEfmt ');
+  view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true);
+  view.setUint32(24, rate, true); view.setUint32(28, rate, true); view.setUint16(32, 1, true); view.setUint16(34, 8, true);
+  put(36, 'data'); view.setUint32(40, rate, true); bytes.fill(128, 44);
+  const clip = new window.Audio(URL.createObjectURL(new Blob([bytes], { type: 'audio/wav' })));
+  clip.loop = true;
+  clip.play().catch(() => { unmuted = false; });
+}
 
 export const sound = {
   // browsers only allow sound after a touch
   wake() {
-    if (audio) return void audio.resume();
+    unmute();
+    if (audio) return void (audio.state !== 'running' && audio.resume().catch(() => {}));
     const Audio = window.AudioContext || window.webkitAudioContext;
     if (!Audio) return;
     audio = new Audio();
     const squash = audio.createDynamicsCompressor();
     squash.threshold.value = -16;
     out = audio.createGain();
-    out.gain.value = muted ? 0 : 0.9;
+    out.gain.value = muted ? 0 : LOUD;
     out.connect(squash).connect(audio.destination);
     noise = audio.createBuffer(1, audio.sampleRate * 2, audio.sampleRate);
     const data = noise.getChannelData(0);
     for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+    // made asleep on some phones, even inside a touch
+    audio.resume().catch(() => {});
+  },
+  get awake() { return audio?.state === 'running'; },
+
+  // ---------- voices ----------
+  // fetches lines before they are needed; lines are [who, words]
+  ready(lines) { for (const line of lines) if (!line.black) void load(line); },
+  // says a line. Resolves with its length in seconds as it starts, or 0 when there is nothing to hear
+  async say(who, words) {
+    this.hush();
+    if (!audio) return 0;
+    const mine = (talking = {}), wait = new Promise((resolve) => setTimeout(resolve, 2500));
+    const clip = await Promise.race([load([who, words]), wait]);
+    if (!clip || talking !== mine) return 0;
+    const voice = audio.createBufferSource(), level = audio.createGain();
+    voice.buffer = clip;
+    level.gain.value = 0.85;
+    voice.connect(level).connect(out);
+    voice.start();
+    mine.stop = () => voice.stop();
+    score?.level.gain.setTargetAtTime(0.35, audio.currentTime, 0.2);
+    voice.onended = () => score?.level.gain.setTargetAtTime(1, audio.currentTime, 0.8);
+    return clip.duration;
+  },
+  hush() { talking?.stop?.(); talking = null; },
+
+  // ---------- music: one low held chord, and now and then a far-off note ----------
+  music(on) {
+    if (!audio || Boolean(on) === Boolean(score)) return;
+    if (!on) {
+      const old = score;
+      score = null;
+      clearTimeout(old.next);
+      old.level.gain.setTargetAtTime(0, audio.currentTime, 0.7);
+      setTimeout(() => old.notes.forEach((n) => n.stop()), 3500);
+      return;
+    }
+    const level = audio.createGain(), dull = audio.createBiquadFilter(), sway = audio.createOscillator(), depth = audio.createGain();
+    level.gain.value = 0;
+    level.gain.setTargetAtTime(1, audio.currentTime, 2);
+    dull.type = 'lowpass';
+    dull.frequency.value = 620;
+    sway.frequency.value = 0.07;
+    depth.gain.value = 260;
+    sway.connect(depth).connect(dull.frequency);
+    dull.connect(level).connect(out);
+    const notes = [110, 110.6, 164.8, 261.6, 329].map((f, i) => {
+      const n = audio.createOscillator(), g = audio.createGain();
+      n.type = i < 3 ? 'sawtooth' : 'triangle';
+      n.frequency.value = f;
+      g.gain.value = [0.05, 0.05, 0.035, 0.03, 0.018][i];
+      n.connect(g).connect(dull);
+      n.start();
+      return n;
+    });
+    sway.start();
+    score = { level, notes: [...notes, sway], next: 0 };
+    const far = () => {
+      if (!score) return;
+      if (audio.state === 'running' && !talking) {
+        const f = [440, 523.3, 493.9, 659.3, 392][Math.floor(Math.random() * 5)];
+        tone({ from: f, to: f * 0.995, length: 3.4, volume: 0.05, pan: Math.random() - 0.5 });
+      }
+      score.next = setTimeout(far, 4500 + Math.random() * 6000);
+    };
+    score.next = setTimeout(far, 3000);
   },
   sleep() { audio?.suspend(); },
   mute(on) {
     muted = on;
-    if (out) out.gain.setTargetAtTime(on ? 0 : 0.9, audio.currentTime, 0.05);
+    if (out) out.gain.setTargetAtTime(on ? 0 : LOUD, audio.currentTime, 0.05);
   },
 
   shot() {
@@ -140,6 +235,20 @@ export const sound = {
     wind.onended = () => sway.stop();
   },
 };
+
+function load([who, words]) {
+  const key = `${who}|${words}`;
+  if (!audio || !SAID[key]) return Promise.resolve(null);
+  if (!spoken.has(key)) {
+    const making = fetch(`${VOICES}${SAID[key]}.mp3`)
+      .then((answer) => { if (!answer.ok) throw new Error(`voice ${answer.status}`); return answer.arrayBuffer(); })
+      // the older way of asking, because some phones only have that
+      .then((data) => new Promise((resolve, reject) => { audio.decodeAudioData(data, resolve, reject); }))
+      .catch(() => { spoken.delete(key); return null; });
+    spoken.set(key, making);
+  }
+  return spoken.get(key);
+}
 
 function side(pan = 0) {
   if (!audio.createStereoPanner) return out;

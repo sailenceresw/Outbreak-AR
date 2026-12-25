@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 import test from 'node:test';
-import { BEAT_COUNT, CHAPTERS, ENDING_NAMES, PLACES, advance, beatFor, finished, newStory, readStory, waiting } from '../public/js/story.js';
+import { SAID } from '../public/js/said.js';
+import { BEAT_COUNT, CHAPTERS, ENDING_NAMES, PLACES, advance, beatFor, everyLine, finished, newStory, readStory, waiting } from '../public/js/story.js';
 import { ARRIVE, LOOT, clear, isFree, slide } from '../public/js/town.js';
 
 // plays the whole story with these answers, one chapter a night
@@ -61,4 +64,12 @@ test('walls stop feet and eyes, and nobody leaves the street', () => {
   assert.equal(clear({ x: 0, z: -4 }, { x: 0, z: -12 }), true);
   const p = slide({ x: 900, z: -900 }, 0.3);
   assert.ok(p.x < 24 && p.z > -21);
+});
+
+test('every line of the story has a voice', () => {
+  for (const [who, words] of everyLine()) {
+    const name = SAID[`${who}|${words}`];
+    assert.ok(name, words);
+    assert.ok(existsSync(join(import.meta.dirname, `../public/voice/${name}.mp3`)), name);
+  }
 });

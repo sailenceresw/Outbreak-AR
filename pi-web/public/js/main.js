@@ -4,7 +4,7 @@ import { FINISHES } from './gun.js';
 import { createStage } from './night.js';
 import { net } from './net.js';
 import { sound } from './sound.js';
-import { CHAPTERS, ENDING_NAMES, advance, beatFor, finished, newStory, readStory, waiting } from './story.js';
+import { CHAPTERS, ENDING_NAMES, PROLOGUE, advance, beatFor, finished, newStory, readStory, waiting } from './story.js';
 
 const $ = (id) => document.getElementById(id);
 const HOUR_NAMES = ['12 AM', '1 AM', '2 AM', '3 AM', '4 AM', '5 AM'];
@@ -140,6 +140,12 @@ const hud = {
     $('stick').style.top = `${y}px`;
     $('stick').firstElementChild.style.transform = `translate(${dx}px, ${dy}px)`;
   },
+  // the name of a chapter, alone on black
+  card(chapter) {
+    const show = chapter !== null;
+    document.body.classList.toggle('card', show);
+    if (show) $('card').replaceChildren(el('span', {}, `Chapter ${chapter + 1}`), CHAPTERS[chapter]);
+  },
   // a black screen that still lets words and choices through
   black(on) { document.body.classList.toggle('black', on); },
   clock(part) { document.querySelector('.clock b').style.transform = `scaleX(${Math.max(0, part)})`; },
@@ -188,7 +194,7 @@ const beatChapter = () => beatFor({ ...story, night: -1 }, 0)?.chapter ?? CHAPTE
 
 async function wander(button) {
   if (playing || starting) return;
-  if (!(await ready(button))) return;
+  if (!(await setOut(button))) return;
   playing = true;
   document.body.classList.remove('home');
   $('screen').replaceChildren();
@@ -202,19 +208,28 @@ async function wander(button) {
 }
 
 function showEnding(ending, then) {
+  let over = false;
   hud.black(false);
   sound.dawn();
   sheet(
     el('p', { className: 'quiet', style: 'margin-top:12vh' }, `Ending ${story.endings.length} of ${ENDING_NAMES.length}`),
     el('h2', {}, ending.name),
     ...ending.lines.map((line) => el('p', { className: 'tale' }, line)),
-    foot(el('button', { className: 'slab', onclick: then }, 'Go on')));
+    foot(el('button', { className: 'slab', onclick: () => { over = true; sound.hush(); then(); } }, 'Go on')));
+  void (async () => {
+    for (const line of ending.lines) {
+      const said = over ? 0 : await sound.say('', line);
+      if (!said) return;
+      await new Promise((resolve) => setTimeout(resolve, said * 1000 + 500));
+    }
+  })();
 }
 
 function showStory() {
   const at = beatChapter();
   sheet(back(), el('h2', {}, 'Three Knocks'),
     el('p', {}, 'The story is outside. Go out between the hours, or walk the street, and find what it needs. A new chapter opens every night.'),
+    el('button', { className: 'plain', style: 'text-align:left', onclick: async () => { sound.wake(); await prologue(); showStory(); } }, el('u', {}, 'Hear the beginning')),
     el('ul', {}, CHAPTERS.map((name, i) => el('li', { className: i === at ? 'me' : '' },
       el('div', {}, el('b', {}, i <= at ? `${i + 1}. ${name}` : `${i + 1}. Not yet`), el('span', {}, i < at ? 'Told' : i === at ? (waiting(story, tonight.night) ? 'Tomorrow night' : 'Tonight') : ''))))),
     el('p', { className: 'quiet', style: 'margin-top:16px' }, story.endings.length ? `Endings found: ${story.endings.join(', ')}. There are ${ENDING_NAMES.length}.` : `There are ${ENDING_NAMES.length} endings. What you choose decides who is at the door. The story is kept on this phone.`),
@@ -238,6 +253,9 @@ function home() {
         : me.counts ? (me.streak ? `${me.streak} ${me.streak === 1 ? 'night' : 'nights'} survived in a row.` : 'Your streak starts tonight.')
           : `Tonight is done. ${me.streak} in a row.`;
   const toll = fallen ? `${people(fallen)} ${fallen === 1 ? 'is' : 'are'} out there. ${cured ? `${cured} brought back.` : 'Nobody has been brought back yet.'}` : 'Nobody has fallen yet tonight.';
+  const storyFirst = Boolean(beatFor(story, window.outbreakCall ? -2 : tonight.night));
+  const inOrder = (walkButton) => (storyFirst ? [walkButton('slab'), nightButton('slab dim')] : [nightButton('slab'), walkButton('slab dim')]);
+  const nightButton = (look) => el('button', { className: look, id: 'play', onclick: (e) => begin(e.currentTarget) }, me?.counts ? 'Hold the door' : 'Practise the night', el('small', {}, status));
   $('screen').replaceChildren(el('div', { id: 'title' },
     el('img', { src: '/img/title.webp', alt: 'Outbreak', width: 900, height: 253 }),
     el('div', { className: 'under' },
@@ -245,8 +263,8 @@ function home() {
       el('strong', { className: 'night' }, `Night ${tonight.night}. ${WEATHER_NAMES[buildNight(tonight.night).weather]}.`),
       el('p', { className: 'toll' }, toll),
       el('div', { className: 'where' }, [['The street', false], ['My room', true]].map(([label, inRoom]) => el('button', { 'aria-pressed': stage.room.on === inRoom, onclick: (e) => choosePlace(inRoom, e.currentTarget) }, label))),
-      el('button', { className: 'slab', id: 'play', onclick: (e) => begin(e.currentTarget) }, me?.counts ? 'Hold the door' : 'Practise the night', el('small', {}, status)),
-      el('button', { className: 'slab dim', style: 'margin-top:10px', onclick: (e) => wander(e.currentTarget) }, 'Walk the street', el('small', {}, chapterLine())),
+      // whichever has something new tonight comes first
+      ...inOrder((look) => el('button', { className: look, id: 'walk', onclick: (e) => wander(e.currentTarget) }, storyFirst ? (story.beat ? 'Go on with the story' : 'Begin the story') : 'Walk the street', el('small', {}, chapterLine()))),
       !me && !signing && el('button', { className: 'plain', onclick: (e) => signIn(e.currentTarget) }, el('u', {}, net.insidePi ? 'Sign in with Pi' : 'Play it for real in Pi Browser')),
       el('div', { className: 'row' },
         el('button', { onclick: showStory }, el('u', {}, 'Story')),
@@ -298,9 +316,45 @@ async function ready(button) {
   }
 }
 
+// the first time, the story opens while the rest is still on its way
+async function setOut(button) {
+  if (remembered.get('told')) return ready(button);
+  sound.wake();
+  const loading = ready(null);
+  await prologue();
+  remembered.set('told', '1');
+  if (await Promise.race([loading, new Promise((resolve) => setTimeout(resolve, 60, 'slow'))]) === 'slow') {
+    const wait = el('h2', { style: 'margin-top:36vh;text-align:center' }, 'Getting ready');
+    sheet(wait);
+  }
+  const good = await loading;
+  if (good) closeSheet(); else home();
+  return good;
+}
+
+function prologue() {
+  return new Promise((resolve) => {
+    let over = false, timer;
+    const end = () => { if (over) return; over = true; clearTimeout(timer); sound.hush(); resolve(); };
+    const page = el('div', { className: 'telling' });
+    sheet(page, foot(el('button', { className: 'slab dim', onclick: end }, 'Skip')));
+    sound.music(true);
+    sound.ready(PROLOGUE.map((words) => ['', words]));
+    const tell = async (i) => {
+      if (over) return;
+      if (i === PROLOGUE.length) return void end();
+      const said = await sound.say('', PROLOGUE[i]);
+      if (over) return;
+      page.append(el('p', { className: 'tale' }, PROLOGUE[i]));
+      timer = setTimeout(tell, 1000 * (said ? said + 0.5 : 1.6 + PROLOGUE[i].length * 0.05), i + 1);
+    };
+    void tell(0);
+  });
+}
+
 async function begin(button) {
   if (playing || starting) return;
-  if (!(await ready(button))) return;
+  if (!(await setOut(button))) return;
   const start = await attempt(button, async () => {
     try {
       if (nightNumber(Date.now()) !== tonight.night) await refresh();
@@ -530,12 +584,14 @@ function pause() {
   if (!playing || !$('sheet').hidden) return;
   stage.pause(true);
   const go = () => { closeSheet(); stage.pause(false); };
-  sheet(el('h2', {}, 'Paused'), el('p', {}, 'The dead are waiting.'), soundSwitch(),
+  sheet(el('h2', { className: 'paused' }, 'Paused'), el('p', {}, 'The dead are waiting.'), soundSwitch(),
     foot(el('button', { className: 'slab', onclick: go }, 'Carry on'),
       el('button', { className: 'slab dim', onclick: () => { go(); stage.leave(); } }, 'Leave the night', tonight.me && el('small', {}, 'You have three starts a night'))));
 }
 
 // ---------- opening ----------
+// a phone only lets sound start inside a touch, and may stop it again after a call: every touch asks
+for (const kind of ['pointerup', 'touchend', 'click']) addEventListener(kind, () => { if (!document.hidden && $('sheet').querySelector('.paused') === null) { sound.wake(); if (document.body.classList.contains('home')) sound.music(true); } }, { capture: true, passive: true });
 $('pause').addEventListener('click', pause);
 $('act').addEventListener('click', () => hud.press());
 $('reload').addEventListener('click', () => stage.startReload());

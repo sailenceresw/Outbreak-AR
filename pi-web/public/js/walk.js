@@ -239,6 +239,8 @@ export function createWalk({ scene, camera, view, hud, night }) {
     me.y += (ground(me) - 0.1 - me.y) * Math.min(1, time * 9);
     // the dead keep coming, and after the bell they come faster
     on.time += time;
+    // the way back in appears once you have been somewhere
+    on.left ||= between(me, DOORSTEP) > 2.5;
     const late = on.bell && on.time > on.bell;
     if (late && !on.rung) {
       on.rung = true;
@@ -266,7 +268,7 @@ export function createWalk({ scene, camera, view, hud, night }) {
         if (away < item.reach && (!best || item.first || (!best.item.first && away < best.away))) best = { away, item };
       }
     }
-    const atDoor = !best && !on.talking && on.time > 3 && between(me, DOORSTEP) < 1.5 && !on.calm;
+    const atDoor = !best && !on.talking && on.left && between(me, DOORSTEP) < 1.5 && !on.calm;
     const label = best ? best.item.label : atDoor ? 'Go inside' : null;
     if (label !== on.label || best?.item !== on.near) {
       on.label = label;
@@ -306,6 +308,14 @@ export function createWalk({ scene, camera, view, hud, night }) {
         i % 2 ? 'Take the grenade' : 'Take the bandages',
       ),
     );
+    if (beat) sound.ready([...beat.call, ...beat.found, ...Object.values(beat.choice?.after || {}).flat()]);
+    sound.music(true);
+    if (beat?.opens) {
+      hud.card(beat.chapter);
+      sound.bell();
+      await night.wait(2.8);
+      hud.card(null);
+    }
     hud.dark(false);
     const first = hint ? [['', 'Left thumb walks. Right thumb looks. Tap to shoot. Walk slowly and they won’t hear you.']] : [];
     if (beat) {
@@ -352,9 +362,11 @@ export function createWalk({ scene, camera, view, hud, night }) {
         await night.wait(1.2);
         continue;
       }
-      const [who, words] = line,
-        seconds = 1.7 + words.length * 0.048;
+      const [who, words] = line;
       if (who) sound.radio();
+      const said = await sound.say(who, words);
+      if (on?.speech !== mine) return;
+      const seconds = Math.max(said + 0.25, said ? 0 : 1.7 + words.length * 0.048);
       hud.line(who, words, seconds);
       await night.wait(seconds + 0.25);
     }
@@ -416,6 +428,7 @@ export function createWalk({ scene, camera, view, hud, night }) {
   }
 
   function clearUp() {
+    sound.hush();
     if (on) {
       for (const item of on.items) scene.remove(item.root);
       if (on.person) {

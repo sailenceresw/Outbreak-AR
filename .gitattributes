@@ -50,3 +50,4 @@ pi-web/**/*.jpg -diff -merge binary
 pi-web/**/*.webp binary
 pi-web/**/*.woff2 binary
 pi-web/**/*.bin binary
+pi-web/**/*.mp3 binary

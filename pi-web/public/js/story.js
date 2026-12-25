@@ -165,6 +165,22 @@ export function endingOf({ halden, blood, dinesh, suraj, mira }) {
   return ENDINGS[mira === 'yes' ? 'feetOpen' : 'feetShut'];
 }
 
+// told once, before anything else
+export const PROLOGUE = [
+  'You raise your sister Mira alone, and school costs money.',
+  'So you let a company called Halden put a needle in your arm. You told her it was a night shift.',
+  'Now the dead are walking, and Mira is locked in her school at the end of your street.',
+  'The living knock three times. The dead get it wrong.',
+  'Stay alive until dawn. Find a way to bring her home.',
+];
+// every line anybody says, as [who, words], for the voices
+export function everyLine() {
+  const lines = PROLOGUE.map((words) => ['', words]);
+  for (const beat of BEATS) for (const line of [...beat.call, ...beat.found, ...Object.values(beat.choice?.after || {}).flat()]) if (!line.black) lines.push(line.line || line);
+  for (const ending of Object.values(ENDINGS)) lines.push(...ending.lines.map((words) => ['', words]));
+  return [...new Map(lines.map((l) => [l.join('|'), l])).values()];
+}
+
 export const newStory = () => ({ beat: 0, chosen: {}, night: 0, endings: [] });
 
 // what was saved may be old, cut short or edited: anything odd starts again
@@ -188,7 +204,7 @@ const pick = (lines, chosen) => lines.filter((l) => !l.if || (chosen[l.if[0]] ||
 export function beatFor(story, night) {
   if (finished(story) || waiting(story, night)) return null;
   const beat = BEATS[story.beat];
-  return { ...beat, at: PLACES[beat.place], call: pick(beat.call, story.chosen), found: pick(beat.found, story.chosen) };
+  return { ...beat, opens: story.beat === 0 || BEATS[story.beat - 1].chapter !== beat.chapter, at: PLACES[beat.place], call: pick(beat.call, story.chosen), found: pick(beat.found, story.chosen) };
 }
 
 // after a beat: remembers the choice and moves on. Returns the new story, with an ending if that was the last one.

@@ -53,6 +53,7 @@ Node 22 or newer, with nothing to install. `npx --yes esbuild --version && node 
 | `public/js/story.js` | Five chapters, one a night, seven choices and five endings. Kept on the player's phone |
 | `public/js/models.js` | Loads the packed bodies and plays motion clips on them |
 | `public/js/world.js`, `gun.js`, `room.js`, `sound.js` | Street and sky, pistol and hands, camera mode, and sound made in code |
+| `public/voice/`, `said.js` | The story's voices and which line each one says |
 | `art/` | The Blender scripts that make everything in `public/models` |
 | `public/js/net.js` | Pi sign-in, payments, adverts and sharing |
 | `server/app.js` | Every rule that matters: who you are, prices, delivery, streaks, cures |
@@ -74,8 +75,10 @@ A determined cheater can still send a believable result. The leaderboard has no 
 | `PI_VALIDATION_KEY` | The domain key from the Pi console. It is served at `/validation-key.txt` |
 | `SUPABASE_URL` | Supabase > Project settings > API |
 | `SUPABASE_SECRET_KEY` | The secret key from the same page. Never the publishable one |
-| `SESSION_SECRET` | 32 or more random characters |
-| `SITE_URL` | The live address, without a slash at the end |
+| `SESSION_SECRET` | Optional, 32 or more random characters. Without it the server derives one from its keys |
+| `SITE_URL` | Optional. Without it the server uses the address Vercel gives the project |
+
+`/api/setup` lists the names of any settings still missing.
 
 4. **Pi:** enter the address, validate the domain, connect the app wallet, choose a PiNet subdomain and set the logo. Privacy policy: `/privacy.html`. Terms: `/terms.html`.
 5. Open the app in Pi Browser, sign in, and buy one antidote on Testnet. The Pi console needs a user payment before Mainnet.
@@ -117,6 +120,7 @@ A demo video that covers what the rules ask for:
 - PT-9M pistol: NZ Bullet Studio, bought from the Unity Asset Store.
 - Hands: made from MakeHuman's body, CC0.
 - Street: made for this game.
+- Voices: made with Kokoro, Apache 2.0.
 
 Mixamo and Asset Store files may be used inside a game but not handed out as files. The web versions are cut down and packed in the game's own format, and this public repository also holds the originals, which is worth fixing.
 
