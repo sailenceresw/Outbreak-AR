@@ -551,6 +551,71 @@ export function createStage(canvas, hud) {
     slow = counted = 0;
   }
 
+  // the edges glow where something out of view is closing in
+  function warnSides() {
+    const wide = Math.atan(Math.tan((camera.fov * Math.PI) / 360) * camera.aspect);
+    let left = 0, right = 0;
+    for (const z of dead) {
+      if (z.down >= 0) continue;
+      const off = z.angle + view.yaw, danger = clamp(1.25 - z.far / 9, 0.12, 1);
+      if (off < -wide) left = Math.max(left, danger);
+      if (off > wide) right = Math.max(right, danger);
+    }
+    hud.sides(left, right);
+  }
+  // behind the title, back and forth
+  function crossStreet(step) {
+    for (const z of dead) {
+      z.angle += (z.drift * step * 0.42) / z.far;
+      if (Math.abs(z.angle) > 0.5) z.drift = z.angle > 0 ? -1 : 1;
+      z.beat += step * 1.5;
+      place(z);
+      z.figure.root.rotation.y = -z.angle + z.drift * 1.15;
+      pose(z.figure, z.beat);
+    }
+  }
+  // the living sway, blink and breathe
+  function moveVisitor() {
+    stand(visitor.figure, time);
+    if (visitor.guest.breath && time > visitor.breathAt) {
+      visitor.breathAt = time + 2.1;
+      visitor.figure.head.localToWorld(spot.set(0, -0.045, 0.1));
+      for (let i = 0; i < 9; i++) dot(spot, new THREE.Vector3((Math.random() - 0.5) * 0.09, 0.03 + Math.random() * 0.07, 0.12 + Math.random() * 0.14), 0.03, 1.3 + Math.random() * 0.6, MIST, 0.16, 0, 0.16);
+    }
+  }
+  // it walks along the rail, stops in front of the player, and leaves if nobody makes a sound
+  function moveListener(step) {
+    quiet.left -= step;
+    const t = 1 - quiet.left / 9.5, x = (t - 0.5) * 3.4;
+    quiet.listener.root.position.set(x * Math.min(1, Math.abs(x) + 0.35), 0, -1.08);
+    const facing = clamp(1.4 - Math.abs(t - 0.5) * 6, 0, 1);
+    quiet.listener.root.rotation.y = 1.45 * (1 - facing);
+    pose(quiet.listener, t * 13, { reach: 0 });
+    quiet.listener.neck.rotation.z = Math.sin(time * 1.4) * 0.4;
+    quiet.heard = Math.max(0, quiet.heard - step * 0.045);
+    hud.heard(quiet.heard);
+    if (time > quiet.breathAt) {
+      quiet.breathAt = time + 2.7;
+      sound.breath(clamp(x * 0.6, -1, 1), 1 - Math.min(1, Math.abs(x)));
+    }
+  }
+  // eyes, torch and gun follow the hand
+  function moveCamera(step) {
+    const follow = 1 - Math.exp(-step * 16);
+    view.yaw += (view.toYaw - view.yaw) * follow;
+    view.pitch += (view.toPitch - view.pitch) * follow;
+    view.shake = Math.max(0, view.shake - step * 2.6);
+    const jolt = view.shake * view.shake * 0.05, atDoor = mode === 'door', wanted = atDoor ? 58 : 62;
+    if (camera.fov !== wanted) camera.fov = wanted;
+    camera.updateProjectionMatrix();
+    camera.position.set(Math.sin(time * 0.8) * 0.006, EYE_HEIGHT - view.sink + Math.sin(time * 1.6) * 0.006 + (atDoor ? -0.03 : 0), atDoor ? -0.08 : 0);
+    camera.rotation.set(view.pitch + Math.sin(time * 61) * jolt, view.yaw + Math.cos(time * 53) * jolt, view.roll);
+    // the torch leans towards the last place you touched
+    torch.target.position.lerp(spot.set(aim.x * 1.6, aim.y * 2 - 0.1, -6), follow * 0.5);
+    gun.root.visible = mode !== 'home' && mode !== 'door';
+    gun.tick(time, step, aim, reload, mode === 'quiet' || mode === 'over');
+  }
+
   function tick(step) {
     time += step;
     cooldown -= step;
@@ -560,52 +625,19 @@ export function createStage(canvas, hud) {
         ammo = MAGAZINE;
         hud.ammo(ammo, false);
       }
-      // where the ones you can't see are
-      const wide = Math.atan(Math.tan((camera.fov * Math.PI) / 360) * camera.aspect);
-      let left = 0, right = 0;
-      for (const z of dead) {
-        if (z.down >= 0) continue;
-        const off = z.angle + view.yaw, danger = clamp(1.25 - z.far / 9, 0.12, 1);
-        if (off < -wide) left = Math.max(left, danger);
-        if (off > wide) right = Math.max(right, danger);
-      }
-      hud.sides(left, right);
+      warnSides();
     }
     if (mode === 'home') {
-      for (const z of dead) {
-        z.angle += (z.drift * step * 0.42) / z.far;
-        if (Math.abs(z.angle) > 0.5) z.drift = z.angle > 0 ? -1 : 1;
-        z.beat += step * 1.5;
-        place(z);
-        z.figure.root.rotation.y = -z.angle + z.drift * 1.15;
-        pose(z.figure, z.beat);
-      }
+      crossStreet(step);
     } else {
       for (const z of dead) moveDead(z, step);
       if (dead.some((z) => z.gone)) dead = dead.filter((z) => !z.gone);
     }
     if (visitor) {
-      stand(visitor.figure, time);
-      if (visitor.guest.breath && time > visitor.breathAt) {
-        visitor.breathAt = time + 2.1;
-        visitor.figure.head.localToWorld(spot.set(0, -0.045, 0.1));
-        for (let i = 0; i < 9; i++) dot(spot, new THREE.Vector3((Math.random() - 0.5) * 0.09, 0.03 + Math.random() * 0.07, 0.12 + Math.random() * 0.14), 0.03, 1.3 + Math.random() * 0.6, MIST, 0.16, 0, 0.16);
-      }
+      moveVisitor();
     }
     if (quiet) {
-      quiet.left -= step;
-      const t = 1 - quiet.left / 9.5, x = (t - 0.5) * 3.4;
-      quiet.listener.root.position.set(x * Math.min(1, Math.abs(x) + 0.35), 0, -1.08);
-      const facing = clamp(1.4 - Math.abs(t - 0.5) * 6, 0, 1);
-      quiet.listener.root.rotation.y = 1.45 * (1 - facing);
-      pose(quiet.listener, t * 13, { reach: 0 });
-      quiet.listener.neck.rotation.z = Math.sin(time * 1.4) * 0.4;
-      quiet.heard = Math.max(0, quiet.heard - step * 0.045);
-      hud.heard(quiet.heard);
-      if (time > quiet.breathAt) {
-        quiet.breathAt = time + 2.7;
-        sound.breath(clamp(x * 0.6, -1, 1), 1 - Math.min(1, Math.abs(x)));
-      }
+      moveListener(step);
     }
     if (run?.result && health > 0 && health <= 40 && mode !== 'over' && time > heartAt) {
       heartAt = time + 0.55 + health / 90;
@@ -622,20 +654,7 @@ export function createStage(canvas, hud) {
     moveDots(step);
     muzzle.intensity = Math.max(0, muzzle.intensity - step * 330);
 
-    const follow = 1 - Math.exp(-step * 16);
-    view.yaw += (view.toYaw - view.yaw) * follow;
-    view.pitch += (view.toPitch - view.pitch) * follow;
-    view.shake = Math.max(0, view.shake - step * 2.6);
-    const jolt = view.shake * view.shake * 0.05, atDoor = mode === 'door', wanted = atDoor ? 58 : 62;
-    if (camera.fov !== wanted) camera.fov = wanted;
-    camera.updateProjectionMatrix();
-    camera.position.set(Math.sin(time * 0.8) * 0.006, EYE_HEIGHT - view.sink + Math.sin(time * 1.6) * 0.006 + (atDoor ? -0.03 : 0), atDoor ? -0.08 : 0);
-    camera.rotation.set(view.pitch + Math.sin(time * 61) * jolt, view.yaw + Math.cos(time * 53) * jolt, view.roll);
-    // the torch leans towards the last place you touched
-    torch.target.position.lerp(spot.set(aim.x * 1.6, aim.y * 2 - 0.1, -6), follow * 0.5);
-    gun.root.visible = mode !== 'home' && mode !== 'door';
-    gun.tick(time, step, aim, reload, mode === 'quiet' || mode === 'over');
-
+    moveCamera(step);
     const due = sleepers;
     sleepers = [];
     for (const s of due) {

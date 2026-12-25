@@ -28,7 +28,7 @@ async function ask(method, path, body) {
 }
 
 // Pi sign-in works inside Pi Browser, or in Pi's sandbox, which shows the game in a frame.
-const sandbox = document.referrer.startsWith('https://sandbox.minepi.com');
+const sandbox = /^https:\/\/sandbox\.minepi\.com(\/|$)/.test(document.referrer);
 const insidePi = Boolean(window.outbreakCall) || /PiBrowser/i.test(navigator.userAgent) || sandbox;
 let ready = null;
 const startPi = () => (ready ||= (async () => {
