@@ -39,6 +39,11 @@ public class WeaponSystem : GameSystem
 
     // sighted in: the gun comes up to the eye, tighter and harder on the head but slower to fire
     public bool Aiming { get; private set; }
+    // where on the screen the gun points; a slide of the thumb moves it off the middle
+    public ThumbAim Thumb { get; } = new ThumbAim();
+    AimPad pad;
+    // the gun itself slides a little towards where it points (metres at the edge of the screen)
+    const float SlideSide = 0.045f, SlideUp = 0.03f;
     const float AimSpread = 0.4f;
     const float AimHeadshotBonus = 1.3f;
     const float AimFireInterval = 1.15f;
@@ -75,7 +80,7 @@ public class WeaponSystem : GameSystem
     const float LargestTurn = 45f, LargestStep = 0.4f;
     // the gun turns towards a zombie this near the crosshair (degrees), fully once it's closer than the second
     const float LeanFrom = 14f, LeanFully = 5f;
-    const float LeanRange = 12f, MostLean = 14f;
+    const float LeanRange = 12f, MostLean = 14f, MostThumbLean = 32f;
 
     // the scene's pistol model, hidden while another gun's model is held
     Renderer[] sceneGunRenderers = new Renderer[0];
@@ -109,6 +114,36 @@ public class WeaponSystem : GameSystem
             if (state != GameControllerScript.GameState.Playing) SetAiming(false);
         };
         Spawner.ZombieKilled += OnZombieKilled;
+        pad = AimPad.Create(this);
+    }
+
+    // ---------- Thumb aim ----------
+
+    // sights are lined up with the middle of the picture, so a braced gun always points there
+    bool ThumbFree => GameSettings.ThumbAim && !Aiming && Flow.IsPlaying && !PauseMenu.IsOpen;
+
+    // the line a shot takes: through the crosshair, wherever it is
+    Ray AimRay() => MainCamera.ViewportPointToRay(new Vector3(0.5f + Thumb.Side * 0.5f, 0.5f + Thumb.Up * 0.5f, 0f));
+
+    public void SlideAim(float across, float up)
+    {
+        if (ThumbFree) Thumb.Slide(across, up);
+    }
+
+    // a tap on a zombie shoots at it there and then
+    public void TapShoot(float side, float up)
+    {
+        if (!ThumbFree || MainCamera == null || !Thumb.PointAt(side, up)) return;
+        if (Hud != null) Hud.SetAimPoint(Thumb.Side, Thumb.Up);
+        Shoot();
+    }
+
+    void TickThumb(float turned)
+    {
+        if (!ThumbFree) Thumb.Centre();
+        Thumb.Tick(Time.deltaTime, ThumbFree && pad != null && pad.Held, turned);
+        if (pad != null) pad.SetActive(ThumbFree);
+        if (Hud != null) Hud.SetAimPoint(Thumb.Side, Thumb.Up);
     }
 
     // ---------- Loadout ----------
@@ -290,7 +325,7 @@ public class WeaponSystem : GameSystem
         nextFireTime = Time.time + (rapidFire ? interval * 0.5f : interval);
 
         Transform cameraTransform = MainCamera.transform;
-        Ray ray = new Ray(cameraTransform.position, cameraTransform.forward);
+        Ray ray = AimRay();
 
         if ((heavyShot ? ShellCount : AmmoCount) <= 0 && !rapidFire)
         {
@@ -596,7 +631,11 @@ public class WeaponSystem : GameSystem
         if (trigger == null) trigger = shootButton.AddComponent<EventTrigger>();
         AddTrigger(trigger, EventTriggerType.PointerDown, () => triggerHeld = true);
         AddTrigger(trigger, EventTriggerType.PointerUp, () => triggerHeld = false);
-        AddTrigger(trigger, EventTriggerType.PointerExit, () => triggerHeld = false);
+        AddTrigger(trigger, EventTriggerType.PointerExit, () => triggerHeld = triggerHeld && GameSettings.ThumbAim);
+        // sliding on from the button steers the burst
+        EventTrigger.Entry slide = new EventTrigger.Entry { eventID = EventTriggerType.Drag };
+        slide.callback.AddListener(data => AimPad.Slide(this, (PointerEventData)data));
+        trigger.triggers.Add(slide);
     }
 
     static void AddTrigger(EventTrigger trigger, EventTriggerType type, System.Action action)
@@ -625,14 +664,14 @@ public class WeaponSystem : GameSystem
         Transform cameraTransform = MainCamera.transform;
         Vector3 from = cameraTransform.position + cameraTransform.forward * 0.3f - cameraTransform.up * 0.1f;
         GameAudio.Play(GameAudio.Throw, 0.8f);
-        Grenade.Throw(from, GrenadeTarget(cameraTransform), Game.grenadeFlightTime, ExplodeGrenade);
+        Grenade.Throw(from, GrenadeTarget(cameraTransform.position, AimRay().direction), Game.grenadeFlightTime, ExplodeGrenade);
     }
 
-    // where the view ray meets the floor, kept within throwing range
-    Vector3 GrenadeTarget(Transform cameraTransform)
+    // where the line through the crosshair meets the floor, kept within throwing range
+    Vector3 GrenadeTarget(Vector3 eye, Vector3 aim)
     {
         Vector3 floor = FloorUnderPlayer();
-        Vector3 flatForward = cameraTransform.forward;
+        Vector3 flatForward = aim;
         flatForward.y = 0f;
         if (flatForward.sqrMagnitude < 0.0001f) flatForward = Vector3.forward;
         flatForward.Normalize();
@@ -640,10 +679,10 @@ public class WeaponSystem : GameSystem
         Vector2 throwRange = Game.grenadeThrowRange;
         float distance = throwRange.y * 0.55f;
         // only aim at the floor when looking down at it; looking level or up lobs it a fixed distance
-        if (cameraTransform.forward.y < -0.05f)
+        if (aim.y < -0.05f)
         {
-            float rayDistance = (floor.y - cameraTransform.position.y) / cameraTransform.forward.y;
-            Vector3 hit = cameraTransform.position + cameraTransform.forward * rayDistance;
+            float rayDistance = (floor.y - eye.y) / aim.y;
+            Vector3 hit = eye + aim * rayDistance;
             Vector3 offset = hit - floor;
             offset.y = 0f;
             distance = offset.magnitude;
@@ -770,7 +809,7 @@ public class WeaponSystem : GameSystem
         if (Flow.IsPlaying && MainCamera != null)
         {
             // traps reach further than a shotgun, so look the full distance and check gun range separately
-            Ray ray = new Ray(MainCamera.transform.position, MainCamera.transform.forward);
+            Ray ray = AimRay();
             if (CastShot(ray, 30f, out RaycastHit hit))
             {
                 ZombieController zombie = hit.collider.GetComponentInParent<ZombieController>();
@@ -876,6 +915,7 @@ public class WeaponSystem : GameSystem
 
         GunMotion.Frame frame = ViewMovement(view);
         frame.steady = steady;
+        TickThumb(Mathf.Sqrt(frame.turnYaw * frame.turnYaw + frame.turnPitch * frame.turnPitch));
         Lean(view, ref frame);
         motion.Advance(Time.deltaTime, frame);
 
@@ -885,7 +925,7 @@ public class WeaponSystem : GameSystem
         // the motion is measured along the view; the gun's own axes and its parent's can point anywhere
         Transform parent = gunTransform.parent;
         Quaternion viewInParent = parent != null ? Quaternion.Inverse(parent.rotation) * view.rotation : view.rotation;
-        Vector3 shift = view.TransformVector(new Vector3(motion.Right, motion.Up - dip * 0.05f, motion.Forward));
+        Vector3 shift = view.TransformVector(new Vector3(motion.Right + Thumb.Side * SlideSide, motion.Up + Thumb.Up * SlideUp - dip * 0.05f, motion.Forward));
         if (parent != null) shift = parent.InverseTransformVector(shift);
         Vector3 aimed = aimBlend > 0f ? AimOffset() * steady : Vector3.zero;
         gunTransform.localPosition = gunRestPosition + aimed + shift;
@@ -920,8 +960,11 @@ public class WeaponSystem : GameSystem
     void Lean(Transform view, ref GunMotion.Frame frame)
     {
         if (!Flow.IsPlaying || Reloading) return;
+        Vector3 aim = AimRay().direction;
+        bool offCentre = Mathf.Abs(Thumb.Side) + Mathf.Abs(Thumb.Up) > 0.02f;
         float closest = LeanFrom;
-        Vector3 target = Vector3.zero;
+        // with nothing near the crosshair a gun aimed by thumb points along its line; a level one rests
+        Vector3 target = view.position + aim * 6f;
         foreach (ZombieController zombie in Spawner.Alive)
         {
             // a gun that pointed at a hiding zombie would give it away
@@ -929,20 +972,22 @@ public class WeaponSystem : GameSystem
             Vector3 chest = zombie.transform.position + Vector3.up * 1.1f * zombie.transform.localScale.y;
             Vector3 toChest = chest - view.position;
             if (toChest.sqrMagnitude > LeanRange * LeanRange) continue;
-            float off = Vector3.Angle(view.forward, toChest);
+            float off = Vector3.Angle(aim, toChest);
             if (off >= closest) continue;
             closest = off;
             target = chest;
         }
-        if (closest >= LeanFrom) return;
+        if (closest >= LeanFrom && !offCentre) return;
 
         // from where the gun is held, beside and below the eye, to the target
         Vector3 rest = gunTransform.parent != null ? gunTransform.parent.TransformPoint(gunRestPosition) : gunRestPosition;
         Vector3 direction = view.InverseTransformDirection(target - rest);
         if (direction.z < 0.3f) return;
-        float weight = Mathf.InverseLerp(LeanFrom, LeanFully, closest);
+        float weight = offCentre ? 1f : Mathf.InverseLerp(LeanFrom, LeanFully, closest);
+        // round to wherever the thumb can reach
+        float most = offCentre ? MostThumbLean : MostLean;
         float flat = Mathf.Sqrt(direction.x * direction.x + direction.z * direction.z);
-        frame.leanYaw = Mathf.Clamp(Mathf.Atan2(direction.x, direction.z) * Mathf.Rad2Deg, -MostLean, MostLean) * weight;
-        frame.leanPitch = Mathf.Clamp(-Mathf.Atan2(direction.y, flat) * Mathf.Rad2Deg, -MostLean, MostLean) * weight;
+        frame.leanYaw = Mathf.Clamp(Mathf.Atan2(direction.x, direction.z) * Mathf.Rad2Deg, -most, most) * weight;
+        frame.leanPitch = Mathf.Clamp(-Mathf.Atan2(direction.y, flat) * Mathf.Rad2Deg, -most, most) * weight;
     }
 }

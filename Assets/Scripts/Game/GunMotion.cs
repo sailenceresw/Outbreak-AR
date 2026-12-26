@@ -50,7 +50,7 @@ public class GunMotion
     const float BobSide = 0.007f, BobUp = 0.005f, BobRoll = 1.2f;
     const float SidestepRoll = 5f;
 
-    const float LeanSpring = 9f;
+    const float LeanSpring = 14f;
     const float KickSpring = 20f, KickDamping = 0.75f;
     // automatic fire adds up to this much of one shot's kick
     const float MostKick = 1.5f;

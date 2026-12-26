@@ -778,6 +778,15 @@ public class GameHUD : MonoBehaviour
         number.text.gameObject.SetActive(true);
     }
 
+    // moves the crosshair, and what belongs to it, to where the gun points: -1 to 1, edge to edge
+    public void SetAimPoint(float side, float up)
+    {
+        Vector2 at = Vector2.Scale(root.rect.size * 0.5f, new Vector2(side, up));
+        crosshair.anchoredPosition = at;
+        rushRing.rectTransform.anchoredPosition = at;
+        catchHint.rectTransform.anchoredPosition = at + new Vector2(0f, -60f);
+    }
+
     public void SetAimOnTarget(bool onTarget)
     {
         aimOnTarget = onTarget;

@@ -59,6 +59,17 @@ public static class GameSettings
         }
     }
 
+    // sliding a thumb moves the crosshair and a tap shoots; off keeps it in the middle, aimed only by the phone
+    public static bool ThumbAim
+    {
+        get => PlayerPrefs.GetInt("ThumbAim", 1) == 1;
+        set
+        {
+            PlayerPrefs.SetInt("ThumbAim", value ? 1 : 0);
+            PlayerPrefs.Save();
+        }
+    }
+
     // zombies from every side of the room; off keeps them ahead, for playing without turning right round
     public static bool WholeRoom
     {
