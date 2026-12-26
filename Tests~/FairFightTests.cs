@@ -19,7 +19,7 @@ public static class FairFightTests
             var roll = Dice(seed);
             front.Begin(170f, false);
             float a = front.Next(2, 170f, HalfView, 0, roll), b = front.Next(2, 170f, HalfView, 1, roll);
-            Assert.True(SpawnFront.Gap(a, b) <= SpawnFront.Spread * 2f + 0.01f, "two sides at once: " + a + " and " + b);
+            Assert.True(SpawnFront.Gap(a, b) <= (SpawnFront.Spread * 2f) + 0.01f, "two sides at once: " + a + " and " + b);
         }
     }
 
@@ -30,7 +30,7 @@ public static class FairFightTests
         {
             var front = new SpawnFront();
             front.Begin(-120f, false);
-            float facing = -120f + (roll() * 2f - 1f) * SpawnFront.SeatedReach;
+            float facing = -120f + (((roll() * 2f) - 1f) * SpawnFront.SeatedReach);
             float at = front.Next(9, facing, HalfView, 0, roll);
             Assert.True(SpawnFront.Gap(at, -120f) <= SpawnFront.SeatedReach + 0.01f, "behind the player: " + at);
         }
@@ -92,7 +92,7 @@ public static class FairFightTests
         var floor = new FloorGuess(1.25f);
         floor.Tick(1.3f, Frame);
         float before = floor.Height;
-        for (int i = 0; i < 600; i++) floor.Tick(1.3f + 0.3f * Mathf.Sin(i * 0.1f), Frame);
+        for (int i = 0; i < 600; i++) floor.Tick(1.3f + (0.3f * Mathf.Sin(i * 0.1f)), Frame);
         Assert.True(floor.Height == before, "it moved to " + floor.Height);
         for (int i = 0; i < 300; i++) floor.Tick(2.3f, Frame);
         Assert.True(floor.Height > before + 0.4f, "upstairs is another floor");
@@ -107,7 +107,7 @@ public static class FairFightTests
         for (int i = 0; i < 200; i++)
         {
             float r = roll();
-            floor.Offer(r < 0.05f ? -1.8f : r < 0.4f ? -0.8f : -1.5f + (roll() - 0.5f) * 0.06f);
+            floor.Offer(r < 0.05f ? -1.8f : r < 0.4f ? -0.8f : -1.5f + ((roll() - 0.5f) * 0.06f));
         }
         for (int i = 0; i < 120; i++) floor.Tick(0f, Frame);
         Assert.True(floor.Measured && floor.Height > -1.56f && floor.Height < -1.44f, "found at " + floor.Height);

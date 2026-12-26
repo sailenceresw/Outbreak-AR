@@ -27,7 +27,7 @@ public static class ZombieGait
     }
 
     // walking speed through one stride (0 to 1): pushing off each foot, dragging between. Averages out to 1
-    public static float Lurch(float stride, float amount) => 1f + amount * Mathf.Sin(stride * 4f * Mathf.PI);
+    public static float Lurch(float stride, float amount) => 1f + (amount * Mathf.Sin(stride * 4f * Mathf.PI));
 
     // how fast the legs play for the ground really covered; feet that outrun or trail the floor look like skating
     public static float LegSpeed(float speed, float usual) => usual <= 0f ? 1f : Mathf.Clamp(speed / usual, 0.35f, 2.2f);
@@ -35,5 +35,5 @@ public static class ZombieGait
     // degrees a second it can turn on the spot
     public static float TurnRate(bool boss, bool heavy, bool fast) => boss ? 110f : heavy ? 150f : fast ? 380f : 230f;
 
-    static float Smooth(float t) => t * t * (3f - 2f * t);
+    static float Smooth(float t) => t * t * (3f - (2f * t));
 }

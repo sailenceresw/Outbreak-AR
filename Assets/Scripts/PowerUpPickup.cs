@@ -74,7 +74,7 @@ public class PowerUpPickup : MonoBehaviour
     {
         float age = Time.time - spawnTime;
         basePosition.y = Mathf.MoveTowards(basePosition.y, ARWorld.FloorY + Hover, 2.5f * Time.deltaTime);
-        transform.position = basePosition + Vector3.up * (Mathf.Sin(age * 3f) * 0.015f);
+        transform.position = basePosition + (Vector3.up * (Mathf.Sin(age * 3f) * 0.015f));
         transform.Rotate(0f, 90f * Time.deltaTime, 0f, Space.World);
 
         // blink during the last few seconds so the player knows it's about to vanish
