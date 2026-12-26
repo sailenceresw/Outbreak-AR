@@ -123,7 +123,7 @@ Chapter 1 runs in `Level1.unity` and chapters 2-6 in `Level2.unity`. Levels foll
 
 **Combat**
 - Nine guns: PT-9 Pistol, Magnum Revolver, Pump Shotgun, Vector SMG, Hunter's Crossbow, Assault Rifle, M14 Marksman Rifle, Auto Shotgun and Longshot Sniper. Hold FIRE on automatic weapons; the DMR, crossbow and sniper pierce. The crossbow is silent, so it barely draws the horde. Carry a sidearm and a heavy gun and tap the other gun, over the health bar, to switch.
-- Magazines: guns reload by themselves when they run dry, or tap RELOAD first. Tap AIM to bring the gun up for tighter shots and stronger headshots, fired a little slower.
+- Magazines: guns reload by themselves when they run dry, or tap RELOAD first. Slide a thumb to move the crosshair and swing the gun without turning the phone, or tap a zombie to shoot at it. Tap AIM to bring the gun up for tighter shots and stronger headshots, fired a little slower.
 - Survivor perks: after each level or Endless wave, pick one of three upgrades that last for the run (Shock Rounds, Piercing Rounds, Blast Kills, Headhunter, Fast Hands, Thick Skin, Scavenger, Patch Up).
 - Grenades, headshots, combos, hit-stop on kills and slow motion on a level's final kill.
 - Power-ups: Rapid Fire, Hollow Points, Cryo Pulse and Shockwave. Supply drops: ammo crates and med kits.

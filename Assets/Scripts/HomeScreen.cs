@@ -372,9 +372,9 @@ public class HomeScreen : MonoBehaviour
         settingsPanel = panel.gameObject;
         RectTransform cardRect = UIKit.Header(panel, template, "SETTINGS", () => Destroy(settingsPanel), out _);
 
-        // up to twelve of them, depending on which kits are installed
+        // up to thirteen of them, depending on which kits are installed
         bool ads = MoneyServices.Ads != null && MoneyServices.Ads.HasPrivacyChoices;
-        int count = 9 + (Earning.HasShop ? 1 : 0) + (ads ? 1 : 0) + (Track.Possible ? 1 : 0);
+        int count = 10 + (Earning.HasShop ? 1 : 0) + (ads ? 1 : 0) + (Track.Possible ? 1 : 0);
         SettingRows rows = new SettingRows(cardRect, template, Mathf.Max(5, (count + 1) / 2));
         rows.Switch("Sound", "Sound", "Music, zombies and guns", () => GameSettings.Sound, on => GameSettings.Sound = on);
         rows.Switch("Vibration", "Vibration", "Felt when you're hit", () => GameSettings.Vibration, on =>
@@ -388,6 +388,7 @@ public class HomeScreen : MonoBehaviour
             on => GameSettings.Quality = on ? GraphicsQuality.High : GraphicsQuality.Low);
         rows.Switch("Walk", "Smooth camera", "60 fps view if your phone has it. Next fight", () => GameSettings.SmoothCamera, on => GameSettings.SmoothCamera = on);
         rows.Switch("Profile", "Relaxed hold", "Tilt the phone down, the view stays level", () => GameSettings.RelaxedHold, on => GameSettings.RelaxedHold = on);
+        rows.Switch("Fire", "Thumb aim", "Slide to aim, tap a zombie to shoot", () => GameSettings.ThumbAim, on => GameSettings.ThumbAim = on);
         rows.Switch("Radar", "All around", "Zombies from every side of the room", () => GameSettings.WholeRoom, on => GameSettings.WholeRoom = on);
         rows.Switch("Home", "Ruined room", "Your room drawn as ruins", () => GameSettings.RuinedRoom, on => GameSettings.RuinedRoom = on);
         // the tips run again on the next fight on level 1
