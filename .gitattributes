@@ -42,3 +42,7 @@ docs/** -filter -diff -merge binary
 
 # the two UI fonts are small, so they stay in plain git: a clone without LFS still gets readable menus
 Assets/Resources/Fonts/*.ttf -filter -diff -merge binary
+
+# the soldier zombie's repainted uniform stays in plain git too: it was made where the LFS store can't be reached
+Assets/Resources/ZombieModels/Textures/Warzombie/world_war_zombie_diffuse.png -filter -diff -merge binary
+Assets/Resources/ZombieModels/Textures/Warzombie/world_war_zombie_normal.png -filter -diff -merge binary
