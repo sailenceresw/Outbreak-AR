@@ -115,6 +115,7 @@ Chapter 1 runs in `Level1.unity` and chapters 2-6 in `Level2.unity`. Levels foll
 **Story**
 - Every level opens and closes with a 3D scene: Mira, Suraj, Dr Rai and Dinesh talk, gesture and blink on seven small sets, with subtitles. Tap to move on, or SKIP. STORY on the home screen replays every scene unlocked so far.
 - You are a normal person at home, and dying is part of the story. At zero health you are bitten and have 60 seconds to find the antidote in your room. Too late and you turn: the room goes red, someone comes to help, and you tap HOLD ON to keep yourself from attacking them.
+- Someone can stand with you. If you opened the door on the first night, Kamala is in your room until the ninth level; Suraj joins once he's cured. They walk on your real floor, keep out of your line of fire, call out zombies you can't see ("By the bed!") and bind one bad wound a level.
 - Six choices change what happens. A neighbour knocks on the first night; a friend asks you to lie; the company behind it all makes an offer. People remember, fights change, and there are five endings. YOUR STORY on the home screen shows what became of everyone.
 - Whoever you became comes back in a later fight with your name over their head. A friend can meet them too: CHALLENGE A FRIEND sends a code, and they enter it under PROFILE, FRIEND'S CODE.
 - To check the scenes without a phone, Tools > Outbreak > Preview Story Scenes draws every line of every scene into `Logs/StoryPreview`.

@@ -154,7 +154,7 @@ public class FightStory : GameSystem
         showUntil = Time.time + LineSeconds;
         string who = speaker == "BROADCAST" ? "EMERGENCY BROADCAST" : speaker == "DINESH" ? "DINESH'S DIARY"
             // she's in the next room, not on the radio
-            : speaker == "KAMALA" ? speaker : speaker + "  (RADIO)";
+            : speaker == "KAMALA" || Game.Partner.IsHere(speaker) ? speaker : speaker + "  (RADIO)";
         text.text = "<color=#" + ColorUtility.ToHtmlStringRGB(SpeakerColor(speaker)) + "><size=19><b>" + who + "</b></size></color>\n" + line;
         GameAudio.Play(GameAudio.Radio, 0.55f);
     }
