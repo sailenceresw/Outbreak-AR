@@ -1,8 +1,8 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-// The modes started from home besides the campaign: Endless waves and the Hunt.
-// Both run as encounters, like a map site fight, so they reuse the scene and the room scan.
+// The modes started from home besides the campaign: Endless waves, the Hunt and the week's event.
+// All run as encounters, like a map site fight, so they reuse the scene and the room scan.
 public static class GameModes
 {
     public const float WaveBreakSeconds = 8f;
@@ -45,6 +45,22 @@ public static class GameModes
         level.hordeEvents = wave >= 4;
         float interval = Mathf.Max(2.6f - wave * 0.12f, 0.9f);
         level.spawnInterval = new Vector2(interval * 0.7f, interval * 1.3f);
+    }
+
+    public static SiteEncounter Event(int stage)
+    {
+        System.DateTime now = System.DateTime.Now;
+        WeeklyEvent of = WeeklyEvents.On(now);
+        return new SiteEncounter
+        {
+            mutantChance = 0.08f,
+            rewardSupply = 75 + stage * 50,
+            rewardXP = 100 + stage * 75,
+            eventStage = stage,
+            eventWeek = WeeklyEvents.Week(now),
+            lightsOut = WeeklyEvents.LightsOut(of, stage),
+            level = WeeklyEvents.Fight(of, stage, Strength),
+        };
     }
 
     public static SiteEncounter Hunt()

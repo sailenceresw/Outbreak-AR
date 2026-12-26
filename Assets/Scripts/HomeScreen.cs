@@ -18,7 +18,10 @@ public class HomeScreen : MonoBehaviour
     TMP_Text dexNote;
     TMP_Text missionsBadge;
     RectTransform avatarFrame;
-    Action onStore, onNight;
+    Action onStore, onNight, onEvent;
+    GameObject eventBanner;
+    TMP_Text eventName, eventNote;
+    Image eventIcon;
     TMP_Text supplyText;
     GameObject proButton, crateBadge;
     Image xpFill;
@@ -48,7 +51,7 @@ public class HomeScreen : MonoBehaviour
     }
 
     public static HomeScreen Show(Canvas canvas, TMP_Text template, Action onPlay, Action onMap,
-        Action onLevels, Action onMissions, Action onShop, Action onDex, Action onEndless, Action onHunt, Action onStore = null, Action onNight = null)
+        Action onLevels, Action onMissions, Action onShop, Action onDex, Action onEndless, Action onHunt, Action onStore = null, Action onNight = null, Action onEvent = null)
     {
         GameObject panel = new GameObject("HomeScreen", typeof(RectTransform));
         RectTransform rect = panel.GetComponent<RectTransform>();
@@ -61,6 +64,7 @@ public class HomeScreen : MonoBehaviour
         home.root = rect;
         home.onStore = onStore;
         home.onNight = onNight;
+        home.onEvent = onEvent;
         home.Build(onPlay, onMap, onLevels, onMissions, onShop, onDex, onEndless, onHunt);
         home.Refresh();
         return home;
@@ -92,6 +96,7 @@ public class HomeScreen : MonoBehaviour
         BuildSupply();
         BuildNextLevel(onPlay, onMap, onEndless, onHunt);
         BuildDock(onLevels, onMissions, onShop, onDex);
+        BuildEvent();
         UIEnter.Play(gameObject, page);
     }
 
@@ -275,6 +280,40 @@ public class HomeScreen : MonoBehaviour
         crateBadge = free.gameObject;
     }
 
+    // over the dock: this week's event, and how long it's here for
+    void BuildEvent()
+    {
+        Button banner = NewButton(page, string.Empty, UIStyle.Blood, onEvent, null);
+        banner.name = "Event";
+        RectTransform rect = (RectTransform)banner.transform;
+        rect.anchorMin = Vector2.zero;
+        rect.anchorMax = new Vector2(Split - 0.03f, 0f);
+        rect.offsetMin = new Vector2(Edge, Bottom + 150f + 14f);
+        rect.offsetMax = new Vector2(0f, Bottom + 150f + 14f + 96f);
+        eventIcon = UIKit.Picture(rect, null, new Vector2(0.02f, 0.16f), new Vector2(0.12f, 0.84f), UIStyle.Blood);
+        eventName = UIKit.Heading(rect, template, string.Empty, 34f, TextAlignmentOptions.BottomLeft, new Vector2(0.14f, 0.46f), new Vector2(0.97f, 0.94f));
+        eventNote = UIKit.Text(rect, template, string.Empty, 24f, TextAlignmentOptions.TopLeft, new Vector2(0.14f, 0.08f), new Vector2(0.97f, 0.46f));
+        foreach (TMP_Text text in new[] { eventName, eventNote })
+        {
+            text.textWrappingMode = TextWrappingModes.NoWrap;
+            UIKit.AutoSize(text, 14f);
+        }
+        eventNote.color = UIStyle.Dim;
+        eventBanner = banner.gameObject;
+    }
+
+    void RefreshEvent()
+    {
+        eventBanner.SetActive(onEvent != null && WeeklyEvents.Open);
+        DateTime now = DateTime.Now;
+        WeeklyEvent of = WeeklyEvents.On(now);
+        eventIcon.sprite = UIStyle.Icon(of.icon);
+        eventIcon.enabled = eventIcon.sprite != null;
+        eventName.text = of.name.ToUpper() + "   <size=70%><color=#FFB540>" + WeeklyEvents.TimeLeft(now) + "</color></size>";
+        eventNote.text = of.line + ".  " + (WeeklyEvents.Finished(now) ? "Every prize won"
+            : WeeklyEvents.Marks(now) + " / " + WeeklyEvents.LastMark + " marks" + (WeeklyEvents.BonusReady(now) ? ", +" + WeeklyEvents.DailyBonus + " today" : string.Empty));
+    }
+
     const int Tabs = 5;
 
     RectTransform AddTab(RectTransform dock, int index, string label, string icon, Action onClick)
@@ -313,6 +352,7 @@ public class HomeScreen : MonoBehaviour
 
     public void Refresh()
     {
+        RefreshEvent();
         int level = PlayerProfile.Level;
         nameText.text = PlayerProfile.Name.ToUpper();
         rankText.text = "<color=#78C2F2>Level " + level + "</color>  " + PlayerProfile.Title(level);
