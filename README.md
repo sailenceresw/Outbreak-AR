@@ -131,6 +131,8 @@ Chapter 1 runs in `Level1.unity` and chapters 2-6 in `Level2.unity`. Levels foll
 **Progression**
 - Survivor levels 1-30 from XP; every XP point also earns a Supply Point to spend.
 - Three daily missions and a 7-day streak bonus.
+- A weekly event from Monday to Sunday, chosen by the date so it works offline: Blackout, Stampede, The Choir, Swollen, Riot Night and Acid Rain, each with three fights. Wins earn marks, the first win of a day earns two more, and 20 marks bring a gun finish that is never sold. Every event returns six weeks later.
+- Three days away or more: the next daily gift comes with 200 SP and an Adrenaline Shot.
 - Arsenal shop: guns, three upgrades per gun (damage, fire rate, ammo) and items (Grenade Pack, Adrenaline Shot revive, Ammo Cache).
 - Level select and per-level best scores, saved on the device.
 - Survivor profile: name, avatar, rank and lifetime stats.
@@ -184,6 +186,7 @@ On machines with 8 GB of RAM, set `BEE_BUILD_THREADS=3` first, or the native com
 | `Arsenal`, `Inventory` | Guns, upgrades and items (saved on the device) |
 | `LevelCatalog` | Level definitions and saved progress (`GameProgress`) |
 | `MissionSystem`, `PlayerProfile` | Daily missions, XP, survivor level, Supply Points and streak |
+| `WeeklyEvents`, `EventScreen` | The week's event: its fights, marks and prizes; the screen that offers them |
 | `HomeScreen`, `ShopMenu`, `MissionBoard`, `PauseMenu`, `LevelSelectMenu` | Runtime menus |
 | `GameHUD` | Health and ammo panels, crosshair, threat arrows, damage numbers, screen blood, boss bar, banners, results card |
 | `ARWorld`, `ARLighting` | Real floor, depth occlusion, light estimation and floor shadows |

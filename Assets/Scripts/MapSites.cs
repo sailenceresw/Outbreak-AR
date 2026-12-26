@@ -26,6 +26,8 @@ public class SiteEncounter
     public int rewardXP;
     public int rewardTraps;
     public bool nest;
+    // a weekly event's fight: its stage from 1 (0 for any other fight), the week it belongs to and how often the lights fail
+    public int eventStage, eventWeek, lightsOut;
 }
 
 // Outbreak sites, supply caches and boss nests around the player. Sites are generated from a grid

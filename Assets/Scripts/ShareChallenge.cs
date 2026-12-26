@@ -140,6 +140,14 @@ public static class ShareChallenge
             "Think you can beat it? Challenge code " + Encode(mode, stage, score) + "\n" + GameLink;
     }
 
+    // for the week's event, which everybody has at the same time
+    public static string EventMessage(string fight, int score, int kills)
+    {
+        string who = HasName(PlayerProfile.Name) ? PlayerProfile.Name : "I";
+        return who + " survived " + fight + " in Outbreak AR: " + score.ToString("N0") + " points, " + kills + " zombies down, fought in a real room. " +
+            "It's this week's event. Can you beat that before Sunday night?\n" + GameLink;
+    }
+
     // true when the system share sheet opened; false when the text went to the clipboard instead
     public static bool Send(string message)
     {

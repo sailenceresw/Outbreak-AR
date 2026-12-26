@@ -1,7 +1,8 @@
 using System;
 using UnityEngine;
 
-// One message a day, and only for players who asked for it: a voicemail is waiting. It is set for tomorrow each
+// One message a day, and only for players who asked for it: a voicemail is waiting,
+// or the week's event is starting or ending. It is set for tomorrow each
 // time the game opens, so someone who stops playing hears from it once and then never again.
 public static class Reminder
 {
@@ -40,6 +41,8 @@ public static class Reminder
     {
         if (!Possible || !On) return;
         DateTime when = DateTime.Today.AddDays(1).AddHours(Hour).AddMinutes(Minute);
-        KitServices.Reminders.Schedule("1 new voicemail", "From Mira, before it all started.", when);
+        // still one message: the event's on the days it starts or ends, Mira's on the others
+        if (WeeklyEvents.Message(when, out string title, out string text)) KitServices.Reminders.Schedule(title, text, when);
+        else KitServices.Reminders.Schedule("1 new voicemail", "From Mira, before it all started.", when);
     }
 }

@@ -461,7 +461,7 @@ public class UIController : GameSystem
             homeScreen = HomeScreen.Show(canvas.rootCanvas, Game.playerHealthText,
                 () => Flow.ChooseLevel(GameProgress.UnlockedLevel), OpenMap, ShowLevelPicker,
                 Progression.OpenMissionBoard, OpenShop, OpenDex,
-                () => Scenes.StartEncounter(GameModes.Endless()), () => Scenes.StartEncounter(GameModes.Hunt()), OpenStore, Game.Night.Choose);
+                () => Scenes.StartEncounter(GameModes.Endless()), () => Scenes.StartEncounter(GameModes.Hunt()), OpenStore, Game.Night.Choose, OpenEvent);
         }
         homeScreen.SetVisible(true);
         if (DailyScreen.Due && dailyShown != System.DateTime.Today)
@@ -496,6 +496,13 @@ public class UIController : GameSystem
         Canvas canvas = SceneCanvas;
         if (canvas == null) return;
         MapScreen.Show(canvas.rootCanvas, Game.playerHealthText, Scenes.StartEncounter, RefreshHomeScreen);
+    }
+
+    void OpenEvent()
+    {
+        Canvas canvas = SceneCanvas;
+        if (canvas == null) return;
+        EventScreen.Show(canvas.rootCanvas, Game.playerHealthText, stage => Scenes.StartEncounter(GameModes.Event(stage)));
     }
 
     void OpenDex()

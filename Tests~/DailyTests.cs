@@ -45,6 +45,20 @@ public static class DailyTests
         Assert.True(DailyGift.Take(Monday.AddDays(9), out Gift gift) && gift.label == DailyGift.Week[2].label, "a week later the third is still waiting");
     }
 
+    public static void TestAFewDaysAwayBringsSomethingExtraOnce()
+    {
+        PlayerPrefs.DeleteAll();
+        PlayerProfile.SupplyPoints = 0;
+        Assert.True(!DailyGift.WelcomeBack(Monday), "a new player isn't coming back");
+        DailyGift.Take(Monday, out Gift first);
+        Assert.True(!DailyGift.WelcomeBack(Monday.AddDays(2)) && DailyGift.WelcomeBack(Monday.AddDays(3)), "three days");
+        DailyGift.Take(Monday.AddDays(12), out Gift second, true);
+        Assert.Equal(first.supply + (second.supply * 2) + DailyGift.BackSupply, PlayerProfile.SupplyPoints, "an ad doesn't double the extra");
+        Assert.Equal(1, Inventory.Count(DailyGift.BackItem), "one shot of adrenaline");
+        Assert.True(!DailyGift.WelcomeBack(Monday.AddDays(13)), "and then it's an ordinary day");
+        Assert.True(DailyGift.DaysAway(Monday) == 0, "a clock turned back is no days away");
+    }
+
     public static void TestTheWeekEndsBestAndStartsAgain()
     {
         PlayerPrefs.DeleteAll();

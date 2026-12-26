@@ -10,6 +10,8 @@ public class Finish
     public string product;
     // waits on a tier of the Night Pass, and is kept once taken
     public bool pass;
+    // won in a weekly event, and never sold
+    public bool prize;
     // multiplies the gun's own colours, so its details stay
     public Color tint;
     public float metallic, smoothness;
@@ -17,7 +19,7 @@ public class Finish
 }
 
 // Finishes for the guns: looks only, one for every gun at once. Some cost supply points, some come with
-// purchases and three are on the Night Pass.
+// purchases, three are on the Night Pass and each weekly event has one of its own.
 public static class GunFinish
 {
     const string EquippedKey = "Finish_Equipped";
@@ -36,6 +38,12 @@ public static class GunFinish
         new Finish { id = "nightwatch", name = "Nightwatch", pass = true, tint = new Color(0.7f, 1.3f, 1.35f), metallic = 0.6f, smoothness = 0.5f, swatch = new Color(0.2f, 0.42f, 0.45f) },
         new Finish { id = "bloodmoon", name = "Blood Moon", pass = true, tint = new Color(2.8f, 0.35f, 0.5f), metallic = 0.9f, smoothness = 0.8f, swatch = new Color(0.78f, 0.08f, 0.16f) },
         new Finish { id = "halden", name = "Halden Issue", pass = true, tint = new Color(1.2f, 2.2f, 3f), metallic = 0.7f, smoothness = 0.75f, swatch = new Color(0.36f, 0.68f, 0.95f) },
+        new Finish { id = "deadbulb", name = "Dead Bulb", prize = true, tint = new Color(1.5f, 1.35f, 0.8f), metallic = 0.2f, smoothness = 0.9f, swatch = new Color(0.5f, 0.46f, 0.28f) },
+        new Finish { id = "reddust", name = "Red Dust", prize = true, tint = new Color(2.4f, 1.15f, 0.7f), metallic = 0f, smoothness = 0.12f, swatch = new Color(0.68f, 0.34f, 0.2f) },
+        new Finish { id = "whitenoise", name = "White Noise", prize = true, tint = new Color(2.2f, 2.2f, 2.25f), metallic = 1f, smoothness = 0.55f, swatch = new Color(0.7f, 0.7f, 0.72f) },
+        new Finish { id = "bile", name = "Bile", prize = true, tint = new Color(2f, 1.9f, 0.4f), metallic = 0.1f, smoothness = 0.85f, swatch = new Color(0.66f, 0.62f, 0.14f) },
+        new Finish { id = "riotblue", name = "Riot Blue", prize = true, tint = new Color(0.6f, 0.95f, 2.2f), metallic = 0.3f, smoothness = 0.4f, swatch = new Color(0.18f, 0.32f, 0.72f) },
+        new Finish { id = "acidburn", name = "Acid Burn", prize = true, tint = new Color(0.8f, 2.6f, 1.5f), metallic = 0.7f, smoothness = 0.3f, swatch = new Color(0.24f, 0.8f, 0.46f) },
     };
 
     public static Finish Get(string id) => Array.Find(All, finish => finish.id == id) ?? All[0];
@@ -55,7 +63,7 @@ public static class GunFinish
         return true;
     }
 
-    // taken from the pass
+    // taken from the pass, or won
     public static void Give(string id)
     {
         PlayerPrefs.SetInt(OwnKey(id), 1);

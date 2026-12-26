@@ -156,6 +156,7 @@ public static class ScreenPreview
         Object.Destroy(Get<GameObject>(home, "settingsPanel"));
 
         yield return Menu("03-levels", LevelSelectMenu.Show(canvas, template, _ => { }));
+        yield return Menu("03-event", EventScreen.Show(canvas, template, _ => { }));
         yield return Menu("04-missions", MissionBoard.Show(canvas, template, _ => { }, null));
         ShopMenu shop = ShopMenu.Show(canvas, template, null);
         Type tabs = typeof(ShopMenu).GetNestedType("Tab", BindingFlags.NonPublic);

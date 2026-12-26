@@ -55,6 +55,8 @@ public class DailyScreen : MonoBehaviour
         int day = DailyGift.Taken;
         RectTransform body = UIKit.Header(root, template, "WELCOME BACK", Close, out TMP_Text status);
         status.text = "Voicemail " + Voicemails.Number(day) + " of " + Voicemails.All.Length;
+        if (DailyGift.WelcomeBack(DateTime.Now))
+            status.text = DailyGift.DaysAway(DateTime.Now) + " days away: +" + DailyGift.BackSupply + " SP and an " + Inventory.Get(DailyGift.BackItem).name;
 
         RectTransform mail = UIKit.Card(body, "Voicemail", new Vector2(0f, 0.52f), Vector2.one, UIStyle.PanelLight, UIStyle.Line);
         UIStyle.AddTick(mail, UIStyle.Blood);

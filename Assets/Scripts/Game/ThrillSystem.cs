@@ -15,6 +15,8 @@ public class ThrillSystem : GameSystem
     readonly BloodRush rush = new BloodRush();
     // how far into the level the lights fail; past 1 when they don't
     float darkAt;
+    // a Blackout event has more than one coming
+    int darkLeft;
     Coroutine darkness;
 
     public bool Rushing => rush.Active;
@@ -32,7 +34,8 @@ public class ThrillSystem : GameSystem
             rush.Reset();
             LightsOn();
             bool canFail = Flow.Encounter == null && Flow.CurrentLevelIndex >= FirstDarkLevel && Flow.Level.objective != LevelObjective.Boss;
-            darkAt = canFail && Random.value < 0.6f ? Random.Range(0.3f, 0.7f) : 2f;
+            darkLeft = Flow.Encounter != null ? Flow.Encounter.lightsOut : 0;
+            darkAt = darkLeft > 0 ? NextDark(0f) : canFail && Random.value < 0.6f ? Random.Range(0.3f, 0.7f) : 2f;
         };
         Flow.StateChanged += state =>
         {
@@ -55,10 +58,16 @@ public class ThrillSystem : GameSystem
         // never on top of a bite, which has its own clock and needs eyes
         if (Flow.Progress >= darkAt && !Game.Infection.Bitten)
         {
-            darkAt = 2f;
+            darkLeft--;
+            darkAt = darkLeft > 0 ? NextDark(Flow.Progress) : 2f;
+            // the next can come due before this one is over when kills are the measure
+            LightsOn();
             darkness = StartCoroutine(LightsOut());
         }
     }
+
+    // spreads those still to come over what's left of the fight
+    float NextDark(float from) => from + ((0.92f - from) / (darkLeft + 1) * Random.Range(0.8f, 1.1f));
 
     void BreakOut()
     {

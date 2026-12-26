@@ -245,9 +245,9 @@ public class ShopMenu : MonoBehaviour
         RectTransform row = UIKit.Rect(panel, "Finishes", min, max);
         row.offsetMin = new Vector2(0f, 10f);
         Finish worn = GunFinish.Equipped;
-        // those that cost real money only show where there is a shop
+        // those that cost real money only show where there is a shop, and prizes once they're won
         List<Finish> shown = new List<Finish>();
-        foreach (Finish finish in GunFinish.All) if (finish.product == null && !finish.pass || Earning.HasShop || GunFinish.Owns(finish)) shown.Add(finish);
+        foreach (Finish finish in GunFinish.All) if (GunFinish.Owns(finish) || (!finish.prize && ((finish.product == null && !finish.pass) || Earning.HasShop))) shown.Add(finish);
         for (int i = 0; i < shown.Count; i++)
         {
             Finish finish = shown[i];

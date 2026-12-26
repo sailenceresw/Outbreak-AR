@@ -42,11 +42,33 @@ public static class DailyGift
         }
     }
 
+    // ---------- Coming back ----------
+
+    // this many days since the last gift and there is something extra: nobody should come back to a harder game
+    public const int AwayDays = 3, BackSupply = 200;
+    public const ItemId BackItem = ItemId.Adrenaline;
+
+    // whole days since the last gift; 0 for someone who has never had one
+    public static int DaysAway(DateTime today)
+    {
+        return DateTime.TryParseExact(PlayerPrefs.GetString(DayKey, string.Empty), "yyyyMMdd", System.Globalization.CultureInfo.InvariantCulture,
+            System.Globalization.DateTimeStyles.None, out DateTime last) ? Mathf.Max((int)(today.Date - last).TotalDays, 0) : 0;
+    }
+
+    public static bool WelcomeBack(DateTime today) => DaysAway(today) >= AwayDays;
+
     // hands today's over, twice when an ad was watched for it (the XP stays single); false when it has been taken already. The XP is left to the caller, who can celebrate it
     public static bool Take(DateTime today, out Gift gift, bool twice = false)
     {
         gift = Week[DayOfWeek];
         if (!Ready(today)) return false;
+        if (WelcomeBack(today))
+        {
+            // the extra is never doubled; a full bag gets what the thing costs
+            bool room = Inventory.Count(BackItem) < Inventory.Get(BackItem).maxStack;
+            if (room) Inventory.Add(BackItem, 1);
+            PlayerProfile.AddSupply(BackSupply + (room ? 0 : Inventory.Get(BackItem).cost));
+        }
         PlayerPrefs.SetString(DayKey, PlayerProfile.DateKey(today));
         PlayerPrefs.SetInt(TakenKey, Taken + 1);
         int times = twice ? 2 : 1;
