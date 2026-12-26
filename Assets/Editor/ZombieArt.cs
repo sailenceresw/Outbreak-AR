@@ -238,6 +238,9 @@ public static class ZombieArt
                 r.GetPropertyBlock(block);
                 block.SetColor("_BaseColor", shade);
                 block.SetColor("_Color", shade);
+                // the game's shine is for zombies moving in a lit room; held still under three hard lights it
+                // breaks up into white specks across the skin and clothes
+                block.SetFloat("_Smoothness", 0.22f);
                 r.SetPropertyBlock(block);
             }
             spawned.Add(zombie);
@@ -262,7 +265,7 @@ public static class ZombieArt
         Light rimGreen = NewLight(Quaternion.Euler(25f, 150f, 0f), new Color(0.35f, 1f, 0.25f), 0.45f);
         RenderSettings.ambientLight = new Color(0.2f, 0.19f, 0.2f);
 
-        Texture2D picture = WeaponArt.Supersample(camera, width, height);
+        Texture2D picture = WeaponArt.Supersample(camera, width, height, 2);
         // fade the bottom into transparency so the art melts into the menu
         Color[] pixels = picture.GetPixels();
         for (int y = 0; y < height; y++)

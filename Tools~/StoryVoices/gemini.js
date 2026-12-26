@@ -3,7 +3,7 @@
 //   node gemini.js 01b1 05a1 ...   those lines      node gemini.js all   every line not made yet
 const fs=require('fs'),cp=require('child_process');
 const MODEL=process.env.TTS_MODEL||'gemini-3.8-flash-tts',SR=24000,OUT=22050;
-const VOICE={MIRA:'Leda',ASHA:'Kore',SURAJ:'Puck',DINESH:'Enceladus',NARRATOR:'Charon',BROADCAST:'Alnilam'};
+const VOICE={MIRA:'Leda',ASHA:'Kore',SURAJ:'Puck',DINESH:'Enceladus',NARRATOR:'Charon',BROADCAST:'Alnilam',KAMALA:'Gacrux'};
 const table=f=>fs.readFileSync(__dirname+'/'+f,'utf8').trim().split(/\r?\n/).map(l=>l.split('\t'));
 const rows=table('lines.tsv'),style=Object.fromEntries(table('styles.tsv'));
 for(const[id]of rows)if(!style[id])throw Error('no style for '+id);

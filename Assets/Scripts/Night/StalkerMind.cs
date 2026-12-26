@@ -42,6 +42,14 @@ public class StalkerMind
 
     public void SendAway() => Set(Mood.Leave, 0f);
 
+    // a noise it can't mistake, right where the player is: a phone left ringing
+    public void Alarm()
+    {
+        if (Mood == Mood.Hunt || Mood == Mood.Relief || Mood == Mood.Attack || Mood == Mood.Leave) return;
+        Suspicion = 1f;
+        Set(Mood.Hunt, 0f);
+    }
+
     public void Tick(float seconds, Senses senses)
     {
         if (Mood == Mood.Leave || Mood == Mood.Attack) return;

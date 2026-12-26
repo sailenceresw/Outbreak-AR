@@ -141,6 +141,7 @@ public class SceneFlow : GameSystem
         // the fade runs on game time, so it must not start frozen or in slow motion
         Time.timeScale = 1f;
         yield return Fade(0f, 1f);
+        yield return IdleGuard.BeforeSceneLoad();
         SceneManager.LoadScene(buildIndex);
     }
 

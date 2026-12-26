@@ -83,6 +83,18 @@ public static class StalkerTests
         Assert.Equal(Mood.Hunt, mind.Mood, "but not once it has you");
     }
 
+    public static void TestARingingPhoneGivesYouAway()
+    {
+        var mind = new StalkerMind();
+        mind.Alarm();
+        Assert.Equal(Mood.Hunt, mind.Mood, "left ringing, it knows where you are");
+        mind = Hunting();
+        mind.Tick(Frame, Person(0.8f, 0.04f));
+        Assert.Equal(Mood.Relief, mind.Mood, "in its arms");
+        mind.Alarm();
+        Assert.Equal(Mood.Relief, mind.Mood, "the two seconds aren't cut short");
+    }
+
     public static void TestInstinctIsReadFromWhatYouDid()
     {
         Assert.Equal(Nature.Protector, Instinct.Read(0.9f, true, 0), "opening the door says more than hiding");

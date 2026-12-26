@@ -4,7 +4,7 @@
 const g=require('./gemini.js'),fs=require('fs');const SR=24000,MODEL=process.env.TTS_MODEL||'gemini-3.8-flash-tts';
 const table=f=>fs.readFileSync(__dirname+'/'+f,'utf8').trim().split(/\r?\n/).map(l=>l.split('\t'));
 const rows=Object.fromEntries(table('lines.tsv').map(r=>[r[0],r])),style=Object.fromEntries(table('styles.tsv'));
-const VOICE={MIRA:'Leda',ASHA:'Kore',SURAJ:'Puck',DINESH:'Enceladus',NARRATOR:'Charon',BROADCAST:'Alnilam'};
+const VOICE={MIRA:'Leda',ASHA:'Kore',SURAJ:'Puck',DINESH:'Enceladus',NARRATOR:'Charon',BROADCAST:'Alnilam',KAMALA:'Gacrux'};
 async function ask(name,ids){const who=rows[ids[0]][1];if(ids.some(i=>rows[i][1]!==who))throw Error('one character at a time');
  const content=ids.map((i,n)=>({type:'text',text:rows[i][2]+(n<ids.length-1?' <long pause> <long pause>':''),annotations:[{type:'speech_metadata',style:style[i]}]}));
  const t=Date.now(),r=await fetch('https://generativelanguage.googleapis.com/v1beta/interactions',{method:'POST',headers:{'x-goog-api-key':g.key(),'Content-Type':'application/json'},body:JSON.stringify({model:MODEL,input:[{type:'user_input',content}],response_format:{type:'audio'},generation_config:{speech_config:[{voice:VOICE[who]}]}}),signal:AbortSignal.timeout(150000)});
