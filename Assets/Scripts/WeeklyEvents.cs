@@ -79,7 +79,7 @@ public static class WeeklyEvents
     public static int Week(DateTime now) => (int)Math.Floor((now.Date - Start).TotalDays / 7.0);
 
     public static WeeklyEvent On(DateTime now) => InWeek(Week(now));
-    public static WeeklyEvent InWeek(int week) => All[(week % All.Length + All.Length) % All.Length];
+    public static WeeklyEvent InWeek(int week) => All[((week % All.Length) + All.Length) % All.Length];
 
     // today counts, so Sunday is 1
     public static int DaysLeft(DateTime now) => 7 - (int)(now.Date - Start.AddDays(Week(now) * 7)).TotalDays;
@@ -170,18 +170,18 @@ public static class WeeklyEvents
         {
             chapter = "Weekly event: " + of.name, title = of.name + ", " + StageName(stage), story = of.story,
             objective = LevelObjective.Eliminate,
-            zombieCount = 10 + step * 5 + strength / 2,
-            maxAlive = 4 + step + strength / 4,
-            speedMultiplier = 1f + step * 0.08f + strength * 0.015f,
-            spawnInterval = new Vector2(1.9f - step * 0.3f, 3.2f - step * 0.4f),
-            runnerChance = 0.1f + step * 0.08f,
-            bonusAmmo = 15 + step * 10,
+            zombieCount = 10 + (step * 5) + (strength / 2),
+            maxAlive = 4 + step + (strength / 4),
+            speedMultiplier = 1f + (step * 0.08f) + (strength * 0.015f),
+            spawnInterval = new Vector2(1.9f - (step * 0.3f), 3.2f - (step * 0.4f)),
+            runnerChance = 0.1f + (step * 0.08f),
+            bonusAmmo = 15 + (step * 10),
         };
         switch (of.id)
         {
             case "blackout":
                 level.objective = LevelObjective.Survive;
-                level.surviveSeconds = 60f + step * 20f;
+                level.surviveSeconds = 60f + (step * 20f);
                 level.crawlerChance = 0.2f;
                 break;
             case "stampede":
@@ -190,19 +190,19 @@ public static class WeeklyEvents
                 level.hordeEvents = stage > 1;
                 break;
             case "choir":
-                level.screamerChance = 0.25f + step * 0.06f;
+                level.screamerChance = 0.25f + (step * 0.06f);
                 break;
             case "swollen":
-                level.bloaterChance = 0.4f + step * 0.08f;
+                level.bloaterChance = 0.4f + (step * 0.08f);
                 break;
             case "riot":
-                level.riotChance = 0.3f + step * 0.1f;
+                level.riotChance = 0.3f + (step * 0.1f);
                 // they take longer to put down, and more bullets
                 level.zombieCount -= 2;
                 level.bonusAmmo += 15;
                 break;
             case "acid":
-                level.spitterChance = 0.35f + step * 0.07f;
+                level.spitterChance = 0.35f + (step * 0.07f);
                 level.crawlerChance = 0.1f;
                 break;
         }
@@ -222,7 +222,7 @@ public static class WeeklyEvents
         int days = DaysLeft(when);
         title = days == 7 ? "New this week: " + of.name : "Last day of " + of.name;
         text = days == 7 ? of.line + "." : "It comes back on " + Date(Returns(when)) + ".";
-        return Open && (days == 7 || days == 1 && !Finished(when));
+        return Open && (days == 7 || (days == 1 && !Finished(when)));
     }
 
     public static string Date(DateTime day) => day.ToString("d MMMM", System.Globalization.CultureInfo.InvariantCulture);

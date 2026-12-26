@@ -53,7 +53,7 @@ public static class DailyTests
         DailyGift.Take(Monday, out Gift first);
         Assert.True(!DailyGift.WelcomeBack(Monday.AddDays(2)) && DailyGift.WelcomeBack(Monday.AddDays(3)), "three days");
         DailyGift.Take(Monday.AddDays(12), out Gift second, true);
-        Assert.Equal(first.supply + second.supply * 2 + DailyGift.BackSupply, PlayerProfile.SupplyPoints, "an ad doesn't double the extra");
+        Assert.Equal(first.supply + (second.supply * 2) + DailyGift.BackSupply, PlayerProfile.SupplyPoints, "an ad doesn't double the extra");
         Assert.Equal(1, Inventory.Count(DailyGift.BackItem), "one shot of adrenaline");
         Assert.True(!DailyGift.WelcomeBack(Monday.AddDays(13)), "and then it's an ordinary day");
         Assert.True(DailyGift.DaysAway(Monday) == 0, "a clock turned back is no days away");

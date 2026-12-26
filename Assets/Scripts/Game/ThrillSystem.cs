@@ -67,7 +67,7 @@ public class ThrillSystem : GameSystem
     }
 
     // spreads those still to come over what's left of the fight
-    float NextDark(float from) => from + (0.92f - from) / (darkLeft + 1) * Random.Range(0.8f, 1.1f);
+    float NextDark(float from) => from + ((0.92f - from) / (darkLeft + 1) * Random.Range(0.8f, 1.1f));
 
     void BreakOut()
     {

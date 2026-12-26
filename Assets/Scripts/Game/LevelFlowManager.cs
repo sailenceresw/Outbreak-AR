@@ -664,13 +664,8 @@ public class LevelFlowManager : GameSystem
         PlayerProfile.AddSupply(supply);
         AdRules.FightFinished();
         if (Encounter.rewardTraps > 0) Inventory.Add(ItemId.Trap, Encounter.rewardTraps);
-        EventWin win = default(EventWin);
         bool weekly = Encounter.eventStage > 0;
-        if (weekly)
-        {
-            win = WeeklyEvents.Win(Encounter.eventWeek, Encounter.eventStage, System.DateTime.Now);
-            Track.Event("event_won", "event", WeeklyEvents.InWeek(Encounter.eventWeek).id, "stage", Encounter.eventStage, "first_today", win.firstToday);
-        }
+        string eventLine = weekly ? WinEvent() : string.Empty;
         Progression.AwardXP(Encounter.rewardXP);
         GameProgress.SubmitHighScore(Score);
 
@@ -685,25 +680,33 @@ public class LevelFlowManager : GameSystem
             Hud.ShowBanner(weekly ? "EVENT FIGHT WON" : Encounter.nest ? "NEST DESTROYED" : hunt ? "HUNT COMPLETE" : "SITE CLEARED",
                 "<color=#FFC832>+" + supply + " SP</color>   <color=#5AB4FF>+" + Encounter.rewardXP + " XP</color>" +
                 (Encounter.rewardTraps > 0 ? "\n<color=#66E6FF>+" + Encounter.rewardTraps + " traps</color>" : string.Empty) +
-                (weekly ? EventLine(win) : string.Empty) +
+                eventLine +
                 "\n\n<size=80%><color=#999999>Tap HOME to return</color></size>", 0f);
             if (weekly) Hud.SetShare(ShareChallenge.EventMessage(Level.title, Score, RunKills));
-            // Pro already has its share on top
-            if (!Products.HasPro && Earning.RewardReady)
-            {
-                Hud.SetOffer(Earning.RewardLabel("DOUBLE THE SUPPLY"), () => Earning.Reward(() =>
-                {
-                    PlayerProfile.AddSupply(supply);
-                    GameAudio.Play(GameAudio.PowerUp, 0.8f);
-                    ShowMessage("+" + supply + " SP", 2f, UIStyle.Gold);
-                }, "double_supply"));
-            }
+            OfferDouble(supply);
         }
     }
 
-    // the marks a win brought and whatever they reached
-    static string EventLine(EventWin win)
+    // the supply a won fight paid, once more for an ad
+    void OfferDouble(int supply)
     {
+        // Pro already has its share on top
+        if (!Products.HasPro && Earning.RewardReady)
+        {
+            Hud.SetOffer(Earning.RewardLabel("DOUBLE THE SUPPLY"), () => Earning.Reward(() =>
+            {
+                PlayerProfile.AddSupply(supply);
+                GameAudio.Play(GameAudio.PowerUp, 0.8f);
+                ShowMessage("+" + supply + " SP", 2f, UIStyle.Gold);
+            }, "double_supply"));
+        }
+    }
+
+    // counts a won event fight; returns the marks it brought and whatever they reached, for the banner
+    string WinEvent()
+    {
+        EventWin win = WeeklyEvents.Win(Encounter.eventWeek, Encounter.eventStage, System.DateTime.Now);
+        Track.Event("event_won", "event", WeeklyEvents.InWeek(Encounter.eventWeek).id, "stage", Encounter.eventStage, "first_today", win.firstToday);
         string line = "\n<color=#95CC4D>+" + win.marks + (win.marks == 1 ? " mark" : " marks") + (win.firstToday ? ", first win today" : string.Empty) + "</color>";
         return win.prizes.Count == 0 ? line : line + "\n<color=#FFC832>Prize: " + string.Join(", ", win.prizes) + "</color>";
     }

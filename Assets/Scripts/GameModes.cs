@@ -54,8 +54,8 @@ public static class GameModes
         return new SiteEncounter
         {
             mutantChance = 0.08f,
-            rewardSupply = 75 + stage * 50,
-            rewardXP = 100 + stage * 75,
+            rewardSupply = 75 + (stage * 50),
+            rewardXP = 100 + (stage * 75),
             eventStage = stage,
             eventWeek = WeeklyEvents.Week(now),
             lightsOut = WeeklyEvents.LightsOut(of, stage),

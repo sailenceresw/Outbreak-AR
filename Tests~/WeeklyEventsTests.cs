@@ -115,7 +115,7 @@ public static class WeeklyEventsTests
                     Assert.True(total > 0f && total <= 0.951f, of.name + ": chances add up to " + total);
                     Assert.True(level.maxAlive <= 9 && level.speedMultiplier <= 1.6f && level.spawnInterval.x > 0.9f, of.name + ": no worse than Endless gets");
                     Assert.True(level.objective != LevelObjective.Survive || level.surviveSeconds >= 45f, of.name + ": has a clock");
-                    Assert.True(last == null || level.zombieCount > last.zombieCount && level.speedMultiplier > last.speedMultiplier, of.name + ": harder each time");
+                    Assert.True(last == null || (level.zombieCount > last.zombieCount && level.speedMultiplier > last.speedMultiplier), of.name + ": harder each time");
                     last = level;
                 }
             }
