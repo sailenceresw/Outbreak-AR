@@ -70,6 +70,9 @@ public class GameHUD : MonoBehaviour
     readonly List<Image> mapDots = new List<Image>();
     TMP_Text calloutText;
     TMP_Text catchHint;
+    // searching and bandaging: a ring that fills, with what's being done under it
+    Image taskRing;
+    TMP_Text taskText;
     float calloutStart = -10f;
     float calloutUntil;
     readonly List<DamageNumber> damageNumbers = new List<DamageNumber>();
@@ -255,6 +258,21 @@ public class GameHUD : MonoBehaviour
         catchHint.rectTransform.anchoredPosition = new Vector2(0f, -60f);
         catchHint.color = UIStyle.XP;
         UIStyle.UseHeading(catchHint);
+
+        taskRing = NewImage("TaskRing", UIStyle.CircleOutline);
+        taskRing.rectTransform.sizeDelta = new Vector2(150f, 150f);
+        taskRing.type = Image.Type.Filled;
+        taskRing.fillMethod = Image.FillMethod.Radial360;
+        taskRing.fillOrigin = 2;
+        taskRing.color = UIStyle.Gold;
+        taskRing.enabled = false;
+        taskText = NewText(template, "TaskText", 28f, TextAlignmentOptions.Center, root);
+        taskText.rectTransform.anchorMin = taskText.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
+        taskText.rectTransform.sizeDelta = new Vector2(600f, 36f);
+        taskText.rectTransform.anchoredPosition = new Vector2(0f, -104f);
+        taskText.color = UIStyle.Gold;
+        UIStyle.UseHeading(taskText);
+        taskText.text = string.Empty;
 
         // short call-outs like HEADSHOT! pop up above the crosshair
         calloutText = NewText(template, "Callout", 46f, TextAlignmentOptions.Center, root);
@@ -776,6 +794,16 @@ public class GameHUD : MonoBehaviour
         number.text.text = Mathf.RoundToInt(damage).ToString();
         number.text.color = headshot ? new Color(1f, 0.85f, 0.15f) : kill ? new Color(1f, 0.35f, 0.25f) : Color.white;
         number.text.gameObject.SetActive(true);
+    }
+
+    // null hides it
+    public void SetTask(string label, float progress)
+    {
+        bool show = !string.IsNullOrEmpty(label);
+        taskRing.enabled = show;
+        if (show) taskRing.fillAmount = Mathf.Clamp01(progress);
+        label = show ? label : string.Empty;
+        if (taskText.text != label) taskText.text = label;
     }
 
     // moves the crosshair, and what belongs to it, to where the gun points: -1 to 1, edge to edge

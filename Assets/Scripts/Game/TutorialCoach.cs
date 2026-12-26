@@ -61,6 +61,8 @@ public class TutorialCoach : GameSystem
         yield return Tip("They come from one side, then another.\nThe <color=#FF5040>red arrows</color> point at zombies you can't see.", null,
             null, 4.5f);
 
+        yield return Tip("Supplies are hidden in your real room.\nStand by something that <color=#FFCC59>glows</color> and keep looking at it.", null, null, 5f);
+
         if (Inventory.Count(ItemId.Trap) > 0)
         {
             int traps = Inventory.Count(ItemId.Trap);
