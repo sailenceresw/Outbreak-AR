@@ -1,0 +1,248 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { createApp } from '../server/app.js';
+import { memoryStore } from '../server/store-memory.js';
+import { DAY_MS, NIGHT_ONE, buildNight } from '../public/js/rules.js';
+
+// a small world: a clock we can move, and a Pi that remembers payments
+function world() {
+  let time = NIGHT_ONE + 1000;
+  const store = memoryStore();
+  const payments = {};
+  const pi = {
+    calls: [],
+    async me(token) { return token.startsWith('ok-') ? { uid: token.slice(3), username: token.slice(3) } : null; },
+    async getPayment(id) { return structuredClone(payments[id]); },
+    async approve(id) { pi.calls.push(`approve ${id}`); payments[id].status.developer_approved = true; return payments[id]; },
+    async complete(id, txid) {
+      pi.calls.push(`complete ${id}`);
+      payments[id].transaction = { txid };
+      payments[id].status.transaction_verified = txid !== 'fake';
+      payments[id].status.developer_completed = txid !== 'fake';
+      return structuredClone(payments[id]);
+    },
+    async adStatus(id) { return { mediator_ack_status: id === 'seen' ? 'granted' : null }; },
+  };
+  const handle = createApp({ store, pi, secret: 'a-test-secret-of-some-length', now: () => time });
+  const w = {
+    store, pi, payments,
+    wait(ms) { time += ms; },
+    call: (method, path, body, token) => handle({ method, path, body, token }),
+    async join(name) { return (await w.call('POST', 'login', { accessToken: `ok-${name}` })).json.token; },
+    async night(token, { lives = true, words = 1 } = {}) {
+      const { run, night } = (await w.call('POST', 'run/start', {}, token)).json;
+      w.wait(200000);
+      const kills = {};
+      if (lives) for (const dead of buildNight(night).hours.flat()) kills[dead.kind] = (kills[dead.kind] || 0) + 1;
+      const result = { hour: lives ? 5 : 1, survived: lives, health: lives ? 40 : 0, knocks: 1, heads: 0, kills };
+      return w.call('POST', 'run/finish', { run, result, words }, token);
+    },
+    async me(token) { return (await w.call('GET', 'tonight', {}, token)).json.me; },
+    pay(id, uid, product, amount, target) {
+      payments[id] = { identifier: id, user_uid: uid, amount, direction: 'user_to_app', metadata: { product, target }, status: {}, transaction: null };
+    },
+  };
+  return w;
+}
+
+test('only Pi decides who you are', async () => {
+  const w = world();
+  assert.equal((await w.call('POST', 'login', { accessToken: 'forged' })).status, 401);
+  assert.equal((await w.call('POST', 'cure', { id: 'x' })).status, 401);
+  assert.equal((await w.call('GET', 'tonight', {}, 'not.a-ticket')).status, 401);
+  assert.equal((await w.me(await w.join('ana'))).name, 'ana');
+});
+
+test('a guest can look and practise but is never counted', async () => {
+  const w = world();
+  assert.equal((await w.call('GET', 'tonight')).json.me, null);
+  const start = (await w.call('POST', 'run/start')).json;
+  assert.equal(start.run, null);
+  assert.equal(start.counts, false);
+});
+
+test('surviving builds a streak, and every third night brings an antidote', async () => {
+  const w = world();
+  for (let night = 1; night <= 3; night++) {
+    const ana = await w.join('ana');
+    const { json } = await w.night(ana);
+    assert.equal(json.tonight.me.streak, night);
+    assert.equal(json.gifts.antidote, night === 3);
+    w.wait(DAY_MS - 200000);
+  }
+  let ana = await w.join('ana');
+  assert.deepEqual([(await w.me(ana)).streak, (await w.me(ana)).antidotes], [3, 2]);
+  w.wait(DAY_MS);
+  ana = await w.join('ana');
+  assert.equal((await w.me(ana)).streak, 0, 'a missed night ends it');
+});
+
+test('one night counts once', async () => {
+  const w = world();
+  const ana = await w.join('ana');
+  assert.equal((await w.night(ana)).status, 200);
+  assert.equal((await w.me(ana)).counts, false);
+  assert.equal((await w.call('POST', 'run/start', {}, ana)).json.run, null);
+});
+
+test('one run cannot be handed in twice, or by somebody else', async () => {
+  const w = world();
+  const [ana, ben] = [await w.join('ana'), await w.join('ben')];
+  const { run } = (await w.call('POST', 'run/start', {}, ana)).json;
+  w.wait(60000);
+  const result = { hour: 1, survived: false, health: 0, knocks: 0, heads: 0, kills: { walker: 3 } };
+  assert.equal((await w.call('POST', 'run/finish', { run, result }, ben)).status, 400);
+  assert.equal((await w.call('POST', 'run/finish', { run, result }, ana)).status, 200);
+  assert.equal((await w.call('POST', 'run/finish', { run, result }, ana)).status, 409);
+});
+
+test('quitting to escape a bad night runs out', async () => {
+  const w = world();
+  const ana = await w.join('ana');
+  const starts = [];
+  for (let i = 0; i < 4; i++) starts.push((await w.call('POST', 'run/start', {}, ana)).json.counts);
+  assert.deepEqual(starts, [true, true, true, false]);
+});
+
+test('a run finished just after midnight counts for its own night only', async () => {
+  const w = world();
+  const ana = await w.join('ana');
+  w.wait(DAY_MS - 100000);
+  const { json, status } = await w.night(await w.join('ana'));
+  assert.equal(status, 200);
+  assert.equal(json.tonight.night, 2);
+  assert.equal(json.tonight.me.streak, 1);
+  assert.equal(json.tonight.me.counts, true, 'the new night is still to play');
+  assert.ok(ana);
+});
+
+test('the fallen walk other games until someone cures them, and get the night back', async () => {
+  const w = world();
+  const [ana, ben] = [await w.join('ana'), await w.join('ben')];
+  await w.call('POST', 'settings', { hidden: false }, ana);
+  await w.night(ana, { lives: false, words: 2 });
+  const [row] = (await w.call('GET', 'tonight', {}, ben)).json.fallen;
+  assert.deepEqual([row.name, row.words, row.mine], ['ana', 'Tell them I nearly made it.', false]);
+  assert.equal((await w.me(ana)).fallen, true);
+  const cured = await w.call('POST', 'cure', { id: row.id }, ben);
+  assert.equal(cured.json.cured, 'ana');
+  assert.deepEqual([cured.json.tonight.me.antidotes, cured.json.tonight.me.cured], [0, 1]);
+  const back = await w.me(ana);
+  assert.deepEqual([back.fallen, back.counts, back.savedBy], [false, true, 'A pioneer'], 'ben has not agreed to be named');
+  assert.equal((await w.night(ana)).json.tonight.me.streak, 1);
+});
+
+test('two people curing at once: one antidote is used, the other comes back', async () => {
+  const w = world();
+  const [ana, ben, cat] = [await w.join('ana'), await w.join('ben'), await w.join('cat')];
+  await w.night(ana, { lives: false });
+  const [{ id }] = (await w.call('GET', 'tonight')).json.fallen;
+  const answers = await Promise.all([w.call('POST', 'cure', { id }, ben), w.call('POST', 'cure', { id }, cat)]);
+  assert.deepEqual(answers.map((a) => a.status).sort(), [200, 409]);
+  assert.equal((await w.me(ben)).antidotes + (await w.me(cat)).antidotes, 1);
+});
+
+test('double-tapping cure never spends below zero', async () => {
+  const w = world();
+  const [ana, ben, cat] = [await w.join('ana'), await w.join('ben'), await w.join('cat')];
+  await w.night(ana, { lives: false });
+  await w.night(ben, { lives: false });
+  const rows = (await w.call('GET', 'tonight')).json.fallen;
+  const answers = await Promise.all(rows.map((row) => w.call('POST', 'cure', { id: row.id }, cat)));
+  assert.deepEqual(answers.map((a) => a.status).sort(), [200, 402]);
+  assert.equal((await w.me(cat)).antidotes, 0);
+});
+
+test('a paid antidote cures its target; paying twice for one delivery is impossible', async () => {
+  const w = world();
+  const [ana, ben] = [await w.join('ana'), await w.join('ben')];
+  await w.call('POST', 'settings', { hidden: false }, ana);
+  await w.night(ana, { lives: false });
+  const [{ id }] = (await w.call('GET', 'tonight')).json.fallen;
+  w.pay('p1', 'ben', 'antidote', 1, id);
+  assert.equal((await w.call('POST', 'pay/approve', { paymentId: 'p1' }, ben)).status, 200);
+  const done = await w.call('POST', 'pay/complete', { paymentId: 'p1', txid: 'tx1' }, ben);
+  assert.equal(done.json.cured, 'ana');
+  assert.equal(done.json.tonight.me.antidotes, 1, 'the free one is untouched');
+  const again = await w.call('POST', 'pay/complete', { paymentId: 'p1', txid: 'tx1' }, ben);
+  assert.equal(again.json.tonight.me.antidotes, 1);
+  assert.equal(w.pi.calls.filter((c) => c === 'complete p1').length, 1);
+});
+
+test('if the target was already cured, the buyer keeps the antidote', async () => {
+  const w = world();
+  const [ana, ben, cat] = [await w.join('ana'), await w.join('ben'), await w.join('cat')];
+  await w.night(ana, { lives: false });
+  const [{ id }] = (await w.call('GET', 'tonight')).json.fallen;
+  await w.call('POST', 'cure', { id }, cat);
+  w.pay('p1', 'ben', 'antidote', 1, id);
+  const done = await w.call('POST', 'pay/complete', { paymentId: 'p1', txid: 'tx1' }, ben);
+  assert.equal(done.json.cured, null);
+  assert.equal(done.json.tonight.me.antidotes, 2);
+});
+
+test('wrong price, wrong payer, unknown goods and unconfirmed payments get nothing', async () => {
+  const w = world();
+  const ben = await w.join('ben');
+  w.pay('cheap', 'ben', 'ember', 0.01);
+  w.pay('theirs', 'ana', 'ember', 5);
+  w.pay('odd', 'ben', 'constructor', 5);
+  w.pay('unsent', 'ben', 'ember', 5);
+  for (const [id, status] of [['cheap', 400], ['theirs', 403], ['odd', 400]]) {
+    assert.equal((await w.call('POST', 'pay/approve', { paymentId: id }, ben)).status, status, id);
+    assert.equal((await w.call('POST', 'pay/complete', { paymentId: id, txid: 't' }, ben)).status, status, id);
+  }
+  assert.equal((await w.call('POST', 'pay/complete', { paymentId: 'unsent', txid: 'fake' }, ben)).status, 402);
+  assert.equal((await w.call('POST', 'pay/approve', { paymentId: '../me' }, ben)).status, 400);
+  assert.equal((await w.me(ben)).owned.includes('ember'), false);
+});
+
+test('a finish is bought once, worn, and only by its owner', async () => {
+  const w = world();
+  const ben = await w.join('ben');
+  assert.equal((await w.call('POST', 'settings', { finish: 'ember' }, ben)).status, 403);
+  w.pay('p1', 'ben', 'ember', 5);
+  await w.call('POST', 'pay/complete', { paymentId: 'p1', txid: 't' }, ben);
+  assert.equal((await w.me(ben)).finish, 'ember');
+  w.pay('p2', 'ben', 'ember', 5);
+  assert.equal((await w.call('POST', 'pay/approve', { paymentId: 'p2' }, ben)).status, 409);
+});
+
+test('an advert pays once a night, and only when Pi says it was watched', async () => {
+  const w = world();
+  const ben = await w.join('ben');
+  assert.equal((await w.call('POST', 'ad', { adId: 'skipped' }, ben)).status, 402);
+  assert.equal((await w.call('POST', 'ad', { adId: 'seen' }, ben)).json.tonight.me.antidotes, 2);
+  assert.equal((await w.call('POST', 'ad', { adId: 'seen' }, ben)).status, 409);
+});
+
+test('a name is shown only after a yes, hiding it hides it everywhere, and forgetting removes you', async () => {
+  const w = world();
+  const ana = await w.join('ana');
+  await w.night(ana, { lives: false });
+  const names = async () => {
+    const { fallen, board } = (await w.call('GET', 'tonight')).json;
+    return [fallen[0].name, board[0].name];
+  };
+  // private until the player says yes, and private again after a no
+  assert.equal((await w.me(ana)).asked, false);
+  assert.deepEqual(await names(), ['A pioneer', 'A pioneer']);
+  await w.call('POST', 'settings', { hidden: false }, ana);
+  assert.equal((await w.me(ana)).asked, true);
+  assert.deepEqual(await names(), ['ana', 'ana']);
+  await w.call('POST', 'settings', { hidden: true }, ana);
+  const seen = (await w.call('GET', 'tonight')).json;
+  assert.equal(seen.fallen[0].name, 'A pioneer');
+  assert.equal(seen.board[0].name, 'A pioneer');
+  await w.call('POST', 'forget', {}, ana);
+  const after = (await w.call('GET', 'tonight')).json;
+  assert.deepEqual([after.fallen.length, after.board.length], [0, 0]);
+  assert.equal(JSON.stringify(after).includes('ana'), false);
+});
+
+test('nobody is shown another player\'s Pi id', async () => {
+  const w = world();
+  await w.night(await w.join('ana'), { lives: false });
+  const answer = (await w.call('GET', 'tonight')).json;
+  assert.ok(answer.fallen.every((row) => !('uid' in row)) && answer.board.every((row) => !('uid' in row)));
+});

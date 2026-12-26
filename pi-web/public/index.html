@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Outbreak: Three Knocks</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+  <meta name="description" content="A zombie survival story. Hold your door until dawn, walk the street, and decide who to let in. The living knock three times.">
+  <meta name="theme-color" content="#0d0a09">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Outbreak: Three Knocks">
+  <meta property="og:description" content="A zombie survival story. Hold your door until dawn, walk the street, and decide who to let in. The living knock three times.">
+  <meta property="og:image" content="/img/share.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="/img/icon-192.png">
+  <link rel="apple-touch-icon" href="/img/icon-192.png">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="stylesheet" href="/app.css">
+  <script type="importmap">{ "imports": { "three": "/vendor/three.module.min.js" } }</script>
+  <script src="https://sdk.minepi.com/pi-sdk.js" defer></script>
+  <script type="module" src="/js/main.js" onerror="document.getElementById('wait').textContent = 'The game did not arrive. Check your signal, then close and open it again.'"></script>
+</head>
+<body class="opening">
+  <video id="room" playsinline muted autoplay disablepictureinpicture></video>
+  <div id="shade" aria-hidden="true" hidden></div>
+  <canvas id="scene" aria-label="The street outside your door"></canvas>
+  <div id="lens" aria-hidden="true"></div>
+  <div id="blood" aria-hidden="true"></div>
+  <div id="dark" aria-hidden="true"></div>
+
+  <div id="hud" hidden>
+    <div class="top">
+      <strong id="hour"></strong>
+      <span id="score">0</span>
+      <button id="pause" aria-label="Pause">II</button>
+    </div>
+    <i id="left" class="side"></i><i id="right" class="side"></i>
+    <p id="line" aria-live="polite"></p>
+    <div id="heard" hidden><span>It is listening</span><i><b></b></i></div>
+    <p id="chain" aria-live="polite"></p>
+    <div id="pick" hidden></div>
+    <div id="card"></div>
+    <div id="way" hidden><b id="goal"></b><span><i id="point"></i><span id="metres"></span></span></div>
+    <i id="stick"><b></b></i>
+    <div id="call" hidden><b></b></div>
+    <button id="act" class="slab" hidden></button>
+    <div id="ask" hidden>
+      <i class="clock"><b></b></i>
+      <button data-open="yes" class="slab">Open the door</button>
+      <button data-open="no" class="slab dim">Stay silent</button>
+    </div>
+    <div class="bottom">
+      <span id="boards" hidden></span><div class="health"><i><b id="life"></b></i><span id="lifeText">100</span></div>
+      <button id="grenade" aria-label="Throw a grenade"><b id="grenades">2</b><small>Grenade</small></button>
+      <button id="reload" aria-label="Reload"><span id="rounds"></span><small>Reload</small></button>
+    </div>
+  </div>
+
+  <div id="film" hidden><p aria-live="polite"></p><button>Skip</button></div>
+  <main id="screen"></main>
+  <div id="sheet" hidden></div>
+  <p id="toast" role="status"></p>
+  <div id="company"><img src="/img/seven.webp" alt="#7 CO"><i id="loading"><b></b></i><p id="wait">Loading the game</p></div>
+</body>
+</html>

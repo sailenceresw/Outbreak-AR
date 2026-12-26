@@ -1,0 +1,1454 @@
+// One night at the door, from midnight to dawn. Runs the fight, the knocks, the quiet hour and both endings.
+import * as THREE from 'three';
+import { GRENADES, HOURS, KINDS, KNOCK_AFTER, QUIET_AFTER, STORY_NAMES, buildNight, buildVisitors, dice, scoreOf } from './rules.js';
+import { Body, LOOKS, allFiles, everybody, loadCast, mesh, personFor, picture, watch } from './models.js';
+import { createRoom } from './room.js';
+import { buildGun } from './gun.js';
+import { buildWorld } from './world.js';
+import { createLens } from './lens.js';
+import { FINISH } from './surface.js';
+import { SUPPLIES, TORCHES, finds, newFacts, newKit, take, twistOf } from './extras.js';
+import { sound } from './sound.js';
+import { createWalk } from './walk.js';
+import { createCall, createFilm } from './film.js';
+import { BEAT_COUNT, beatFor } from './story.js';
+
+const EYE_HEIGHT = 1.62,
+  RAIL = 1.85,
+  RELOAD_SECONDS = 1.15;
+// how far you can step to either side of your door, how fast, and how wide a bite is
+const PORCH = 0.72,
+  SIDESTEP = 1.9,
+  BITE = 0.55;
+const TURN_LIMIT = 1.12,
+  TORCH = 120,
+  NEAR = 1.5;
+// after these hours the street is quiet enough to go out
+const OUT_AFTER = [1, 3];
+const STREET_FILES = allFiles.filter((name) => /^(street\.bin|s-.*)$/.test(name) && !name.endsWith('-n.webp') && !/^s-(plaster|floor|tile|cloth)\./.test(name));
+// the dead who wander behind the title: look, angle, distance
+const ON_TITLE = [
+  [0, -0.24, 5.6],
+  [1, 0.14, 4.3],
+  [5, 0.02, 8],
+];
+class Stopped extends Error {}
+
+const clamp = (v, low, high) => Math.max(low, Math.min(high, v));
+
+// how much each phone is asked to draw, best first; a slow one is moved down and the choice is remembered
+const LEVELS = [
+  { ratio: 1.75, samples: 4, moon: true, shadow: true },
+  { ratio: 1.35, samples: 4, moon: true, shadow: true },
+  { ratio: 1.15, samples: 2, moon: false, shadow: true },
+  { ratio: 1, samples: 0, moon: false, shadow: false },
+  { ratio: 0.75, samples: 0, moon: false, shadow: false },
+];
+const KEPT = 'knocks.look';
+function startLevel() {
+  try {
+    return clamp(Number(localStorage.getItem(KEPT)) || 0, 0, LEVELS.length - 1);
+  } catch {
+    return 0;
+  }
+}
+function keepLevel(level) {
+  try {
+    localStorage.setItem(KEPT, level);
+  } catch {
+    /* a private window forgets, and measures again next time */
+  }
+}
+
+// the ring and the hot middle a real torch throws
+function beamPicture() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 256;
+  const ink = c.getContext('2d'), glow = ink.createRadialGradient(128, 128, 0, 128, 128, 128);
+  for (const [at, v] of [[0, 255], [0.16, 236], [0.3, 160], [0.46, 122], [0.6, 128], [0.68, 104], [0.86, 52], [1, 0]]) glow.addColorStop(at, `rgb(${v},${Math.round(v * 0.97)},${Math.round(v * 0.9)})`);
+  ink.fillStyle = glow;
+  ink.fillRect(0, 0, 256, 256);
+  const picture = new THREE.CanvasTexture(c);
+  return picture;
+}
+
+export async function createStage(canvas, hud, progress) {
+  // see-through, so the camera picture can lie behind it
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: true, powerPreference: 'high-performance' });
+  renderer.setClearColor(0, 0);
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.45;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  const lens = createLens(renderer);
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(62, 1, 0.04, 90);
+  camera.rotation.order = 'YXZ';
+  scene.add(camera);
+  // the title needs only the street; the people, the gun and the grenade arrive while the player reads
+  const seen = watch(STREET_FILES, progress);
+  const world = await buildWorld(scene, renderer).finally(seen);
+  let gun = null,
+    grenadeMesh = null,
+    everything = null;
+  async function bringEverything() {
+    // the three on the title first, so the street isn't empty for long
+    await loadCast(ON_TITLE.map(([look]) => LOOKS.walker[look]));
+    const [made, bomb, paint] = await Promise.all([buildGun(), mesh('grenade'), picture('grenade'), loadCast(everybody), world.town().then(world.rooms).then(world.detail)]);
+    grenadeMesh = bomb;
+    grenadeLook.map = paint;
+    grenadeLook.needsUpdate = true;
+    // unseen until it has been placed, or it fills the screen for a frame
+    made.root.visible = false;
+    camera.add(made.root);
+    gun = made;
+  }
+  function prepare(tell) {
+    const stop = tell && watch(allFiles, tell);
+    everything ||= bringEverything().catch((error) => {
+      everything = null;
+      throw error;
+    });
+    return everything.finally(() => stop?.());
+  }
+  const grenadeLook = new THREE.MeshStandardMaterial({ roughness: 0.6 });
+  const room = createRoom();
+  const poolShape = new THREE.CircleGeometry(0.62, 24).rotateX(-Math.PI / 2);
+  const poolLook = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    vertexShader: 'varying vec2 at; void main(){ at = uv * 2. - 1.; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
+    fragmentShader: 'varying vec2 at; void main(){ gl_FragColor = vec4(0., 0., 0., .72 * pow(max(0., 1. - length(at)), 1.3)); }',
+  });
+  const eyeshine = new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffd9a0').multiplyScalar(5) });
+
+  const torch = new THREE.SpotLight('#ffe9cc', TORCH, 40, 0.5, 0.6, 1.1);
+  torch.castShadow = true;
+  torch.shadow.mapSize.set(1024, 1024);
+  torch.map = beamPicture();
+  torch.shadow.camera.near = 0.6;
+  torch.shadow.bias = -0.002;
+  torch.position.set(0.42, 0.2, 0.1);
+  camera.add(torch, torch.target);
+  const near = new THREE.PointLight('#ffe2c0', NEAR, 6, 1.2);
+  camera.add(near);
+  const muzzle = new THREE.PointLight('#ffb35c', 0, 14, 1.5);
+  muzzle.position.set(0, -0.05, -0.7);
+  camera.add(muzzle);
+  const porchLight = new THREE.SpotLight('#ffd9ab', 0, 5, 0.7, 0.9, 1);
+  porchLight.position.set(0.75, 2.15, -0.1);
+  porchLight.target.position.set(0, 1.5, -1.15);
+  porchLight.castShadow = true;
+  porchLight.shadow.mapSize.set(512, 512);
+  porchLight.shadow.bias = -0.002;
+  scene.add(porchLight, porchLight.target);
+  const blast = new THREE.PointLight('#ff9a48', 0, 26, 1.3);
+  scene.add(blast);
+  const film = createFilm({ scene, view: camera, world, sound, key: porchLight, fill: blast });
+  const call = createCall({ renderer, sound });
+
+  // blood, breath and dust share one pool of soft dots
+  const DOTS = 260;
+  const dots = { at: new Float32Array(DOTS * 3), tint: new Float32Array(DOTS * 4), size: new Float32Array(DOTS), life: [], next: 0 };
+  for (let i = 0; i < DOTS; i++) dots.life.push(null);
+  const dotShape = new THREE.BufferGeometry();
+  dotShape.setAttribute('position', new THREE.BufferAttribute(dots.at, 3));
+  dotShape.setAttribute('tint', new THREE.BufferAttribute(dots.tint, 4));
+  dotShape.setAttribute('size', new THREE.BufferAttribute(dots.size, 1));
+  const dotCloud = new THREE.Points(
+    dotShape,
+    new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      uniforms: { scale: { value: 500 } },
+      vertexShader:
+        'attribute vec4 tint; attribute float size; uniform float scale; varying vec4 c; void main(){ c = tint; vec4 p = modelViewMatrix * vec4(position,1.); gl_PointSize = size * scale / max(.2,-p.z); gl_Position = projectionMatrix * p; }',
+      fragmentShader: `varying vec4 c; void main(){ float d = length(gl_PointCoord - .5) * 2.; gl_FragColor = vec4(c.rgb, c.a * smoothstep(1., .2, d));${FINISH} }`,
+    }),
+  );
+  dotCloud.frustumCulled = false;
+  scene.add(dotCloud);
+  function dot(where, speed, size, seconds, colour, alpha, weight = 7, grow = 0) {
+    dots.life[dots.next] = { p: where.clone(), v: speed, size, seconds, left: seconds, colour, alpha, weight, grow };
+    dots.next = (dots.next + 1) % DOTS;
+  }
+  function moveDots(step) {
+    dots.life.forEach((d, i) => {
+      if (!d) return;
+      d.left -= step;
+      d.v.y -= d.weight * step;
+      d.p.addScaledVector(d.v, step);
+      if (d.weight && d.p.y < 0.03) {
+        d.p.y = 0.03;
+        d.v.set(0, 0, 0);
+      }
+      const fade = Math.max(0, d.left / d.seconds);
+      dots.at.set([d.p.x, d.p.y, d.p.z], i * 3);
+      dots.tint.set([...d.colour, d.alpha * Math.min(1, fade * 2)], i * 4);
+      dots.size[i] = fade > 0 ? d.size + d.grow * (1 - fade) : 0;
+      if (!fade) dots.life[i] = null;
+    });
+    for (const name of ['position', 'tint', 'size']) dotShape.attributes[name].needsUpdate = true;
+  }
+  const BLOOD = [0.05, 0.002, 0.0015],
+    MIST = [0.2, 0.22, 0.26];
+  const spatter = (where, count, force) => {
+    for (let i = 0; i < count; i++)
+      dot(
+        where,
+        new THREE.Vector3((Math.random() - 0.5) * force, Math.random() * force * 0.7, (Math.random() - 0.65) * force),
+        0.02 + Math.random() * 0.05,
+        0.5 + Math.random() * 0.7,
+        BLOOD,
+        0.95,
+      );
+    dot(where, new THREE.Vector3(0, 0.1, -0.3), 0.2, 0.35, BLOOD, 0.5, 0, 0.35);
+  };
+
+  // ---------- the player ----------
+  const view = { yaw: 0, pitch: -0.05, toYaw: 0, toPitch: -0.05, shake: 0, sink: 0, roll: 0 };
+  const aim = new THREE.Vector2(),
+    ray = new THREE.Raycaster();
+  let mode = 'home',
+    time = 0,
+    dead = [],
+    sleepers = [],
+    run = null,
+    frame = 0,
+    last = 0,
+    paused = false;
+  let kit = newKit(),
+    facts = newFacts(),
+    chain = 0,
+    slowed = 0,
+    ammo = kit.magazine,
+    grenades = GRENADES,
+    flying = [],
+    hurry = 0,
+    reload = -1,
+    cooldown = 0,
+    health = 100,
+    heartAt = 0,
+    quiet = null,
+    visitor = null,
+    dawning = -1,
+    turning = -1;
+  let dressed = 'fog';
+
+  const wait = (seconds) => new Promise((resolve, reject) => sleepers.push({ left: seconds, resolve, reject }));
+  const until = (test) => new Promise((resolve, reject) => sleepers.push({ test, resolve, reject }));
+  const pan = (x, z) => clamp(Math.sin(Math.atan2(x - walk.me.x, walk.me.z - z) + view.yaw) * 1.1, -1, 1);
+  // in camera mode the phone itself turns the head, but nobody walks through their own walls: outside is always the street
+  const phoneTurns = () => room.turning && mode !== 'out';
+  const armed = () => !film.on && mode === 'fight' || (mode === 'out' && !walk.state()?.talking);
+
+  function clearDead() {
+    for (const z of dead) remove(z.body);
+    dead = [];
+  }
+  // shapes and pictures are shared, so only what belongs to this one body goes
+  function remove(body) {
+    scene.remove(body.root);
+    body.root.traverse((m) => {
+      if (m.isSprite) {
+        m.material.map.dispose();
+        m.material.dispose();
+      }
+    });
+    body.drop();
+  }
+
+  // a name over a fallen pioneer's head, with their last words when they are close
+  function nameTag(name, words) {
+    const c = document.createElement('canvas');
+    c.width = 512;
+    c.height = 128;
+    const ink = c.getContext('2d');
+    ink.textAlign = 'center';
+    ink.shadowColor = '#000';
+    ink.shadowBlur = 10;
+    ink.fillStyle = '#f0e6d4';
+    ink.font = '600 50px Oswald, sans-serif';
+    ink.fillText(name, 256, 56, 490);
+    ink.font = '500 32px "Barlow Condensed", sans-serif';
+    ink.fillStyle = '#e39a7e';
+    ink.fillText(words, 256, 104, 500);
+    const tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, fog: false, opacity: 0 }));
+    tag.material.map.colorSpace = THREE.SRGBColorSpace;
+    tag.scale.set(1.05, 0.2625, 1);
+    return tag;
+  }
+
+  // the clip each kind moves by, and how fast that clip covers ground at normal speed
+  const GAIT = { walker: ['walk', 0.36], runner: ['run', 2.7], crawler: ['dash', 1.75], screamer: ['walk', 0.36], brute: ['walk', 0.38], boss: ['walk', 0.36] };
+  function stride(z, fade = 0.25) {
+    const [clip, covers] = GAIT[z.kind];
+    z.body.play(clip, { rate: Math.min(2.6, (z.speed * z.pace * (z.free ? 1 : kit.pace)) / covers), fade, from: z.phase });
+  }
+
+  function spawn({ kind, angle, look }, pioneer) {
+    const cast = LOOKS[kind],
+      body = new Body(cast[look % cast.length]);
+    const z = {
+      body,
+      kind,
+      counted: kind,
+      pioneer,
+      angle,
+      far: { runner: 16, crawler: 13, boss: 14 }[kind] || 12.5,
+      hp: KINDS[kind].hp,
+      hit: 0,
+      attack: -1,
+      down: -1,
+      scream: kind === 'screamer' ? 0 : -1,
+      pace: 1,
+      phase: (look % 97) / 20,
+      tilt: ((look % 13) - 6) / 30,
+      groanAt: time + Math.random() * 3,
+      speed: KINDS[kind].speed * (0.9 + (look % 100) / 500),
+    };
+    if (kind === 'brute' || kind === 'boss') body.root.scale.multiplyScalar(1.12);
+    if (pioneer) {
+      z.tag = nameTag(pioneer.name, pioneer.words);
+      const size = body.root.scale.x;
+      z.tag.position.y = (body.model.tall + 0.26) / size;
+      z.tag.scale.multiplyScalar(1 / size);
+      body.root.add(z.tag);
+      if (pioneer.id) run.met.set(pioneer.id, pioneer);
+    }
+    // every body darkens the ground it stands on; in the player's own room it is the only shadow there is
+    {
+      const pool = new THREE.Mesh(poolShape, poolLook);
+      pool.position.y = 0.01;
+      pool.scale.setScalar(1 / body.root.scale.x);
+      body.root.add(pool);
+    }
+    stride(z);
+    body.tick(0);
+    place(z);
+    scene.add(body.root);
+    dead.push(z);
+    return z;
+  }
+  function place(z) {
+    const deep = Math.cos(z.angle) * z.far;
+    // the garden and pavement stand a step above the road
+    z.body.root.position.set(Math.sin(z.angle) * z.far, room.on ? 0 : deep < 7.5 ? 0.1 * clamp((7.7 - deep) * 5, 0, 1) : 0, -deep);
+    z.body.root.rotation.y = -z.angle;
+  }
+
+  function lieDown(z, step) {
+    z.down += step;
+    z.body.tick(step);
+    if (z.tag) z.tag.material.opacity = Math.max(0, 1 - z.down * 1.5);
+    if (z.down > 5) z.body.root.position.y -= step * 0.3;
+    if (z.down > 6.5) {
+      remove(z.body);
+      z.gone = true;
+    }
+  }
+
+  // halfway in, a screamer stops and calls; everything on the street hurries until it is shot or runs out of breath
+  function screaming(z) {
+    if (z.scream !== 0 || z.far > 8.5) return z.scream > time;
+    z.scream = time + 2.8;
+    hurry = z.scream + 1.5;
+    z.body.play('scream', { fade: 0.15 });
+    sound.scream(pan(z.body.root.position.x, z.body.root.position.z));
+    if (!run.warned) {
+      run.warned = true;
+      hud.line('', 'A screamer. It calls the others. Shoot it.', 3);
+    }
+    return true;
+  }
+
+  // in your own room the phone moves with you, so only the porch has a pad
+  const guarding = () => mode === 'fight' && !room.on;
+  const inReach = (z) => !guarding() || Math.abs(Math.sin(z.angle) * z.far - walk.me.x) < BITE;
+  // close up they turn towards you, but slower than you can step; and no two stand in the same place
+  function follow(z, step) {
+    if (guarding() && z.far < 5) z.angle += clamp(Math.atan2(walk.me.x, z.far) - z.angle, -0.36 * step, 0.36 * step);
+    for (const other of dead) {
+      if (other === z || other.down >= 0 || Math.abs(other.far - z.far) > 0.8) continue;
+      const gap = z.angle - other.angle,
+        space = 0.62 / Math.max(z.far, 1.5);
+      if (Math.abs(gap) < space) z.angle = clamp(z.angle + (gap >= 0 ? 1 : -1) * step * 0.5, -1.1, 1.1);
+    }
+  }
+  function sidestep(step) {
+    if (walk.on) return;
+    const { me, stick } = walk;
+    if (guarding() && health > 0) me.x = clamp(me.x + stick.x * SIDESTEP * step, -PORCH, PORCH);
+    else me.x += (0 - me.x) * Math.min(1, step * 6);
+    if (!guarding() && Math.abs(me.x) < 0.005) me.x = 0;
+  }
+
+  function moveDead(z, step) {
+    z.hit = Math.max(0, z.hit - step * 2.2);
+    if (z.down >= 0) return void lieDown(z, step);
+    if (z.free) {
+      walk.roam(z, step, time);
+      return void seem(z, step);
+    }
+    // hauls itself up on the rail
+    if (z.kind === 'crawler' && z.far < 2.6) {
+      z.kind = 'walker';
+      stride(z, 0.5);
+    }
+    const pace = hurry > time && z.counted !== 'screamer' ? 1.55 : 1;
+    if (screaming(z)) z.wasBusy = true;
+    else if (z.far > RAIL) {
+      if (z.hit <= 0.05 && (z.wasBusy || z.pace !== pace)) {
+        z.wasBusy = false;
+        z.pace = pace;
+        stride(z);
+      }
+      z.far = Math.max(RAIL, z.far - z.speed * z.pace * kit.pace * step * (1 - Math.min(1, z.hit * 1.4)));
+      follow(z, step);
+      place(z);
+    } else if (z.hit <= 0.05) {
+      if (z.attack < 0) {
+        follow(z, step);
+        place(z);
+      }
+      if (z.attack < 0 && inReach(z)) {
+        z.attack = 0;
+        z.bitten = false;
+        z.body.play('attack', { rate: 1.75, fade: 0.2 });
+      }
+      if (z.attack >= 0) z.attack += step;
+      if (z.attack > 0.72 && !z.bitten) {
+        z.bitten = true;
+        // stepped aside in time
+        if (inReach(z)) hurt(KINDS[z.counted].bite, pan(z.body.root.position.x, z.body.root.position.z));
+        // it falls forward into the rail and needs a moment
+        else z.attack = 0;
+      }
+      if (z.attack > 1.45) z.attack = -1;
+    }
+    seem(z, step);
+  }
+  // the small signs of life, wherever it stands
+  function seem(z, step) {
+    // jaws work harder the closer they get
+    z.body.jaw = 0.16 + Math.sin(time * 3 + z.phase) * 0.1 + clamp(1.2 - z.far * 0.2, 0, 0.35);
+    if (z.gait !== 'stare') z.body.bend('head', -0.15, 0, z.tilt);
+    z.body.tick(step);
+    if (z.tag) z.tag.material.opacity = clamp((9 - z.far) / 3, 0, 1);
+    if (time > z.groanAt && !z.calm) {
+      z.groanAt = time + 2.4 + Math.random() * 4;
+      sound.groan(pan(z.body.root.position.x, z.body.root.position.z), clamp(1 - z.far / 15, 0.08, 1), KINDS[z.counted].hp > 9 ? 1.7 : 1);
+    }
+  }
+
+  function hurt(amount, from = 0) {
+    if (health <= 0 || mode === 'over') return;
+    // the boards take it, and crack
+    if (kit.boards > 0 && mode === 'fight') {
+      kit.boards--;
+      view.shake = 0.6;
+      sound.boards(from);
+      navigator.vibrate?.(40);
+      hud.boards(kit.boards);
+      return;
+    }
+    facts.bitten++;
+    health = Math.max(0, Math.round(health - amount));
+    view.shake = 1;
+    sound.bite();
+    navigator.vibrate?.(health ? 70 : 300);
+    hud.health(health, from);
+  }
+
+  // ---------- shooting ----------
+  const spot = new THREE.Vector3(),
+    chestAt = new THREE.Vector3(),
+    line = new THREE.Line3(),
+    close = new THREE.Vector3();
+  function shoot(x, y) {
+    if (!armed() || cooldown > 0 || reload >= 0 || health <= 0) return;
+    aim.set((x / innerWidth) * 2 - 1, 1 - (y / innerHeight) * 2);
+    if (ammo < 1) return void startReload();
+    ammo--;
+    facts.shots++;
+    cooldown = 0.15;
+    gun.fire();
+    sound.shot();
+    muzzle.intensity = 7;
+    view.shake = Math.max(view.shake, 0.22);
+    // the head follows the hand a little, so a tap near the edge also turns you
+    turn(aim.x * -0.13, aim.y * 0.02);
+    walk.shotHeard();
+    ray.setFromCamera(aim, camera);
+    let best = null;
+    for (const z of dead) {
+      if (z.down >= 0 || z.calm || (z.free && !walk.sees(z))) continue;
+      z.body.root.updateWorldMatrix(true, true);
+      z.body.head.localToWorld(spot.copy(z.body.face).multiplyScalar(0.7));
+      z.body.hips.localToWorld(chestAt.set(0, z.kind === 'crawler' ? 0 : -0.5, 0));
+      const away = spot.distanceTo(camera.position),
+        size = z.body.model.tall / 1.75;
+      const forgive = away * 0.013;
+      let part = null;
+      if (Math.sqrt(ray.ray.distanceSqToPoint(spot)) < 0.14 * size + forgive) part = 'head';
+      else {
+        line.set(chestAt, spot);
+        const reach = ray.ray.distanceSqToSegment(line.start, line.end, close);
+        if (Math.sqrt(reach) < 0.25 * size + forgive) part = 'body';
+      }
+      if (part && (!best || away < best.away)) best = { z, part, away, where: (part === 'head' ? spot : close).clone() };
+    }
+    if (best) wound(best);
+    if (best) facts.hits++;
+    count(best?.part === 'head');
+    hud.shot(x, y, best?.part, best?.z.down >= 0);
+    hud.ammo(ammo, false);
+    if (ammo < 1) startReload();
+  }
+  // headshots one after another: every third fills the magazine
+  function count(head) {
+    chain = head ? chain + 1 : 0;
+    facts.chain = Math.max(facts.chain, chain);
+    if (!head) return void hud.chain(0);
+    navigator.vibrate?.(18);
+    if (kit.mend && health < 100 && health > 0) hud.health((health = Math.min(100, health + kit.mend)));
+    const full = chain % 3 === 0;
+    if (full) {
+      ammo = kit.magazine;
+      reload = -1;
+    }
+    if (chain > 1) {
+      sound.chain(chain);
+      hud.chain(chain, full);
+    }
+  }
+  function wound({ z, part, where, away }) {
+    z.hp -= part === 'head' ? 3 : kit.body;
+    z.hit = 1;
+    z.attack = -1;
+    if (z.scream > time) {
+      z.scream = -1;
+      hurry = 0;
+    }
+    spatter(where, part === 'head' ? 16 : 8, 1.8);
+    sound.hit(pan(where.x, where.z), part === 'head');
+    if (z.hp > 0) {
+      if (KINDS[z.counted].hp > 9) z.hit = 0.25;
+      else if (z.free) walk.knockBack(z);
+      else if (away < 9) z.far += 0.14;
+      if (z.kind !== 'crawler' && z.hit === 1) {
+        z.body.play('hit', { rate: 2.1, from: 0.12, fade: 0.07 });
+        z.wasBusy = true;
+      }
+      return;
+    }
+    fell(z, part, where);
+  }
+  function fell(z, part, where) {
+    z.down = 0;
+    z.body.jaw = 0.3;
+    if (z.kind === 'crawler') z.body.play('crawl', { rate: 0, fade: 0.35 });
+    else z.body.play(part === 'head' ? 'death' : 'dying', { rate: 1.5, from: 0.25, fade: 0.12 });
+    sound.drop(pan(where.x, where.z));
+    // the score counts the night's own dead, the same ones for everybody
+    if (z.free) return;
+    run.result.kills[z.counted] = (run.result.kills[z.counted] || 0) + 1;
+    if (part === 'head') run.result.heads++;
+    hud.score(scoreOf(run.result));
+    // the last one of the hour, and Dinesh, go down slowly
+    if (z.counted === 'boss') slowed = 1.1;
+    else if (run.coming === 0 && dead.every((d) => d.down >= 0)) slowed = 0.6;
+  }
+  // ---------- grenades ----------
+  function throwGrenade() {
+    if (!armed() || grenades < 1 || health <= 0) return;
+    walk.shotHeard();
+    grenades--;
+    facts.thrown++;
+    hud.grenades(grenades);
+    // towards the nearest one in front, or a little way down the path
+    const front = dead.filter((z) => z.down < 0 && Math.abs(Math.sin((z.angle + view.yaw) / 2)) < 0.25).sort((a, b) => a.far - b.far);
+    const far = clamp(front[1]?.far ?? front[0]?.far ?? 6, 3, 11),
+      angle = front[0] ? front[0].angle : -view.yaw;
+    const m = new THREE.Mesh(grenadeMesh.geometry, grenadeLook);
+    m.castShadow = true;
+    scene.add(m);
+    flying.push({ m, t: 0, from: new THREE.Vector3(0.2, -0.1, -0.4).applyMatrix4(camera.matrixWorld), to: new THREE.Vector3(walk.me.x + Math.sin(angle) * far, 0.06, walk.me.z - Math.cos(angle) * far) });
+    sound.toss();
+  }
+  function moveGrenades(step) {
+    for (const g of flying) {
+      g.t += step;
+      const k = Math.min(1, g.t / 0.75);
+      g.m.position.lerpVectors(g.from, g.to, k);
+      g.m.position.y += Math.sin(k * Math.PI) * 1.5;
+      g.m.rotation.set(g.t * 9, g.t * 5, 0);
+      if (g.t < 1.05) continue;
+      g.done = true;
+      scene.remove(g.m);
+      explode(g.to);
+    }
+    if (flying.some((g) => g.done)) flying = flying.filter((g) => !g.done);
+  }
+  function explode(at) {
+    blast.position.copy(at).setY(1);
+    blast.intensity = 80;
+    view.shake = 1;
+    sound.blast(pan(at.x, at.z), clamp(1.2 - at.distanceTo(camera.position) / 14, 0.3, 1));
+    for (let i = 0; i < 46; i++)
+      dot(
+        at,
+        new THREE.Vector3((Math.random() - 0.5) * 9, Math.random() * 7, (Math.random() - 0.5) * 9),
+        0.04 + Math.random() * 0.07,
+        0.4 + Math.random() * 0.6,
+        i % 3 ? [1, 0.45, 0.12] : [0.07, 0.06, 0.05],
+        1,
+      );
+    for (let i = 0; i < 12; i++)
+      dot(at, new THREE.Vector3((Math.random() - 0.5) * 1.5, 0.6 + Math.random(), (Math.random() - 0.5) * 1.5), 0.6, 1.6 + Math.random(), [0.02, 0.018, 0.018], 0.4, 0, 2.2);
+    let caught = 0;
+    for (const z of dead) {
+      if (z.down >= 0) continue;
+      const away = z.body.root.position.distanceTo(at);
+      if (away > 3.4) continue;
+      caught++;
+      z.hp -= away < 2.2 ? 7 : 3;
+      z.hit = 1;
+      z.attack = -1;
+      const where = z.body.hips.getWorldPosition(new THREE.Vector3());
+      spatter(where, 10, 2.6);
+      if (z.hp <= 0) fell(z, 'body', where);
+      else {
+        z.wasBusy = true;
+        if (z.kind !== 'crawler') z.body.play('hit', { rate: 1.6, fade: 0.08 });
+      }
+    }
+    facts.blast = Math.max(facts.blast, caught);
+  }
+
+  function startReload() {
+    if (reload >= 0 || ammo === kit.magazine || !armed()) return;
+    reload = 0;
+    sound.reload();
+    hud.ammo(ammo, true);
+  }
+  function turn(yaw, pitch, dragged) {
+    // in camera mode the phone itself does the turning; dragging still shifts the scene around you
+    if (phoneTurns()) {
+      if (dragged) view.toYaw += yaw;
+      return;
+    }
+    view.toYaw += yaw;
+    if (mode !== 'out') view.toYaw = clamp(view.toYaw, -TURN_LIMIT, TURN_LIMIT);
+    view.toPitch = clamp(view.toPitch + pitch, -0.55, 0.3);
+  }
+
+  // ---------- touch: drag to look, tap to shoot; outside, the left thumb walks ----------
+  const STICK = 56;
+  const fingers = new Map();
+  canvas.addEventListener('pointerdown', (e) => {
+    sound.wake();
+    if (quiet) return void disturb(0.3);
+    fingers.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, at: performance.now(), dragged: false, walks: (mode === 'out' || guarding()) && e.clientX < innerWidth * 0.46 && e.clientY > innerHeight * 0.38 && ![...fingers.values()].some((f) => f.walks) });
+    canvas.setPointerCapture(e.pointerId);
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    if (quiet) return void (e.pointerType !== 'mouse' && disturb(0.03));
+    const f = fingers.get(e.pointerId);
+    if (!f) return;
+    if (!f.dragged && Math.hypot(e.clientX - f.sx, e.clientY - f.sy) > 12) f.dragged = true;
+    if (f.walks) {
+      const dx = e.clientX - f.sx,
+        dy = e.clientY - f.sy,
+        far = Math.max(STICK, Math.hypot(dx, dy));
+      walk.stick.x = dx / far;
+      walk.stick.y = dy / far;
+      hud.stick(f.sx, f.sy, walk.stick.x * STICK, walk.stick.y * STICK);
+    } else if (f.dragged && mode === 'fight') turn((e.clientX - f.x) * 0.0052, (e.clientY - f.y) * 0.0034, true);
+    else if (f.dragged && mode === 'out') turn((e.clientX - f.x) * -0.0075, (e.clientY - f.y) * -0.004, true);
+    f.x = e.clientX;
+    f.y = e.clientY;
+  });
+  const lift = (e) => {
+    const f = fingers.get(e.pointerId);
+    fingers.delete(e.pointerId);
+    if (f?.walks) {
+      walk.stick.x = walk.stick.y = 0;
+      hud.stick(null);
+    }
+    if (f && !f.dragged && e.type === 'pointerup' && performance.now() - f.at < 450) shoot(e.clientX, e.clientY);
+  };
+  canvas.addEventListener('pointerup', lift);
+  canvas.addEventListener('pointercancel', lift);
+  addEventListener('keydown', (e) => {
+    if (e.target.closest?.('button,input')) return;
+    if (quiet) return void disturb(0.3);
+    if (e.key === 'r') startReload();
+    if (e.key === 'g') throwGrenade();
+    if (e.key === 'ArrowLeft') turn(0.2, 0);
+    if (e.key === 'ArrowRight') turn(-0.2, 0);
+    if (e.key === 'e' || e.key === 'Enter') hud.press();
+    steer(e, 1);
+  });
+  addEventListener('keyup', (e) => steer(e, 0));
+  const held = {};
+  function steer(e, down) {
+    if (!'wasd'.includes(e.key) || !(mode === 'out' || guarding())) return;
+    held[e.key] = down;
+    const x = (held.d || 0) - (held.a || 0),
+      y = (held.s || 0) - (held.w || 0),
+      size = (e.shiftKey ? 2.2 : 1) * (Math.hypot(x, y) || 1);
+    walk.stick.x = x / size;
+    walk.stick.y = y / size;
+  }
+
+  // ---------- the parts of a night ----------
+  async function fight(hour) {
+    mode = 'fight';
+    hud.hour(hour);
+    hud.fighting(true, !room.on);
+    sound.bell();
+    const started = time,
+      waiting = [...run.night.hours[hour]].sort((a, b) => a.at - b.at);
+    if (hour === 2) {
+      grenades++;
+      hud.grenades(grenades);
+    }
+    // people who were kept out come back
+    for (const lost of run.keptOut.splice(0)) waiting.splice(2, 0, { at: 3, kind: 'walker', angle: 0.2, look: lost.look, pioneer: { name: lost.name, words: 'You heard me knock.' } });
+    await until(() => {
+      while (waiting.length && time - started > waiting[0].at) {
+        const next = waiting.shift();
+        if (next.kind === 'boss') hud.line('Dinesh Karki', 'Patient Zero followed your light.', 4);
+        const pioneer = next.pioneer || (KINDS[next.kind].hp < 9 && run.roll() < 0.42 ? run.fallen.shift() : null);
+        spawn(next, pioneer);
+      }
+      run.coming = waiting.length;
+      return health <= 0 || (!waiting.length && dead.every((z) => z.down >= 0));
+    });
+    if (health <= 0) throw new Stopped('turned');
+    run.result.hour = hour + 1;
+    hud.fighting(false);
+    hud.score(scoreOf(run.result));
+    await wait(1.1);
+  }
+
+  // what the last hour left within reach: the street waits while you choose
+  async function supplies(hour) {
+    mode = 'ready';
+    hud.fighting(false);
+    hud.chain(0);
+    const id = await hud.pick(finds(run.night.night, hour, kit.taken, health > 90).map((name) => [name, SUPPLIES[name]]), until);
+    take(kit, id);
+    sound.pickup();
+    health = Math.min(100, health + kit.heal);
+    grenades += kit.grenades;
+    kit.heal = kit.grenades = 0;
+    ammo = kit.magazine;
+    reload = -1;
+    hud.kit(ammo, grenades, health, kit.boards);
+    await wait(0.35);
+  }
+
+  async function knocks(count) {
+    for (let i = 0; i < count && visitor; i++) {
+      sound.knock();
+      hud.knock();
+      navigator.vibrate?.(35);
+      await wait(0.52);
+    }
+  }
+
+  async function door(index) {
+    const guest = run.visitors[index];
+    const name = run.names.shift();
+    mode = 'door';
+    hud.fighting(false);
+    hud.dark(true);
+    await wait(0.4);
+    clearDead();
+    Object.assign(view, { toYaw: 0, toPitch: 0.0, yaw: 0, pitch: 0 });
+    visitor = { body: new Body(personFor(name, guest.look)), guest, breathAt: time + 2 };
+    // at the door everybody looks like a person: only the knocks, the breath and the stillness tell
+    const { body } = visitor;
+    if (guest.alive) body.play(body.woman ? 'nervousF' : 'nervous', { from: (guest.look % 40) / 10 });
+    else {
+      body.play('still', { rate: 0 });
+      body.bend('neck', 0, 0, 0.1);
+      body.bend('head', 0.04, 0, 0.12);
+    }
+    body.tick(0);
+    body.root.position.set(0, 0, -1.15);
+    scene.add(body.root);
+    // the peephole always looks onto the street
+    world.room(false);
+    hud.room(false);
+    porchLight.intensity = 9;
+    torch.intensity = 3;
+    near.intensity = 0.12;
+    await wait(0.8);
+    await knocks(guest.knocks);
+    hud.lens(true);
+    hud.dark(false);
+    hud.line(name, run.roll.pick(['Please. Open up.', 'I can hear them behind me.', 'It is only me. Let me in.', 'My phone died. Please.']), 4);
+    let answer = null;
+    hud.ask((open) => {
+      answer = open;
+    });
+    const LONG = 10;
+    let left = LONG,
+      again = false;
+    await until((step) => {
+      left -= step;
+      hud.clock(left / LONG);
+      if (!again && left < 5.4) {
+        again = true;
+        void knocks(guest.knocks).catch(() => {});
+        if (guest.alive) body.play('knock', { rate: 1.5 });
+      }
+      return answer !== null || left <= 0;
+    });
+    hud.ask(null);
+    const open = answer === true,
+      right = open === guest.alive;
+    if (right) run.result.knocks++;
+    if (open) sound.door();
+    hud.dark(true);
+    await wait(0.4);
+    hud.lens(false);
+    remove(visitor.body);
+    visitor = null;
+    world.room(room.on);
+    hud.room(room.on);
+    porchLight.intensity = 0;
+    torch.intensity = TORCH;
+    near.intensity = NEAR;
+    if (open && guest.alive) {
+      health = Math.min(100, health + 35);
+      hud.health(health);
+      hud.line('', `${name} was alive. They bandage your arm.`, 3);
+    } else if (open) {
+      hurt(35);
+      hud.line('', 'It was already dead. It got its teeth in.', 3);
+    } else if (guest.alive) {
+      run.keptOut.push({ name, look: guest.look });
+      hud.line('', `${name} knocked three times. ${name} was alive.`, 3);
+    } else hud.line('', guest.knocks === 3 ? 'No breath in the cold. It was dead.' : `${guest.knocks} knocks. The living knock three times.`, 3);
+    hud.score(scoreOf(run.result));
+    await wait(2.4);
+    if (health <= 0) throw new Stopped('turned');
+    hud.dark(false);
+  }
+
+  // out or in: staying in is safe, and the story waits
+  function offer(beat) {
+    mode = 'ready';
+    hud.line('', beat ? `The street is quiet for now. ${beat.goal}${beat.goal.endsWith('.') ? '' : '.'}` : 'The street is quiet for now. There may be something out there you can use.', 30);
+    return hud.choose('Go outside', 'Stay in', (check) => until(check)).finally(() => hud.line('', '', 0));
+  }
+  // Lights out. Something is on the porch and it hunts by sound: the only right move is none.
+  async function quietHour() {
+    mode = 'quiet';
+    hud.fighting(false);
+    clearDead();
+    hud.line('', 'Lights out. It hunts by sound.', 3);
+    world.lampOn = false;
+    torch.intensity = 0;
+    near.intensity = 0.05;
+    Object.assign(view, { toYaw: 0, toPitch: 0 });
+    await wait(1.4);
+    hud.line('', 'Hands off the screen.', 7);
+    await wait(1.3);
+    const listener = new Body('girl');
+    listener.glow(eyeshine);
+    listener.play('walk', { rate: 1.1 });
+    scene.add(listener.root);
+    quiet = { heard: 0, left: 9.5, listener, breathAt: 0 };
+    hud.heard(0);
+    await until(() => !quiet || quiet.left <= 0 || quiet.heard >= 1);
+    const caught = quiet.heard >= 1;
+    quiet = null;
+    hud.heard(null);
+    remove(listener);
+    if (caught) {
+      sound.groan(0, 1);
+      hurt(30);
+      hud.line('', 'It heard you.', 2.5);
+    } else hud.line('', 'It moved on.', 2.5);
+    await wait(1.6);
+    world.lampOn = !kit.dark;
+    torch.intensity = TORCH;
+    near.intensity = NEAR;
+    if (health <= 0) throw new Stopped('turned');
+  }
+  function disturb(amount) {
+    if (quiet && quiet.left < 9.1) quiet.heard = Math.min(1, quiet.heard + amount);
+  }
+
+  // ---------- outside ----------
+  const walk = createWalk({
+    scene,
+    camera,
+    view,
+    hud,
+    night: {
+      until,
+      wait,
+      clearDead,
+      stride,
+      dead: () => dead,
+      health: () => health,
+      spawn: (kind, pioneer) => spawn({ kind, angle: 0, look: Math.floor(Math.random() * 1e6) }, pioneer),
+      groan: (z) => sound.groan(pan(z.at.x, z.at.z), 0.9),
+      bite: (z) => hurt(KINDS[z.counted].bite, pan(z.at.x, z.at.z)),
+      grenade: () => new THREE.Mesh(grenadeMesh.geometry, grenadeLook),
+      fire() {
+        gun.fire();
+        sound.shot();
+        muzzle.intensity = 7;
+      },
+      film,
+      call(who) {
+        call.show(who);
+        hud.call(call.on ? who : null);
+      },
+      face(body) {
+        film.face(body, camera.position);
+        hud.scene(Boolean(body));
+      },
+      inside(name, lit) {
+        world.inside(name, lit);
+        sound.weather(name ? null : dressed);
+      },
+      gain(what) {
+        if (what === 'boards') {
+          hud.boards(++kit.boards);
+          return void hud.line('', 'Boards and nails. The door will hold one more bite.', 2.4);
+        }
+        if (what === 'grenade') hud.grenades(++grenades);
+        else hud.health((health = Math.min(100, health + 25)));
+        hud.line('', what === 'grenade' ? 'One more grenade.' : 'You bind the worst of it.', 1.8);
+      },
+    },
+  });
+  // from the door to the street and back. story: { state, night, tell } from the screens
+  async function goOut(story, bell) {
+    const beat = story && beatFor(story.state(), story.night);
+    hud.dark(true);
+    hud.fighting(false);
+    await wait(0.4);
+    clearDead();
+    world.room(false);
+    hud.room(false);
+    mode = 'out';
+    Object.assign(view, { yaw: 0, toYaw: 0, pitch: -0.05, toPitch: -0.05 });
+    torch.intensity = TORCH;
+    ammo = kit.magazine;
+    reload = -1;
+    hud.ammo(ammo, false);
+    hud.fighting(true);
+    const chapter = beat ? beat.chapter : Math.floor((story?.state().beat ?? 0) / BEAT_COUNT) * 2;
+    const ending = await walk.out({ beat, bell, chapter, fallen: run.fallen, told: (choice) => story.tell(choice), hint: story.hint(), keep: story.keep, kept: story.kept, boards: bell > 0 });
+    hud.fighting(false);
+    if (health <= 0) throw new Stopped('turned');
+    mode = 'fight';
+    Object.assign(view, { yaw: 0, toYaw: 0, pitch: -0.05, toPitch: -0.05 });
+    world.follow(0, 0);
+    world.room(room.on);
+    hud.room(room.on);
+    return ending;
+  }
+  // Scenes: shots one after another, each held for as long as its line takes to say. Resolves early if skipped.
+  let skipped = false;
+  async function show(shots, lines) {
+    await prepare();
+    tidy();
+    mode = 'film';
+    skipped = false;
+    run = null;
+    torch.intensity = near.intensity = 0;
+    hud.scene(true);
+    sound.ready(lines.map((words) => ['', words]));
+    sound.music(true);
+    let where;
+    try {
+      for (const [i, words] of lines.entries()) {
+        const shot = shots[i % shots.length], place = shot.place === 'street' ? null : shot.place;
+        if (where !== place || !i) world.inside(place);
+        where = place;
+        if (!place) {
+          world.dress(shot.dawn ? 'clear' : dressed);
+          if (shot.dawn) world.dawn(shot.dawn);
+        }
+        film.begin({ ...shot });
+        hud.dark(false);
+        sound.cut();
+        hud.caption('');
+        const said = await sound.say('', words);
+        if (skipped) break;
+        film.lengthen(said ? said + 0.8 : 2 + words.length * 0.055);
+        hud.caption(words);
+        for (const at of shot.knocks || []) sound.knock(at);
+        await until(() => skipped || film.over);
+        if (skipped) break;
+      }
+    } finally {
+      sound.hush();
+      film.end();
+      hud.scene(false);
+      hud.caption('');
+      home(dressed);
+    }
+  }
+  const skip = () => { skipped = true; sound.hush(); };
+
+  // a walk of its own, with no night around it and nothing to lose but the walk
+  async function stroll({ story, fallen, finish }) {
+    await prepare();
+    tidy();
+    run = { result: { hour: 0, survived: false, health: 0, knocks: 0, heads: 0, kills: {} }, roll: Math.random, met: new Map(), fallen: fallen.filter((f) => !f.mine) };
+    gun.finish(finish);
+    world.dress((dressed = buildNight(story.night).weather));
+    sound.weather(dressed);
+    hud.start(kit.magazine, grenades);
+    try {
+      const ending = await goOut(story, 0);
+      return { ending };
+    } catch (reason) {
+      if (!(reason instanceof Stopped)) throw reason;
+      if (reason.message !== 'turned') return null;
+      mode = 'over';
+      turning = 0;
+      sound.turned();
+      hud.turned(true);
+      await wait(2.6);
+      return { fell: true };
+    } finally {
+      hud.stop();
+      hud.dark(false);
+      sound.weather(null);
+    }
+  }
+
+  function tidy() {
+    walk.clearUp();
+    // somebody may have left in the middle of a scene
+    film.end();
+    hud.card(null);
+    hud.scene(false);
+    film.face(null);
+    call.show(null);
+    hud.call(null);
+    world.follow(0, 0);
+    if (visitor) remove(visitor.body);
+    for (const g of flying) scene.remove(g.m);
+    flying = [];
+    if (quiet) remove(quiet.listener);
+    visitor = quiet = null;
+    sleepers = [];
+    fingers.clear();
+    Object.assign(view, { yaw: 0, pitch: -0.05, toYaw: 0, toPitch: -0.05, shake: 0, sink: 0, roll: 0 });
+    kit = newKit();
+    facts = newFacts();
+    chain = slowed = 0;
+    ammo = kit.magazine;
+    reload = dawning = turning = -1;
+    health = 100;
+    grenades = GRENADES;
+    hurry = blast.intensity = 0;
+    room.recentre();
+    world.lampOn = true;
+    porchLight.intensity = 0;
+    torch.intensity = TORCH;
+    near.intensity = NEAR;
+    world.dress(dressed);
+    world.room(false);
+    hud.room(false);
+  }
+
+  // Plays a whole night. Resolves with what happened, or null if the player left.
+  async function play({ night, seed, fallen, survivors, finish, first, story }) {
+    await prepare();
+    tidy();
+    const roll = dice(seed + 99);
+    const neighbours = [...STORY_NAMES].sort(() => roll() - 0.5);
+    const result = { hour: 0, survived: false, health: 0, knocks: 0, heads: 0, kills: {} };
+    run = {
+      night: buildNight(night),
+      visitors: buildVisitors(seed),
+      result,
+      roll,
+      met: new Map(),
+      keptOut: [],
+      fallen: fallen.filter((f) => !f.mine).sort(() => roll() - 0.5),
+      names: [...survivors.sort(() => roll() - 0.5).slice(0, 2), ...neighbours],
+    };
+    gun.finish(finish);
+    const twist = twistOf(night);
+    twist.use(kit);
+    ammo = kit.magazine;
+    grenades += kit.grenades;
+    kit.grenades = 0;
+    world.lampOn = !kit.dark;
+    world.dress((dressed = run.night.weather));
+    world.room(room.on);
+    hud.room(room.on);
+    sound.weather(room.on ? 'fog' : dressed);
+    hud.start(kit.magazine, grenades);
+    hud.dark(false);
+    mode = 'ready';
+    try {
+      if (first) {
+        hud.line('', room.on ? `${room.turning ? 'Turn with your phone' : 'Drag to look'}. Tap the dead to shoot. Aim for the head.` : 'Left thumb steps aside from bites. Right thumb looks. Tap to shoot, and aim for the head.', 7);
+        await wait(1.5);
+      } else if (twist.id !== 'plain') {
+        hud.line(twist.name, twist.about, 4.5);
+        await wait(2.4);
+      }
+      if (kit.early) await supplies(HOURS);
+      for (let hour = 0; hour < HOURS; hour++) {
+        await fight(hour);
+        const knock = KNOCK_AFTER.indexOf(hour + 1);
+        if (knock >= 0) {
+          if (knock === 0) {
+            hud.line('', 'Someone is coming to the door. The living knock three times.', 3.4);
+            await wait(3.2);
+          }
+          await door(knock);
+        }
+        if (hour + 1 === QUIET_AFTER) await quietHour();
+        if (OUT_AFTER.includes(hour + 1)) {
+          const next = beatFor(story.state(), story.night);
+          if ((await offer(next)) === 'yes') result.ending = (await goOut(story, 75)) || result.ending;
+          hud.dark(false);
+          if (result.ending) hud.black(false);
+        }
+        if (hour + 1 < HOURS) await supplies(hour);
+      }
+      result.survived = true;
+      result.health = health;
+      mode = 'over';
+      dawning = 0;
+      sound.weather(null);
+      sound.dawn();
+      hud.line('', 'Dawn.', 4);
+      await wait(4.6);
+    } catch (reason) {
+      if (!(reason instanceof Stopped)) throw reason;
+      if (reason.message !== 'turned') return null;
+      mode = 'over';
+      hud.fighting(false);
+      hud.dark(false);
+      hud.lens(false);
+      turning = 0;
+      sound.turned();
+      hud.turned(true);
+      await wait(3.4);
+    } finally {
+      hud.stop();
+      sound.weather(null);
+    }
+    return { result, facts, met: [...run.met.values()] };
+  }
+
+  function leave() {
+    const waiting = sleepers;
+    sleepers = [];
+    waiting.forEach((s) => s.reject(new Stopped('left')));
+  }
+
+  // behind the title: a few of the dead cross the street, seen through the peephole
+  let visit = 0;
+  function home(weather) {
+    tidy();
+    mode = 'home';
+    // look a little down, so the peephole near the top of the screen frames the street
+    view.pitch = view.toPitch = -0.2;
+    dressed = weather;
+    world.dress(weather);
+    // in your own room the title is your own room, so you can see that the camera works
+    if (room.on) {
+      view.pitch = view.toPitch = -0.06;
+      world.room(true);
+    }
+    hud.room(room.on);
+    near.intensity = room.on ? 1.2 : 0.5;
+    run = { met: new Map(), roll: Math.random };
+    const here = (visit += 1);
+    loadCast(ON_TITLE.map(([look]) => LOOKS.walker[look])).then(
+      () => {
+        if (mode !== 'home' || here !== visit) return;
+        for (const [look, angle, far] of ON_TITLE) Object.assign(spawn({ kind: 'walker', angle, look }), { far: room.on ? far * 0.72 + 0.8 : far, drift: angle > 0 ? -1 : 1 });
+      },
+      () => {
+        /* an empty street is still a street */
+      },
+    );
+  }
+
+  // ---------- every frame ----------
+  let slow = 0,
+    counted = 0,
+    patience = 2,
+    level = startLevel();
+  function size() {
+    const { ratio, samples, moon, shadow } = LEVELS[level], dots = Math.min(devicePixelRatio, ratio);
+    renderer.setPixelRatio(dots);
+    renderer.setSize(innerWidth, innerHeight, false);
+    lens.size(canvas.width, canvas.height, samples);
+    world.shadows(moon);
+    torch.castShadow = shadow;
+    world.specks.material.uniforms.tall.value = canvas.height;
+    camera.aspect = innerWidth / innerHeight;
+    film.size(camera.aspect);
+    dotCloud.material.uniforms.scale.value = innerHeight * dots * 0.8;
+  }
+  addEventListener('resize', size);
+  size();
+  // a phone that can't keep up is drawn lighter
+  function keepUp(step) {
+    if (step > 0.25) return;
+    slow += step;
+    if (++counted < 75) return;
+    // one bad stretch is a phone doing something else; two in a row is a phone that needs help
+    if (slow / counted > 1 / 36) patience--;
+    else patience = 2;
+    if (!patience && level < LEVELS.length - 1) {
+      level++;
+      patience = 2;
+      size();
+      keepLevel(level);
+    }
+    slow = counted = 0;
+  }
+
+  // the edges glow where something out of view is closing in
+  function warnSides() {
+    const wide = Math.atan(Math.tan((camera.fov * Math.PI) / 360) * camera.aspect);
+    let left = 0,
+      right = 0;
+    for (const z of dead) {
+      if (z.down >= 0 || (z.free && !z.awake)) continue;
+      const round = z.angle + view.yaw,
+        off = Math.atan2(Math.sin(round), Math.cos(round)),
+        danger = clamp(1.25 - z.far / 9, 0.12, 1);
+      if (off < -wide) left = Math.max(left, danger);
+      if (off > wide) right = Math.max(right, danger);
+    }
+    hud.sides(left, right);
+  }
+  // behind the title, back and forth
+  function crossStreet(step) {
+    for (const z of dead) {
+      z.angle += (z.drift * step * 0.36) / z.far;
+      if (Math.abs(z.angle) > 0.5) z.drift = z.angle > 0 ? -1 : 1;
+      z.body.play('walk', { rate: 1 });
+      z.body.jaw = 0.2;
+      place(z);
+      // turns round slowly at the ends of its walk
+      z.facing = (z.facing ?? z.drift) + (z.drift - (z.facing ?? z.drift)) * Math.min(1, step * 1.2);
+      z.body.root.rotation.y = -z.angle + z.facing * 1.25;
+      z.body.tick(step);
+    }
+  }
+  // the living sway, blink and breathe
+  function moveVisitor(step) {
+    visitor.body.tick(step);
+    if (visitor.body.over) visitor.body.play(visitor.body.woman ? 'nervousF' : 'nervous', { fade: 0.4 });
+    if (visitor.guest.breath && time > visitor.breathAt) {
+      visitor.breathAt = time + 2.1;
+      visitor.body.head.localToWorld(spot.copy(visitor.body.face)).add(new THREE.Vector3(0, -0.075, 0.05));
+      for (let i = 0; i < 9; i++)
+        dot(spot, new THREE.Vector3((Math.random() - 0.5) * 0.09, 0.03 + Math.random() * 0.07, 0.12 + Math.random() * 0.14), 0.03, 1.3 + Math.random() * 0.6, MIST, 0.16, 0, 0.16);
+    }
+  }
+  // it walks along the rail, stops in front of the player, and leaves if nobody makes a sound
+  function moveListener(step) {
+    quiet.left -= step;
+    const t = 1 - quiet.left / 9.5,
+      x = (t - 0.5) * 3.4;
+    quiet.listener.root.position.set(x * Math.min(1, Math.abs(x) + 0.35), 0, -1.3);
+    const facing = clamp(1.4 - Math.abs(t - 0.5) * 6, 0, 1);
+    quiet.listener.root.rotation.y = 1.45 * (1 - facing);
+    quiet.listener.rate = 1.1 - facing;
+    quiet.listener.bend('head', -0.35 - facing * 0.45, Math.sin(time * 0.9) * 0.25, Math.sin(time * 1.4) * 0.35);
+    quiet.listener.tick(step);
+    quiet.heard = Math.max(0, quiet.heard - step * 0.045);
+    hud.heard(quiet.heard);
+    if (time > quiet.breathAt) {
+      quiet.breathAt = time + 2.7;
+      sound.breath(clamp(x * 0.6, -1, 1), 1 - Math.min(1, Math.abs(x)));
+    }
+  }
+  // eyes, torch and gun follow the hand
+  function moveCamera(step) {
+    const follow = 1 - Math.exp(-step * 16);
+    view.yaw += (view.toYaw - view.yaw) * follow;
+    view.pitch += (view.toPitch - view.pitch) * follow;
+    view.shake = Math.max(0, view.shake - step * 2.6);
+    const jolt = view.shake * view.shake * 0.05,
+      atDoor = mode === 'door',
+      wanted = atDoor ? 58 : mode === 'home' ? 46 : 62;
+    if (camera.fov !== wanted) camera.fov = wanted;
+    camera.updateProjectionMatrix();
+    camera.position.set(walk.me.x + Math.sin(time * 0.8) * 0.006, walk.me.y + EYE_HEIGHT - view.sink + Math.sin(time * 1.6) * 0.006 + walk.bobbing * 0.028 + (atDoor ? -0.03 : 0), walk.me.z + (atDoor ? -0.08 : 0));
+    if (walk.on) {
+      world.follow(walk.me.x, walk.me.z);
+    }
+    if (phoneTurns() && !atDoor) {
+      view.yaw = room.aim(camera, view.toYaw);
+      camera.rotateX(Math.sin(time * 61) * jolt);
+      camera.rotateZ(view.roll);
+    } else camera.rotation.set(view.pitch + Math.sin(time * 61) * jolt, view.yaw + Math.cos(time * 53) * jolt, view.roll);
+    if (room.on && mode !== 'out') {
+      world.brightness(room.brightness(time));
+      hud.beam(aim, mode === 'quiet');
+    }
+    // eyes adapt: a pale face or a bare wall at arm's length would be nothing but glare
+    if (mode === 'fight' || mode === 'out' || mode === 'home') {
+      const closest = dead.reduce((low, z) => (z.down < 0 ? Math.min(low, z.far) : low), 9);
+      const full = walk.on ? (walk.indoors() ? clamp(walk.ahead() / 14, 0.025, 0.3) : 0.85) : 1;
+      if (walk.on) near.intensity += ((film.on ? 0.35 : walk.indoors() ? clamp(walk.ahead() / 3, 0.15, 0.8) : NEAR) - near.intensity) * follow * 0.4;
+      if (film.on) torch.intensity += (5 - torch.intensity) * follow * 0.6;
+      else torch.intensity += (TORCH * Math.min(full, clamp((closest - 0.6) / 8, 0.1, 1)) - torch.intensity) * follow * 0.4;
+    }
+    // the torch leans towards the last place you touched
+    torch.target.position.lerp(spot.set(aim.x * 1.6, aim.y * 2 - 0.1, -6), follow * 0.5);
+    if (gun) gun.root.visible = mode !== 'home' && mode !== 'door' && !film.on;
+    gun?.tick(time, step, aim, reload, mode === 'quiet' || mode === 'over');
+  }
+
+  function tick(step) {
+    time += step;
+    cooldown -= step;
+    if (mode === 'fight' || mode === 'out') {
+      if (reload >= 0 && (reload += step / (RELOAD_SECONDS * kit.reload)) >= 1) {
+        reload = -1;
+        ammo = kit.magazine;
+        hud.ammo(ammo, false);
+      }
+      warnSides();
+    }
+    walk.tick(step, time);
+    sidestep(step);
+    film.tick(step);
+    call.tick(step);
+    room.watch();
+    if (mode === 'home') {
+      crossStreet(step);
+    } else {
+      for (const z of dead) moveDead(z, step);
+      if (dead.some((z) => z.gone)) dead = dead.filter((z) => !z.gone);
+    }
+    if (visitor) {
+      moveVisitor(step);
+    }
+    if (quiet) {
+      moveListener(step);
+    }
+    if (run?.result && health > 0 && health <= 40 && mode !== 'over' && time > heartAt) {
+      heartAt = time + 0.55 + health / 90;
+      sound.heart(1 - health / 60);
+    }
+    if (dawning >= 0) world.dawn(Math.min(1, (dawning += step / 4)));
+    if (turning >= 0) {
+      turning += step;
+      const k = clamp(turning / 1.5, 0, 1);
+      view.sink = k * k * 1.15;
+      view.roll = k * k * 0.75;
+    }
+    if (world.tick(time, step) && mode !== 'home') sound.thunder();
+    moveDots(step);
+    moveGrenades(step);
+    blast.intensity = Math.max(0, blast.intensity - step * 190);
+    muzzle.intensity = Math.max(0, muzzle.intensity - step * 90);
+
+    moveCamera(step);
+    const due = sleepers;
+    sleepers = [];
+    for (const s of due) {
+      if (s.test ? s.test(step) : (s.left -= step) <= 0) s.resolve();
+      else sleepers.push(s);
+    }
+  }
+  const callBox = document.getElementById('call');
+  const draw = () => {
+    lens.draw(scene, film.on ? film.camera : camera, { time, hurt: run?.result ? clamp(1 - health / 45, 0, 1) : 0, through: room.on && mode !== 'out' && mode !== 'film' });
+    if (call.on) call.draw(callBox.getBoundingClientRect());
+  };
+  function loop(now) {
+    frame = requestAnimationFrame(loop);
+    const real = (now - last) / 1000;
+    last = now;
+    if (paused || document.hidden) return;
+    // a moment of slow motion is measured in the player's time, not the street's
+    slowed = Math.max(0, slowed - real);
+    tick(Math.min(real, 0.05) * (slowed > 0 ? 0.25 : 1));
+    draw();
+    keepUp(real);
+  }
+  frame = requestAnimationFrame(loop);
+
+  return {
+    play,
+    stroll,
+    show,
+    skip,
+    home,
+    leave,
+    startReload,
+    throwGrenade,
+    prepare,
+    torch: (id) => torch.color.set((TORCHES[id] || TORCHES.warm).colour),
+    room,
+    pause(on) {
+      paused = on;
+      if (on) sound.sleep();
+      else sound.wake();
+    },
+    // for the tests and for filming: stop the clock and step it by hand
+    debug: {
+      hold() {
+        cancelAnimationFrame(frame);
+      },
+      step(seconds) {
+        tick(seconds);
+      },
+      draw,
+      state: () => ({
+        mode,
+        health,
+        ammo,
+        time,
+        reload,
+        grenades,
+        triangles: renderer.info.render.triangles,
+        calls: renderer.info.render.calls,
+        dead: dead.filter((z) => z.down < 0).map((z) => ({ far: z.far, angle: z.angle, attack: z.attack, kind: z.kind, name: z.pioneer?.name })),
+        yaw: view.yaw,
+        me: walk.me.x,
+        quiet: Boolean(quiet),
+        guest: visitor?.guest,
+        result: run?.result,
+        walk: walk.state(),
+      }),
+      aimAt(i) {
+        const z = dead.filter((d) => d.down < 0)[i];
+        if (!z) return null;
+        turn(-z.angle - view.toYaw, 0);
+        view.yaw = view.toYaw;
+        camera.rotation.set(view.pitch, view.yaw, 0);
+        camera.updateMatrixWorld(true);
+        z.body.root.updateWorldMatrix(true, true);
+        const p = z.body.head.localToWorld(z.body.face.clone().multiplyScalar(0.7)).project(camera);
+        return [((p.x + 1) / 2) * innerWidth, ((1 - p.y) / 2) * innerHeight];
+      },
+      shoot,
+      to: walk.to,
+      stick: walk.stick,
+      look(yaw) {
+        view.toYaw = view.yaw = yaw;
+      },
+    },
+  };
+}

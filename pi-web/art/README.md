@@ -1,0 +1,18 @@
+# How the models are made
+
+These scripts turn the Unity game's own files into the small ones in `public/models`. They need `pip install bpy opencv-python-headless numpy` and the repository's LFS files. `gun.py` also needs clones of makehumancommunity's `makehuman` and `mpfb2`, named in `paths.py`.
+
+| Script | Makes |
+| --- | --- |
+| `convert.py NAME` | One character from `cast.py`: lighter mesh, twenty-two shared bones, one picture. Townspeople with a `dead` number are given dead skin, wounds and blood |
+| `clips.py` | Motion for all of them, from the Mixamo and Rocketbox clips |
+| `gun.py` | The PT-9M, and hands posed round its grip from MakeHuman's public-domain body |
+| `street.py` | The street, modelled here, with baked shadowing, and its windows |
+| `rooms.py` | The home, shop and clinic, with their walls and search spots for the game. Run after `surfaces.py` |
+| `surfaces.py` | Paints the road, brick, boards, paint, rust and grass. Run after `street.py` |
+| `grenade.py` | The grenade |
+| `pack.py` | Packs the converted characters for the web |
+| `voices.py` | Speaks every line of the story and writes `public/voice` |
+| `squeeze.py` | Run last, after any of the others: gzips the `.bin` files and writes `public/js/sizes.js` |
+
+The soldier's cap, collar and medals carry insignia from a real wartime uniform. `convert.py` removes them and paints out the chest badge. Keep that step.

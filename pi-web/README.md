@@ -1,0 +1,147 @@
+# Outbreak: Three Knocks
+
+The Pi Browser edition of [Outbreak AR](../README.md), made for the Pi Next hackathon. It uses the real game's zombies, story characters, motion and pistol, and opens in Pi Browser with nothing to install. The first visit downloads about 6 MB.
+
+<p align="center">
+  <img src="docs/home.jpg" alt="The title screen, with the street seen through a peephole" width="190">
+  <img src="docs/choice.jpg" alt="Kamala in her kitchen, and the choice to bring her home or leave her" width="190">
+  <img src="docs/walk.jpg" alt="Out on the street at night, with one of the dead at arm's length" width="190">
+  <img src="docs/fallen.jpg" alt="A fallen player walking at the door with their name and last words" width="190">
+  <img src="docs/knock.jpg" alt="Somebody at the door, seen through the peephole" width="190">
+  <img src="docs/room.jpg" alt="Camera mode: a zombie standing in a room behind the player's gun" width="190">
+</p>
+
+The names in these pictures are made up, and the room is a stand-in for a phone camera.
+
+## The game
+
+- There is one night a day, and every player gets the same dead at the same moments. It takes about four minutes.
+- Drag to look, tap to shoot. On the street a pad on the left steps you aside from a bite. The street gets busier each hour until dawn.
+- Play on the street, or choose **My room** and the dead come at you through your own camera. Turn the phone to look. A browser can't find floors or furniture the way the phone app does, so this is simpler than the app's AR. Where the browser gives no camera, the street is always there.
+- Runners, crawlers, soldiers, and screamers that call the others until you shoot them. Dinesh Karki, Patient Zero, comes last. Two grenades, and a third at 2 AM.
+- After each of the first four hours you take one of three finds: a longer magazine, boards for the door, barbed wire and so on. Everybody is offered the same ones.
+- Each night has a twist, such as a power cut or a hard frost, and three goals. Goals earn medals, and medals unlock torch colours. All of it is free and kept on the phone.
+- Three headshots in a row fill the magazine.
+- Seven houses on the street open, with a home, a shop or a clinic behind the door. Search the furniture for bandages, grenades, boards and sixteen keepsakes.
+- The story opens, turns and ends in scenes played by the game's own characters. Callers show their face, and mouths move with the voices.
+- Three times a night somebody knocks. The living knock three times and you can see their breath. The dead miscount, or stand there without breathing. Open, or stay silent.
+- After the third hour the lights go out and something listens. The way through is to take your hands off the screen.
+- If you fall, you walk through other players' games that night as one of the dead, with your Pi username and last words over your head.
+- An antidote brings a fallen player back and gives them the night again.
+
+## What Pi is for
+
+| Pi feature | Where |
+| --- | --- |
+| Pi sign-in | The username over your head, on the board and at other players' doors. The server checks it with Pi |
+| Pi payments | An antidote (1 π) that brings another player back, and pistol finishes (5 π) that change looks only |
+| Pi ad network | One antidote a night for a rewarded advert, checked with Pi before it is given. Hidden until Pi approves the app for adverts |
+| Pi share sheet | Asking friends to bring you back before dawn |
+| PiNet | `/pinet/meta` and page tags supply the title, text and picture |
+
+Players also earn an antidote for every third night survived in a row. The game never pays out Pi, and it has no wagers or random boxes. Prices are in `public/js/rules.js`.
+
+## Try it
+
+```
+node dev.js     # http://localhost:4400, practice nights, data kept in memory
+npm test
+```
+
+Node 22 or newer, with nothing to install. `npx --yes esbuild --version && node preview/build.js` builds a preview in `preview/out` with made-up players and pretend payments.
+
+## How it is built
+
+| Path | What it does |
+| --- | --- |
+| `public/js/rules.js` | The night, the visitors, the score and what counts as impossible. The browser and the server share it |
+| `public/js/night.js` | Runs a night: fighting, knocks, the quiet hour, dawn |
+| `public/js/walk.js`, `town.js` | Going outside: walking, what blocks the way, the dead that roam and hear you, things to find |
+| `public/js/story.js` | Five chapters, one a night, seven choices and five endings. Kept on the player's phone |
+| `public/js/models.js` | Loads the packed bodies and plays motion clips on them |
+| `public/js/world.js`, `gun.js`, `room.js`, `sound.js` | Street and sky, pistol and hands, camera mode, and sound made in code |
+| `public/voice/`, `said.js` | The story's voices and which line each one says |
+| `art/` | The Blender scripts that make everything in `public/models` |
+| `public/js/net.js` | Pi sign-in, payments, adverts and sharing |
+| `server/app.js` | Every rule that matters: who you are, prices, delivery, streaks, cures |
+| `server/store-supabase.js`, `db/schema.sql` | Storage. Players' browsers have no access to the tables |
+
+The server works out every score again and refuses nights that could not have happened. A payment is matched on player, price and product before approval, and its goods are handed over once even if Pi repeats the call. Two people curing the same player at once costs one antidote, not two.
+
+A determined cheater can still send a believable result. The leaderboard has no prize for that reason.
+
+## Put it online
+
+1. **Pi:** in the Developer Web Console, register the app twice, once for Testnet and once for Mainnet. Join Pi Next under the Hackathon tab. Every team member has to join.
+2. **Supabase:** make a project and run `db/schema.sql` in the SQL editor.
+3. **Vercel:** import this repository with the root directory set to `pi-web`. The address must not start with "pi". Add these environment variables:
+
+| Name | Value |
+| --- | --- |
+| `PI_API_KEY` | From the Pi console. Testnet and Mainnet have different keys |
+| `PI_VALIDATION_KEY` | The domain key from the Pi console. It is served at `/validation-key.txt` |
+| `SUPABASE_URL` | Supabase > Project settings > API |
+| `SUPABASE_SECRET_KEY` | The secret key from the same page. Never the publishable one |
+| `SESSION_SECRET` | Optional, 32 or more random characters. Without it the server derives one from its keys |
+| `SITE_URL` | Optional. Without it the server uses the address Vercel gives the project |
+
+`/api/setup` lists the names of any settings still missing.
+
+4. **Pi:** enter the address, validate the domain, connect the app wallet, choose a PiNet subdomain and set the logo. Privacy policy: `/privacy.html`. Terms: `/terms.html`.
+5. Open the app in Pi Browser, sign in, and buy one antidote on Testnet. The Pi console needs a user payment before Mainnet.
+
+Use a separate Vercel project and Supabase project for Testnet and Mainnet, so test payments never unlock real goods.
+
+## Pi Next entry
+
+Final submissions close on 5 January 2027 at 11:59 PM Pacific (6 January, 07:59 in the UK). The entry has to be a Mainnet app. Checked against the [Pi Next page](https://minepi.com/pi-next/), the Mainnet listing requirements, the trademark guidelines and the developer terms on 25 December 2026:
+
+| Rule | How the game meets it |
+| --- | --- |
+| Pi sign-in only | There is no other login |
+| Pi payments only | Two things are for sale, both in Pi. No tokens, cash, wagers or payouts |
+| Only the data the game needs | Pi username and app id. No name, email or phone |
+| Names are not shared without consent | Players are "A pioneer" to others until they say yes |
+| No sending players elsewhere | Every link stays inside the game |
+| Trademarks | No "Pi" in the name or address, no Pi logo or colours, and a notice in the game and terms |
+| PiNet | Playable without signing in, with a link preview at `/pinet/meta` |
+| Privacy policy, English name and description | `/privacy.html`, `/pinet/meta` |
+
+Still to do by hand:
+
+- [ ] Registered under the Hackathon tab, every team member
+- [ ] Testnet payment made from a phone
+- [ ] Identity check (KYC) done
+- [ ] Mainnet app with its own address, domain key and wallet
+- [ ] PiNet subdomain
+- [ ] Logo and preview images uploaded (`public/img/icon-512.png`, `docs/`)
+- [ ] Public demo video, three minutes at most
+- [ ] Team member list
+
+A demo video that covers what the rules ask for:
+
+| Time | Show |
+| --- | --- |
+| 0:00 | Three knocks on a black screen. Peephole opens |
+| 0:10 | What it is, and who it is for: pioneers with four minutes a day and an ordinary phone |
+| 0:25 | Signing in with Pi |
+| 0:35 | The fight, then a named player walking up |
+| 1:05 | A knock. Count aloud, look for breath, choose |
+| 1:30 | The quiet hour, hands off the phone |
+| 1:50 | Falling, choosing last words |
+| 2:05 | A second phone meets you as one of the dead and pays 1 π for the cure |
+| 2:35 | You are back, and your streak is alive |
+| 2:50 | Title and address |
+
+## Licences
+
+- Zombie girl, soldier and zombie motion: Adobe Mixamo.
+- Townspeople, Mira, Suraj, Asha, Dinesh and their motion: Microsoft Rocketbox, MIT.
+- PT-9M pistol: NZ Bullet Studio, bought from the Unity Asset Store.
+- Hands: made from MakeHuman's body, CC0.
+- Street: made for this game.
+- Voices: made with Kokoro, Apache 2.0.
+
+Mixamo and Asset Store files may be used inside a game but not handed out as files. The web versions are cut down and packed in the game's own format, and this public repository also holds the originals, which is worth fixing.
+
+three.js is MIT (`public/vendor/three-LICENSE.txt`). Oswald and Barlow Condensed are under the SIL Open Font Licence (`public/fonts/OFL.txt`).
