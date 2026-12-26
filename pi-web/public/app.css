@@ -90,8 +90,7 @@ body.home #lens { opacity: 1; --y: 32%; --r: min(40vw, 16vh); }
 #chain b { display: block; font: 600 27px/1.1 Oswald, sans-serif; color: var(--ember); }
 #chain.on { animation: chain 1.1s ease-out both; }
 @keyframes chain { 0% { opacity: 0; transform: scale(1.3); } 12%, 70% { opacity: 1; transform: none; } 100% { opacity: 0; } }
-#pick { position: absolute; inset: auto 0 0; padding: 90px 20px calc(var(--low) + 6px); display: grid; gap: 10px; background: linear-gradient(transparent, rgba(13,9,8,.92) 90px); }
-#pick { animation: told .35s both; }
+#pick { position: absolute; inset: auto 0 0; padding: 90px 20px calc(var(--low) + 6px); display: grid; gap: 10px; background: linear-gradient(transparent, rgba(13,9,8,.92) 90px); animation: told .35s both; }
 #pick[hidden] { display: none; }
 #pick h2 { margin: 0; text-align: center; font-size: 28px; }
 #pick .slab { min-height: 66px; }
