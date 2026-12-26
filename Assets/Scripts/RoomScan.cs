@@ -30,6 +30,8 @@ public class RoomScan : MonoBehaviour
     readonly int[] count = new int[Bins];
     readonly int[] next = new int[Bins];
     readonly float[] distance = new float[Bins];
+    // when each direction first seemed nearer than its wall: someone passing, until it stays
+    readonly float[] nearerSince = new float[Bins];
     readonly float[] sorted = new float[Keep];
     static readonly List<ARRaycastHit> hits = new List<ARRaycastHit>();
 
@@ -57,7 +59,11 @@ public class RoomScan : MonoBehaviour
 
     void Start()
     {
-        for (int i = 0; i < Bins; i++) distance[i] = -1f;
+        for (int i = 0; i < Bins; i++)
+        {
+            distance[i] = -1f;
+            nearerSince[i] = WallGuard.NotWaiting;
+        }
         // the raycast manager belongs beside the plane manager, on the XR origin
         ARPlaneManager planes = FindAnyObjectByType<ARPlaneManager>();
         if (planes == null) return;
@@ -137,6 +143,7 @@ public class RoomScan : MonoBehaviour
         {
             float x = Screen.width * (i + shift) / RaysPerCast;
             if (!raycasts.Raycast(new Vector2(x, y), hits, TrackableType.Depth | TrackableType.FeaturePoint)) continue;
+            ARWorld.OfferDepth(hits[0].pose.position);
             AddPoint(hits[0].pose.position, 1);
         }
     }
@@ -191,6 +198,7 @@ public class RoomScan : MonoBehaviour
         for (int i = 0; i < n; i++) sorted[i] = samples[bin, i];
         System.Array.Sort(sorted, 0, n);
         float d = sorted[Mathf.Min(n - 1, Mathf.FloorToInt(n * 0.7f))];
+        if (!WallGuard.Believe(distance[bin], d, Time.unscaledTime, ref nearerSince[bin])) return;
         if (Mathf.Abs(d - distance[bin]) < 0.05f) return;
         distance[bin] = d;
         version++;

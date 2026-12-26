@@ -59,6 +59,17 @@ public static class GameSettings
         }
     }
 
+    // zombies from every side of the room; off keeps them ahead, for playing without turning right round
+    public static bool WholeRoom
+    {
+        get => PlayerPrefs.GetInt("WholeRoom", 0) == 1;
+        set
+        {
+            PlayerPrefs.SetInt("WholeRoom", value ? 1 : 0);
+            PlayerPrefs.Save();
+        }
+    }
+
     // the scanned room is drawn as ruins; off shows the real room as the camera sees it
     public static bool RuinedRoom
     {

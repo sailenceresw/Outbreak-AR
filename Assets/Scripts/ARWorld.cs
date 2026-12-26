@@ -18,6 +18,7 @@ public class ARWorld : MonoBehaviour
         get
         {
             if (Instance != null && Instance.hasFloor) return Instance.floorY;
+            if (Instance != null && Instance.guessed) return Instance.guess.Height;
             Camera camera = Camera.main;
             return camera != null ? camera.transform.position.y - DefaultCameraHeight : 0f;
         }
@@ -33,6 +34,9 @@ public class ARWorld : MonoBehaviour
     Camera arCamera;
     bool hasFloor;
     float floorY;
+    // stands in for the floor until ARCore finds it, without following the phone up and down
+    readonly FloorGuess guess = new FloorGuess(DefaultCameraHeight);
+    bool guessed;
 
     public static ARWorld Attach(Camera camera)
     {
@@ -64,8 +68,24 @@ public class ARWorld : MonoBehaviour
 
     void Update()
     {
+        UpdateGuess();
         UpdateFloor();
         ReportOnce();
+    }
+
+    void UpdateGuess()
+    {
+        if (hasFloor || arCamera == null) return;
+        // before tracking starts the camera sits at zero, which says nothing about the phone's height
+        if (!guessed && ARSession.state != ARSessionState.SessionTracking) return;
+        guess.Tick(arCamera.transform.position.y, Time.deltaTime);
+        guessed = true;
+    }
+
+    // something the phone's depth measured, from RoomScan's rays; low ones show where the floor is
+    public static void OfferDepth(Vector3 point)
+    {
+        if (Instance != null && Instance.guessed && !Instance.hasFloor) Instance.guess.Offer(point.y);
     }
 
     bool depthReported;
@@ -98,6 +118,22 @@ public class ARWorld : MonoBehaviour
             if (plane.trackingState != TrackingState.Tracking) continue;
             // only floor-level planes, not tables or beds
             if (Mathf.Abs(plane.center.y - Instance.floorY) > 0.2f) continue;
+            Vector3 local = plane.transform.InverseTransformPoint(point);
+            if (InsidePolygon(new Vector2(local.x, local.z), plane.boundary)) return true;
+        }
+        return false;
+    }
+
+    // true where a table, bed or other raised surface stands, so nothing walks through it
+    public static bool IsBlocked(Vector3 point)
+    {
+        if (Instance == null || Instance.planes == null || !Instance.hasFloor) return false;
+        foreach (ARPlane plane in Instance.planes.trackables)
+        {
+            if (plane.alignment != PlaneAlignment.HorizontalUp || plane.subsumedBy != null) continue;
+            if (plane.trackingState != TrackingState.Tracking) continue;
+            float height = plane.center.y - Instance.floorY;
+            if (height < 0.25f || height > 1.5f || plane.size.x * plane.size.y < 0.12f) continue;
             Vector3 local = plane.transform.InverseTransformPoint(point);
             if (InsidePolygon(new Vector2(local.x, local.z), plane.boundary)) return true;
         }

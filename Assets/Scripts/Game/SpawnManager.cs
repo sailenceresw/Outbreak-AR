@@ -28,6 +28,9 @@ public class SpawnManager : GameSystem
     float nextSpawnTime;
     float nextHordeTime;
     Coroutine hordeRoutine;
+    // which way they come from
+    readonly SpawnFront front = new SpawnFront();
+    static readonly System.Func<float> Roll = () => Random.value;
 
     public List<ZombieController> Alive => aliveZombies;
     public ZombieController Boss => boss;
@@ -63,6 +66,7 @@ public class SpawnManager : GameSystem
         nextSpawnTime = Time.time + 0.5f;
         nextHordeTime = Time.time + Random.Range(40f, 55f);
         bossSpawnTime = Time.time + 1f;
+        front.Begin(FacingAngle() * Mathf.Rad2Deg, GameSettings.WholeRoom);
         if (Flow.Level.objective == LevelObjective.Hunt) PlaceHunt();
     }
 
@@ -93,12 +97,12 @@ public class SpawnManager : GameSystem
 
     Vector3 HidingSpot()
     {
-        Vector3 best = ChooseSpawnPoint(false);
+        Vector3 best = HiddenSpawnPoint();
         float bestGap = -1f;
         // a few candidates; keep the one furthest from the zombies already hidden
         for (int i = 0; i < 6; i++)
         {
-            Vector3 candidate = ChooseSpawnPoint(false);
+            Vector3 candidate = HiddenSpawnPoint();
             float gap = float.MaxValue;
             foreach (ZombieController other in hidden)
             {
@@ -173,10 +177,9 @@ public class SpawnManager : GameSystem
         if (aliveZombies.Count + pendingSpawns >= maxAlive) return;
         if (level.objective != LevelObjective.Survive && zombiesSpawned >= level.zombieCount) return;
 
-        // early levels spawn in front so new players see what's attacking them; later ones come from
-        // out of view and walk in. Either way the spot is marked first, so nothing pops up unannounced.
-        bool inFront = Flow.CurrentLevelIndex < Game.frontSpawnLevels;
-        StartCoroutine(SpawnWithWarning(RollZombieType(), ChooseSpawnPoint(inFront)));
+        // early levels spawn in front so new players see what's attacking them; later ones rise just out of
+        // view and walk in, a group at a time from one side. The spot is marked first either way.
+        StartCoroutine(SpawnWithWarning(RollZombieType(), FrontSpawnPoint()));
         zombiesSpawned++;
         nextSpawnTime = Time.time + Random.Range(level.spawnInterval.x, level.spawnInterval.y) * Game.Thrill.SpawnGap;
     }
@@ -184,6 +187,7 @@ public class SpawnManager : GameSystem
     // where the camera faces on the floor plane, in radians (matching RingPosition's angle)
     float FacingAngle()
     {
+        if (MainCamera == null) return 0f;
         Vector3 forward = MainCamera.transform.forward;
         return Mathf.Atan2(forward.z, forward.x);
     }
@@ -195,9 +199,30 @@ public class SpawnManager : GameSystem
         return Mathf.Min(horizontalFov * 0.5f + 15f, 150f);
     }
 
-    // a spot on real floor: in front (within frontSpawnHalfAngle) or anywhere out of view.
+    float HalfView => MainCamera != null
+        ? Camera.VerticalToHorizontalFieldOfView(MainCamera.fieldOfView, MainCamera.aspect) * 0.5f : 32f;
+
+    // a spot on real floor on the side this group is coming from, closer in if the room is small
+    Vector3 FrontSpawnPoint()
+    {
+        // how many the level has out already, whichever side they came from
+        int up = aliveZombies.Count + pendingSpawns;
+        float angle = front.Next(Flow.CurrentLevelIndex, FacingAngle() * Mathf.Rad2Deg, HalfView, up, Roll);
+        Vector3 first = Vector3.zero;
+        for (int i = 0; i < 24; i++)
+        {
+            float near = i < 12 ? Game.spawnDistanceRange.x : 1.8f;
+            float nudge = i == 0 ? 0f : Random.Range(-SpawnFront.Spread, SpawnFront.Spread);
+            Vector3 point = RingPosition((angle + nudge) * Mathf.Deg2Rad, Random.Range(near, Game.spawnDistanceRange.y));
+            if (i == 0) first = point;
+            if (ARWorld.IsOverFloor(point) && !ARWorld.IsBlocked(point)) return point;
+        }
+        return first;
+    }
+
+    // a spot on real floor anywhere out of view, for zombies that hide and wait.
     // Prefers mapped floor and tries closer in if the room is small; falls back to the plain ring.
-    Vector3 ChooseSpawnPoint(bool inFront)
+    Vector3 HiddenSpawnPoint()
     {
         if (MainCamera == null) return RingPosition(Random.Range(0f, Mathf.PI * 2f));
 
@@ -206,9 +231,7 @@ public class SpawnManager : GameSystem
         Vector3 first = Vector3.zero;
         for (int i = 0; i < 24; i++)
         {
-            float offset = inFront
-                ? Random.Range(-Game.frontSpawnHalfAngle, Game.frontSpawnHalfAngle)
-                : (Random.value < 0.5f ? -1f : 1f) * Random.Range(hidden, 180f);
+            float offset = (Random.value < 0.5f ? -1f : 1f) * Random.Range(hidden, 180f);
             // later tries come closer, for rooms smaller than the spawn ring
             float near = i < 12 ? Game.spawnDistanceRange.x : 1.8f;
             Vector3 point = RingPosition(facing + offset * Mathf.Deg2Rad, Random.Range(near, Game.spawnDistanceRange.y));
@@ -321,15 +344,14 @@ public class SpawnManager : GameSystem
     public void ComeFromBehind()
     {
         if (Flow.Level.objective != LevelObjective.Survive && zombiesSpawned >= Flow.Level.zombieCount) return;
-        StartCoroutine(SpawnWithWarning(ZombieType.Walker, ChooseSpawnPoint(false)));
+        StartCoroutine(SpawnWithWarning(ZombieType.Walker, FrontSpawnPoint()));
         zombiesSpawned++;
     }
 
     // someone who turned earlier, walking in with their name over their head
     public ZombieController SpawnFallen(Fallen fallen)
     {
-        bool inFront = Flow.CurrentLevelIndex < Game.frontSpawnLevels;
-        ZombieController zombie = SpawnZombie(fallen.gaveIn ? ZombieType.Runner : ZombieType.Walker, ChooseSpawnPoint(inFront), false);
+        ZombieController zombie = SpawnZombie(fallen.gaveIn ? ZombieType.Runner : ZombieType.Walker, FrontSpawnPoint(), false);
         if (zombie == null) return null;
         zombie.MakeFallen(fallen, Game.playerHealthText != null ? Game.playerHealthText.font : null);
         zombie.Alert();
@@ -413,10 +435,8 @@ public class SpawnManager : GameSystem
         yield return new WaitForSeconds(2.5f);
 
         LevelDefinition level = Flow.Level;
-        // the pack charges in from out of view, so the siren is the warning and the turn is the scare
-        float angle = MainCamera != null
-            ? FacingAngle() + (Random.value < 0.5f ? -1f : 1f) * Random.Range(OutOfViewAngle() + 10f, 170f) * Mathf.Deg2Rad
-            : Random.Range(0f, Mathf.PI * 2f);
+        // the pack charges in on the side the others are coming from: a rush, not an ambush from behind
+        float angle = front.Next(Flow.CurrentLevelIndex, FacingAngle() * Mathf.Rad2Deg, HalfView, aliveZombies.Count + pendingSpawns, Roll) * Mathf.Deg2Rad;
         int count = 4 + Flow.CurrentLevelIndex / 3;
         if (CountsDown(level))
         {
@@ -426,7 +446,7 @@ public class SpawnManager : GameSystem
         for (int i = 0; i < count && Flow.IsPlaying; i++)
         {
             ZombieType type = Random.value < 0.5f ? ZombieType.Runner : ZombieType.Walker;
-            ZombieController charger = SpawnZombie(type, RingPosition(angle + Random.Range(-0.4f, 0.4f)), true);
+            ZombieController charger = SpawnZombie(type, RingPosition(angle + Random.Range(-0.25f, 0.25f)), true);
             if (charger != null) charger.Alert();
             yield return new WaitForSeconds(0.3f);
         }

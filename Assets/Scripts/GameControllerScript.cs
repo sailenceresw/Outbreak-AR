@@ -40,9 +40,6 @@ public class GameControllerScript : MonoBehaviour
     public float maxPlayerHealth = 100f;
     public float healBetweenLevels = 25f;
     public Vector2 spawnDistanceRange = new Vector2(4f, 5f);
-    // the first levels only spawn within this many degrees of where the player faces
-    public int frontSpawnLevels = 2;
-    public float frontSpawnHalfAngle = 60f;
 
     // gun stats live in Arsenal; these only shape the shot itself
     [Header("Shooting")]
