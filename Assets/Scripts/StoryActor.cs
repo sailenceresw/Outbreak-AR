@@ -42,6 +42,7 @@ public class StoryActor : MonoBehaviour
     bool running, returns;
     // running to their place in the scene, and for how long yet the run is still blending out
     bool arriving;
+    bool jogging;
     float settling;
     Vector3 runFrom, runTo;
     float runSpeed, covered;
@@ -309,6 +310,18 @@ public class StoryActor : MonoBehaviour
         talking = false;
     }
 
+    // on the move in a fight, or back to standing; whoever calls it moves the body along
+    public void Jog(bool on)
+    {
+        jogging = on;
+        if (on) Act(gender + "run_neutral_01", gender + "run_fast_01");
+        else
+        {
+            settling = BlendSeconds;
+            Rest();
+        }
+    }
+
     // blends over to the first of these clips that exists
     void Act(params string[] names)
     {
@@ -371,7 +384,7 @@ public class StoryActor : MonoBehaviour
     // a walk clip carries the body away from its feet's object; this keeps it over them
     void LateUpdate()
     {
-        if (!walks && !running && settling <= 0f || hips == null) return;
+        if ((!walks && !running && !jogging && settling <= 0f) || hips == null) return;
         Vector3 place = hips.localPosition;
         hips.localPosition = new Vector3(hipsStart.x, place.y, hipsStart.z);
     }
