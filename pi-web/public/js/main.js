@@ -349,7 +349,7 @@ function home() {
       el('div', { className: 'where' }, [['The street', false], ['My room', true]].map(([label, inRoom]) => el('button', { 'aria-pressed': stage.room.on === inRoom, onclick: (e) => choosePlace(inRoom, e.currentTarget) }, label))),
       // whichever has something new tonight comes first
       ...inOrder((look) => el('button', { className: look, id: 'walk', onclick: (e) => wander(e.currentTarget) }, storyFirst ? (story.beat ? 'Go on with the story' : 'Begin the story') : 'Walk the street', el('small', {}, stage.room.on ? 'This part is out on the 3D street' : chapterLine()))),
-      !me && !signing && el('button', { className: 'plain', onclick: (e) => signIn(e.currentTarget) }, el('u', {}, net.insidePi ? 'Sign in with Pi' : 'Play it for real in Pi Browser')),
+      !me && !signing && el('button', { className: 'plain', onclick: (e) => signIn(e.currentTarget) }, el('u', {}, 'Sign in with Pi')),
       el('div', { className: 'row' },
         el('button', { onclick: showStory }, el('u', {}, 'Story')),
         el('button', { onclick: showFallen }, el('u', {}, 'Fallen')),
@@ -388,17 +388,40 @@ function askName() {
       el('button', { className: 'slab dim', onclick: answer(true) }, 'Keep it private')));
 }
 
+// Outside Pi Browser Pi never answers, not even with a no. So the game asks quietly when it opens,
+// and only a player who tapped the button hears that nothing came back.
 async function signIn(button) {
-  if (!net.insidePi) return void toast('Open this address in Pi Browser to sign in.');
-  signing = true;
-  await attempt(button, async () => {
+  const tapped = Boolean(button), silent = !tapped && !net.surelyPi;
+  signing = !silent;
+  const label = button?.firstChild;
+  if (tapped) { button.disabled = true; label.textContent = 'Asking Pi...'; }
+  const noAnswer = tapped && setTimeout(() => {
+    signing = false;
+    if (net.signedIn || playing || starting) return;
+    home();
+    piIsSilent();
+  }, 12000);
+  try {
     const answer = await net.signIn();
     tonight = answer.tonight;
     if (answer.delivered) toast('Your earlier payment is complete.');
-  });
+    else if (tapped) toast('You are signed in.');
+  } catch (error) {
+    if (!silent) toast(error?.message || 'Pi did not let you in. Try again.');
+  }
+  clearTimeout(noAnswer);
   signing = false;
+  if (tapped) { button.disabled = false; label.textContent = 'Sign in with Pi'; }
   // it can take a while, so don't pull the player out of whatever they opened meanwhile
-  if (!playing && !starting && $('sheet').hidden) home();
+  if (!playing && !starting && ($('sheet').hidden || (net.signedIn && $('sheet').querySelector('.unanswered')))) home();
+}
+
+function piIsSilent() {
+  sheet(back(), el('h2', { className: 'unanswered' }, 'Pi has not answered.'),
+    el('p', {}, 'Sign-in only works in the Pi Browser app. If a Pi window is open, answer it there. Otherwise open this address in Pi Browser:'),
+    el('p', {}, location.host),
+    el('p', { className: 'quiet' }, 'Already in Pi Browser? Take a picture of these lines and send it to us.'),
+    ...net.report().map((line) => el('p', { className: 'quiet', style: 'margin:4px 0;overflow-wrap:anywhere' }, line)));
 }
 
 const refresh = async () => { tonight = await net.tonight(); };
@@ -557,7 +580,7 @@ function fallenList(list, after) {
 }
 
 async function cure(person, button, after) {
-  if (!net.signedIn) return void toast(net.insidePi ? 'Sign in with Pi first.' : 'Open the game in Pi Browser to cure people.');
+  if (!net.signedIn) return void toast('Sign in with Pi first.');
   const answer = await attempt(button, () => (tonight.me.antidotes ? net.cure(person.id) : net.buy('antidote', PRODUCTS.antidote, person.id)));
   if (!answer) {
     await refresh().catch(() => {});
@@ -620,7 +643,7 @@ function showGun() {
     })));
 }
 async function buyFinish(id, button) {
-  if (!net.signedIn) return void toast(net.insidePi ? 'Sign in with Pi first.' : 'Open the game in Pi Browser to buy.');
+  if (!net.signedIn) return void toast('Sign in with Pi first.');
   const answer = await attempt(button, () => net.buy(id, PRODUCTS[id]));
   if (!answer) return;
   tonight = answer.tonight;
@@ -720,7 +743,7 @@ async function open() {
   stage.home(buildNight(tonight.night).weather);
   await shown;
   document.body.classList.remove('opening');
-  const joining = net.insidePi && !problem ? signIn() : null;
+  const joining = problem ? null : signIn();
   home();
   if (problem) toast('Scores are not available right now. You can still practise.');
   await joining;

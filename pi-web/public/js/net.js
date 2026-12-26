@@ -28,16 +28,19 @@ async function ask(method, path, body) {
 }
 
 // Pi sign-in works inside Pi Browser, or in Pi's sandbox, which shows the game in a frame.
+// Not every phone's Pi Browser says its own name, so this only tells when we are sure. The game asks Pi either way.
 const sandbox = /^https:\/\/sandbox\.minepi\.com(\/|$)/.test(document.referrer);
-const insidePi = Boolean(window.outbreakCall) || /PiBrowser/i.test(navigator.userAgent) || sandbox;
+const surelyPi = Boolean(window.outbreakCall) || /PiBrowser/i.test(navigator.userAgent) || sandbox;
 let ready = null;
 const startPi = () => (ready ||= (async () => {
   if (!window.Pi) throw new Error('Pi did not load. Check your signal and reopen the game.');
   await window.Pi.init({ version: '2.0', sandbox });
-})());
+})().catch((error) => { ready = null; throw error; })); // a failed start must not block the next try
 
 export const net = {
-  insidePi,
+  surelyPi,
+  // what a player can read out or photograph when Pi stays silent; nothing private in it
+  report: () => [`Pi tools: ${window.Pi ? 'loaded' : 'missing'}`, `Frame: ${window.parent === window ? 'no' : 'yes'}`, `Browser: ${navigator.userAgent}`],
   get signedIn() { return Boolean(token); },
   tonight: () => ask('GET', 'tonight'),
   startRun: () => ask('POST', 'run/start', {}),
@@ -98,7 +101,7 @@ export const net = {
   },
 
   async share(title, text) {
-    if (insidePi && window.Pi?.openShareDialog) return void window.Pi.openShareDialog(title, text);
+    if ((surelyPi || token) && window.Pi?.openShareDialog) return void window.Pi.openShareDialog(title, text);
     if (navigator.share) return void (await navigator.share({ title, text }).catch(() => {}));
     await navigator.clipboard.writeText(text);
     return 'copied';
