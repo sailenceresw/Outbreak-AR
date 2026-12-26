@@ -157,6 +157,7 @@ const ENDINGS = {
     ],
   },
 };
+for (const [id, ending] of Object.entries(ENDINGS)) ending.id = id.startsWith('feet') ? 'feet' : id;
 export const ENDING_NAMES = [...new Set(Object.values(ENDINGS).map((e) => e.name))];
 
 export function endingOf({ halden, blood, dinesh, suraj, mira }) {

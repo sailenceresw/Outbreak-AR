@@ -264,7 +264,54 @@ def tape():
     save('tape', c, t.noise(60, 60, 4, 2) * 0.3, 0.003, 256, 256, 80)
 
 
+def plaster():  # painted walls, rubbed and hairline-cracked
+    t = Tile(512)
+    trowel, fine = t.noise(5, 5, 1, 6), t.noise(110, 110, 2, 2)
+    line = cracks(t, 7, 9, 0.007, 0.56)
+    c = tint(0.68 + trowel * 0.2 + fine * 0.05, (1, 0.985, 0.96))
+    bare = ease(0.77, 0.79, t.noise(6, 6, 4, 5))
+    c = over(c, (0.5, 0.46, 0.4), bare * 0.7)
+    c = over(c, (0.2, 0.18, 0.16), line * 0.6)
+    save('plaster', c, trowel * 0.9 + fine * 0.12 - bare * 0.25 - line * 0.6, 0.004, 512, 256, 80)
+
+
+def floor():  # boards, six to the metre and a bit
+    t = Tile(512)
+    row = np.floor(t.x * 6).astype(int)
+    b = (t.x * 6) % 1
+    own = np.random.default_rng(2).random(6)[row]
+    end = ease(0.0, 0.006, np.abs(((t.y + own * 3.7) % 1) - 0.5) - 0.0)
+    gap = ease(0, 0.045, b) * ease(1, 0.955, b) * end
+    fibre = t.noise(120, 4, 3, 4, 0)
+    worn = t.noise(3, 3, 5, 5)
+    c = tint(0.34 + own * 0.16 + fibre * 0.2 + worn * 0.12, (0.95, 0.72, 0.52))
+    c = c * (0.2 + 0.8 * gap)[..., None]
+    save('floor', c, gap * 0.9 + fibre * 0.25, 0.005, 512, 256, 80)
+
+
+def tile():  # square floor tiles, some chipped
+    t = Tile(512)
+    bx, by = (t.x * 4) % 1, (t.y * 4) % 1
+    pick = np.random.default_rng(7).random((4, 4))[np.floor(t.y * 4).astype(int), np.floor(t.x * 4).astype(int)]
+    rim = np.minimum(np.minimum(bx, 1 - bx), np.minimum(by, 1 - by)) + (t.noise(50, 50, 3, 3) - 0.5) * 0.02
+    face = ease(0.018, 0.035, rim)
+    smear = t.noise(4, 4, 5, 6)
+    c = tint(0.55 + pick * 0.12 + smear * 0.2, (1, 0.99, 0.95))
+    c = over(c, (0.25, 0.23, 0.2), ease(0.6, 0.75, smear) * 0.45)
+    c = over(c, (0.13, 0.12, 0.1), 1 - face)
+    save('tile', c, face * 1.1 + smear * 0.1, 0.005, 512, 256, 80)
+
+
+def cloth():
+    t = Tile(256)
+    weave = 0.5 + 0.25 * np.sin(t.x * np.pi * 2 * 64) + 0.25 * np.sin(t.y * np.pi * 2 * 64)
+    fold = t.noise(4, 4, 1, 5)
+    c = tint(0.62 + weave * 0.16 + fold * 0.22, (1, 1, 1))
+    c = over(c, (0.2, 0.16, 0.12), ease(0.62, 0.75, t.noise(5, 5, 3, 4)) * 0.4)
+    save('cloth', c, fold * 2.6 + weave * 0.12, 0.012, 256, 256, 80)
+
+
 if __name__ == '__main__':
-    for paint_one in (asphalt, stone, siding, brick, roof, wood, paint, grass, metal, bark, door, tape):
+    for paint_one in (asphalt, stone, siding, brick, roof, wood, paint, grass, metal, bark, door, tape, plaster, floor, tile, cloth):
         paint_one()
         print(paint_one.__name__)

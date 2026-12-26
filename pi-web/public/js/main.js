@@ -4,7 +4,8 @@ import { FINISHES } from './gun.js';
 import { createStage } from './night.js';
 import { net } from './net.js';
 import { sound } from './sound.js';
-import { MEDALS, TORCHES, addNight, goalsFor, readRecord, twistOf } from './extras.js';
+import { ENDING_SHOTS, OPENING } from './scenes.js';
+import { KEEPSAKES, MEDALS, TORCHES, addKeepsake, addNight, goalsFor, readRecord, twistOf } from './extras.js';
 import { CHAPTERS, ENDING_NAMES, PROLOGUE, advance, beatFor, finished, newStory, readStory, waiting } from './story.js';
 
 const $ = (id) => document.getElementById(id);
@@ -107,7 +108,8 @@ const hud = {
   },
   grenades(left) { $('grenades').textContent = left; $('grenade').classList.toggle('none', !left); },
   // the camera picture, shown only while the night is played in the player's room
-  room(on) { $('room').hidden = $('shade').hidden = !on; },
+  // it stays on the page when out of sight, because a phone stops a video that is taken away
+  room(on) { document.body.classList.toggle('inroom', on); $('shade').hidden = !on; },
   beam(aim, out) { $('shade').classList.toggle('out', out); $('shade').style.setProperty('--x', `${50 + aim.x * 34}%`); $('shade').style.setProperty('--y', `${50 - aim.y * 30}%`); },
   fighting(on) { document.querySelector('.bottom').classList.toggle('on', on); if (!on) this.sides(0, 0); },
   sides(left, right) { $('left').style.opacity = left; $('right').style.opacity = right; },
@@ -151,6 +153,12 @@ const hud = {
     try { await until(() => answer !== null); } finally { this.ask(null); document.body.classList.remove('choosing'); }
     return answer;
   },
+  // ---------- scenes ----------
+  scene(on) { document.body.classList.toggle('scene', on); $('film').hidden = !on || playing; },
+  caption(words) { const p = $('film').firstElementChild; p.textContent = words; p.classList.remove('on'); void p.offsetWidth; if (words) p.classList.add('on'); },
+  call(who) { $('call').hidden = !who; if (who) $('call').firstElementChild.textContent = who; },
+  searching(part) { $('act').classList.toggle('busy', part !== null); $('act').style.setProperty('--part', part ?? 0); },
+  found(thing) { this.line(thing.name, thing.words, 5); },
   // ---------- on foot ----------
   walking(on) {
     document.body.classList.toggle('walking', on);
@@ -212,6 +220,9 @@ function showGoals() {
     goalList(tonight.night),
     el('h2', { style: 'margin-top:26px' }, `Medals, ${have} of ${MEDALS.length}`),
     el('ul', { className: 'goals' }, MEDALS.map((m) => el('li', { className: record.medals.includes(m.id) ? 'met' : '' }, el('i'), el('div', {}, el('b', {}, m.name), el('span', {}, m.about))))),
+    el('h2', { style: 'margin-top:26px' }, `What people left, ${record.keeps.length} of ${KEEPSAKES.length}`),
+    el('p', {}, record.keeps.length ? 'You found these in the houses.' : 'Go into the houses on the street and search. Some things are worth keeping.'),
+    record.keeps.length > 0 && el('ul', {}, KEEPSAKES.filter((k) => record.keeps.includes(k.id)).map((k) => el('li', {}, el('div', {}, el('b', {}, k.name), el('span', {}, k.words))))),
     el('h2', { style: 'margin-top:26px' }, 'Torch'),
     el('p', {}, 'Medals bring new lights. They change the colour and nothing else.'),
     el('ul', {}, Object.entries(TORCHES).map(([id, t]) => {
@@ -236,6 +247,13 @@ const teller = (night) => ({
     const never = !remembered.get('walked');
     remembered.set('walked', '1');
     return never;
+  },
+  kept: () => record.keeps,
+  keep(id) {
+    const { record: next, medals } = addKeepsake(record, id);
+    record = next;
+    remembered.set('record', JSON.stringify(record));
+    if (medals.length) toast(`New medal: ${medals.map((m) => m.name).join(', ')}`);
   },
   tell(choice) {
     // in the preview there is no waiting for tomorrow
@@ -264,29 +282,30 @@ async function wander(button) {
   home();
 }
 
-function showEnding(ending, then) {
+async function showEnding(ending, then) {
   let over = false;
   hud.black(false);
   sound.dawn();
+  await watch(ENDING_SHOTS[ending.id], ending.lines);
   sheet(
     el('p', { className: 'quiet', style: 'margin-top:12vh' }, `Ending ${story.endings.length} of ${ENDING_NAMES.length}`),
     el('h2', {}, ending.name),
     ...ending.lines.map((line) => el('p', { className: 'tale' }, line)),
-    foot(el('button', { className: 'slab', onclick: () => { over = true; sound.hush(); then(); } }, 'Go on')));
-  void (async () => {
-    for (const line of ending.lines) {
-      const said = over ? 0 : await sound.say('', line);
-      if (!said) return;
-      await new Promise((resolve) => setTimeout(resolve, said * 1000 + 500));
-    }
-  })();
+    foot(el('button', { className: 'slab', onclick: () => { if (!over) { over = true; then(); } } }, 'Go on')));
+}
+// a scene with the screens out of the way
+async function watch(shots, lines) {
+  $('sheet').hidden = $('screen').hidden = true;
+  document.body.classList.remove('home');
+  document.body.classList.add('watching');
+  try { await stage.show(shots, lines); } catch (error) { console.error(error); } finally { document.body.classList.remove('watching'); }
 }
 
 function showStory() {
   const at = beatChapter();
   sheet(back(), el('h2', {}, 'Three Knocks'),
     el('p', {}, 'The story is outside. Go out between the hours, or walk the street, and find what it needs. A new chapter opens every night.'),
-    el('button', { className: 'plain', style: 'text-align:left', onclick: async () => { sound.wake(); await prologue(); showStory(); } }, el('u', {}, 'Hear the beginning')),
+    el('button', { className: 'plain', style: 'text-align:left', onclick: async (e) => { if (await ready(e.currentTarget)) { await watch(OPENING, PROLOGUE); hud.room(stage.room.on); document.body.classList.add('home'); showStory(); } } }, el('u', {}, 'Watch the beginning')),
     el('ul', {}, CHAPTERS.map((name, i) => el('li', { className: i === at ? 'me' : '' },
       el('div', {}, el('b', {}, i <= at ? `${i + 1}. ${name}` : `${i + 1}. Not yet`), el('span', {}, i < at ? 'Told' : i === at ? (waiting(story, tonight.night) ? 'Tomorrow night' : 'Tonight') : ''))))),
     el('p', { className: 'quiet', style: 'margin-top:16px' }, story.endings.length ? `Endings found: ${story.endings.join(', ')}. There are ${ENDING_NAMES.length}.` : `There are ${ENDING_NAMES.length} endings. What you choose decides who is at the door. The story is kept on this phone.`),
@@ -313,8 +332,8 @@ function home() {
           : `Tonight is done. ${me.streak} in a row.`;
   const toll = fallen ? `${people(fallen)} ${fallen === 1 ? 'is' : 'are'} out there. ${cured ? `${cured} brought back.` : 'Nobody has been brought back yet.'}` : 'Nobody has fallen yet tonight.';
   const storyFirst = Boolean(beatFor(story, window.outbreakCall ? -2 : tonight.night));
-  const inOrder = (walkButton) => (storyFirst ? [walkButton('slab'), nightButton('slab dim')] : [nightButton('slab'), walkButton('slab dim')]);
-  const nightButton = (look) => el('button', { className: look, id: 'play', onclick: (e) => begin(e.currentTarget) }, me?.counts ? 'Hold the door' : 'Practise the night', el('small', {}, status));
+  const inOrder = (walkButton) => (storyFirst && !stage.room.on ? [walkButton('slab'), nightButton('slab dim')] : [nightButton('slab'), walkButton('slab dim')]);
+  const nightButton = (look) => el('button', { className: look, id: 'play', onclick: (e) => begin(e.currentTarget) }, stage.room.on ? 'Fight in my room' : me?.counts ? 'Hold the door' : 'Practise the night', el('small', {}, stage.room.on ? 'Through your camera. ' + status : status));
   $('screen').replaceChildren(el('div', { id: 'title' },
     el('img', { src: '/img/title.webp', alt: 'Outbreak', width: 900, height: 253 }),
     el('div', { className: 'under' },
@@ -324,7 +343,7 @@ function home() {
       el('button', { className: 'plain twist', onclick: showGoals }, el('u', {}, `${twistOf(tonight.night).name}. Goals ${goalsFor(tonight.night).filter(metOn(tonight.night)).length} of 3`)),
       el('div', { className: 'where' }, [['The street', false], ['My room', true]].map(([label, inRoom]) => el('button', { 'aria-pressed': stage.room.on === inRoom, onclick: (e) => choosePlace(inRoom, e.currentTarget) }, label))),
       // whichever has something new tonight comes first
-      ...inOrder((look) => el('button', { className: look, id: 'walk', onclick: (e) => wander(e.currentTarget) }, storyFirst ? (story.beat ? 'Go on with the story' : 'Begin the story') : 'Walk the street', el('small', {}, chapterLine()))),
+      ...inOrder((look) => el('button', { className: look, id: 'walk', onclick: (e) => wander(e.currentTarget) }, storyFirst ? (story.beat ? 'Go on with the story' : 'Begin the story') : 'Walk the street', el('small', {}, stage.room.on ? 'This part is out on the 3D street' : chapterLine()))),
       !me && !signing && el('button', { className: 'plain', onclick: (e) => signIn(e.currentTarget) }, el('u', {}, net.insidePi ? 'Sign in with Pi' : 'Play it for real in Pi Browser')),
       el('div', { className: 'row' },
         el('button', { onclick: showStory }, el('u', {}, 'Story')),
@@ -338,7 +357,15 @@ function home() {
 async function choosePlace(inRoom, button) {
   if (inRoom) await attempt(button, () => stage.room.start());
   else stage.room.stop();
-  home();
+  enter();
+  if (!stage.room.on) return;
+  // allowed, but no picture: say so instead of leaving a black screen
+  setTimeout(() => {
+    if (!stage.room.on || stage.room.picture) return;
+    stage.room.stop();
+    if (!playing) enter();
+    toast('Your camera is on but sends no picture. Close other apps that use it and try again.');
+  }, 6000);
 }
 
 // a Pi name belongs to its owner, so other players see it only after a clear yes
@@ -391,40 +418,15 @@ async function ready(button) {
   }
 }
 
-// the first time, the story opens while the rest is still on its way
+// the first time, the story opens with its scenes
 async function setOut(button) {
-  if (remembered.get('told')) return ready(button);
-  sound.wake();
-  const loading = ready(null);
-  await prologue();
+  if (!(await ready(button))) return false;
+  if (remembered.get('told')) return true;
+  starting = true;
+  try { await watch(OPENING, PROLOGUE); } finally { starting = false; }
   remembered.set('told', '1');
-  if (await Promise.race([loading, new Promise((resolve) => setTimeout(resolve, 60, 'slow'))]) === 'slow') {
-    const wait = el('h2', { style: 'margin-top:36vh;text-align:center' }, 'Getting ready');
-    sheet(wait);
-  }
-  const good = await loading;
-  if (good) closeSheet(); else home();
-  return good;
-}
-
-function prologue() {
-  return new Promise((resolve) => {
-    let over = false, timer;
-    const end = () => { if (over) return; over = true; clearTimeout(timer); sound.hush(); resolve(); };
-    const page = el('div', { className: 'telling' });
-    sheet(page, foot(el('button', { className: 'slab dim', onclick: end }, 'Skip')));
-    sound.music(true);
-    sound.ready(PROLOGUE.map((words) => ['', words]));
-    const tell = async (i) => {
-      if (over) return;
-      if (i === PROLOGUE.length) return void end();
-      const said = await sound.say('', PROLOGUE[i]);
-      if (over) return;
-      page.append(el('p', { className: 'tale' }, PROLOGUE[i]));
-      timer = setTimeout(tell, 1000 * (said ? said + 0.5 : 1.6 + PROLOGUE[i].length * 0.05), i + 1);
-    };
-    void tell(0);
-  });
+  $('screen').hidden = false;
+  return true;
 }
 
 async function begin(button) {
@@ -464,7 +466,7 @@ async function begin(button) {
   record = ended.won.record;
   remembered.set('record', JSON.stringify(record));
   const onward = () => (start.run && !result.survived ? chooseWords(ended, start) : finish(ended, start, 0));
-  if (ending) showEnding(ending, onward);
+  if (ending) await showEnding(ending, onward);
   else await onward();
 }
 
@@ -674,6 +676,7 @@ function pause() {
 // ---------- opening ----------
 // a phone only lets sound start inside a touch, and may stop it again after a call: every touch asks
 for (const kind of ['pointerup', 'touchend', 'click']) addEventListener(kind, () => { if (!document.hidden && $('sheet').querySelector('.paused') === null) { sound.wake(); if (document.body.classList.contains('home')) sound.music(true); } }, { capture: true, passive: true });
+$('film').lastElementChild.addEventListener('click', () => stage.skip());
 $('pause').addEventListener('click', pause);
 $('act').addEventListener('click', () => hud.press());
 $('reload').addEventListener('click', () => stage.startReload());

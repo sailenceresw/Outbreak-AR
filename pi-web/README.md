@@ -22,6 +22,8 @@ The names in these pictures are made up, and the room is a stand-in for a phone 
 - After each of the first four hours you take one of three finds: a longer magazine, boards for the door, barbed wire and so on. Everybody is offered the same ones.
 - Each night has a twist, such as a power cut or a hard frost, and three goals. Goals earn medals, and medals unlock torch colours. All of it is free and kept on the phone.
 - Three headshots in a row fill the magazine.
+- Seven houses on the street open, with a home, a shop or a clinic behind the door. Search the furniture for bandages, grenades, boards and sixteen keepsakes.
+- The story opens, turns and ends in scenes played by the game's own characters. Callers show their face, and mouths move with the voices.
 - Three times a night somebody knocks. The living knock three times and you can see their breath. The dead miscount, or stand there without breathing. Open, or stay silent.
 - After the third hour the lights go out and something listens. The way through is to take your hands off the screen.
 - If you fall, you walk through other players' games that night as one of the dead, with your Pi username and last words over your head.

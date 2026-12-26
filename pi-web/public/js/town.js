@@ -32,11 +32,30 @@ round(1.35, -5.55, 0.14);
 // your own porch: you leave it over the rail and come back the same way
 round(0, 0, 1.75);
 
+// the doors that open: where they are, which way you face coming out, and what is behind them
+export const DOORS = [
+  { x: -11.26, z: -13.83, out: 0.62, room: 'home' }, { x: -7.68, z: -17.15, out: 0.22, room: 'store' }, { x: -0.96, z: -18.09, out: -0.03, room: 'home' },
+  { x: 9.05, z: -16.67, out: -0.3, room: 'ward' }, { x: 12.31, z: -13.46, out: -0.7, room: 'store' }, { x: -17.22, z: -0.59, out: 2.94, room: 'ward' }, { x: 19.73, z: -0.9, out: 3.34, room: 'home' },
+];
+// what can be searched without opening a front door
+export const OUTSIDE = [
+  ['the medicine cabinet', -12.1, 4.55, 1.2], ['the drawers under the bed', -8.4, 2.9, 0.5], ['the bookshelf', 12.7, 3.1, 1.2],
+  ['the wreck', 5.4, -8.6, 0.8], ['the car boot', -10.4, -11.6, 0.8], ['the bins', -7.6, -8.7, 0.8], ['the bus', 13.2, -8.6, 1],
+];
+let indoorsNow = null;
+export function enterRoom(room) {
+  indoorsNow = room && {
+    wide: room.wide / 2, deep: room.deep / 2,
+    solid: room.solid.map(([x, z, w, d, low]) => ({ x, z, s: 0, c: 1, w: w / 2, d: d / 2, low: Boolean(low) })),
+  };
+}
+export const reach = () => (indoorsNow ? { left: -indoorsNow.wide, right: indoorsNow.wide, far: -indoorsNow.deep, near: indoorsNow.deep } : { left: -21, right: 22, far: -18, near: -3 });
+
 const EDGE = { left: -22.8, right: 23.7, far: -20, near: 8 };
 
 // moves a point out of everything it is inside of, so feet slide along walls
 export function slide(p, r) {
-  for (const b of SOLID) {
+  for (const b of indoorsNow?.solid || SOLID) {
     const dx = p.x - b.x, dz = p.z - b.z, lx = dx * b.c - dz * b.s, lz = dx * b.s + dz * b.c;
     const ox = b.w + r - Math.abs(lx), oz = b.d + r - Math.abs(lz);
     if (ox <= 0 || oz <= 0) continue;
@@ -44,18 +63,19 @@ export function slide(p, r) {
     p.x += mx * b.c + mz * b.s;
     p.z += -mx * b.s + mz * b.c;
   }
-  for (const c of ROUND) {
+  for (const c of indoorsNow ? [] : ROUND) {
     const dx = p.x - c.x, dz = p.z - c.z, away = Math.hypot(dx, dz) || 0.001, over = c.r + r - away;
     if (over > 0) {
       p.x += (dx / away) * over;
       p.z += (dz / away) * over;
     }
   }
-  p.x = Math.max(EDGE.left, Math.min(EDGE.right, p.x));
-  p.z = Math.max(EDGE.far, Math.min(EDGE.near, p.z));
+  const e = indoorsNow ? reach() : EDGE;
+  p.x = Math.max(e.left, Math.min(e.right, p.x));
+  p.z = Math.max(e.far, Math.min(e.near, p.z));
   return p;
 }
-const inside = (x, z) => SOLID.some((b) => !b.low && Math.abs((x - b.x) * b.c - (z - b.z) * b.s) < b.w && Math.abs((x - b.x) * b.s + (z - b.z) * b.c) < b.d);
+const inside = (x, z) => (indoorsNow?.solid || SOLID).some((b) => !b.low && Math.abs((x - b.x) * b.c - (z - b.z) * b.s) < b.w && Math.abs((x - b.x) * b.s + (z - b.z) * b.c) < b.d);
 export function clear(a, b) {
   const steps = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 0.15);
   for (let i = 1; i < steps; i++) if (inside(a.x + ((b.x - a.x) * i) / steps, a.z + ((b.z - a.z) * i) / steps)) return false;
@@ -65,8 +85,8 @@ export const isFree = (p, r = 0.3) => {
   const q = slide({ x: p.x, z: p.z }, r);
   return Math.hypot(q.x - p.x, q.z - p.z) < 0.01;
 };
-export const indoors = (p) => p.z > -0.8 && p.z < 5.6 && Math.abs(Math.abs(p.x) - 10.5) < 3.1;
-export const ground = (p) => (indoors(p) ? 0.12 : p.z < -7.4 && p.z > -14.6 ? 0 : 0.1);
+export const indoors = (p) => Boolean(indoorsNow) || (p.z > -0.8 && p.z < 5.6 && Math.abs(Math.abs(p.x) - 10.5) < 3.1);
+export const ground = (p) => (indoorsNow ? 0 : indoors(p) ? 0.12 : p.z < -7.4 && p.z > -14.6 ? 0 : 0.1);
 
 // where the dead come from, and where small useful things lie
 export const ARRIVE = [[-21.5, -13.8], [-16.6, -7], [-5.5, 7], [5.5, 7], [13.2, -18.6], [3, -18.4], [-3, -17.8], [21.8, -13.6], [-9.5, -17.4], [15.4, -1.2], [-15.6, -1.4], [21.5, -2.5]].map(([x, z]) => ({ x, z }));

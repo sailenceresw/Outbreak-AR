@@ -38,6 +38,11 @@ const WALL = `
   diffuseColor.rgb *= 1. - .6 * smoothstep(.52, .82, run) * (.35 + .65 * broad);
   float foot = smoothstep(1.5, .1, vAt.y + (sNoise(vec2(along * 2.3, 1.)) - .5) * .9);
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.045, .04, .03), foot * .62);`;
+const INNER = `
+  float side = vAt.x + vAt.z * 1.03;
+  float damp = sNoise(vec2(side * .7, vAt.y * .8 + 4.)) * .6 + sNoise(vec2(side * 2.9, vAt.y * 1.7)) * .4;
+  diffuseColor.rgb *= mix(1.08, .5, smoothstep(.5, .8, damp));
+  diffuseColor.rgb *= mix(.55, 1., smoothstep(.0, .7, vAt.y + sNoise(vec2(side * 3., 2.)) * .3));`;
 const GROUND = `
   float lie = sNoise(vAt.xz * .33 + 4.) * .62 + sNoise(vAt.xz * 1.1) * .27 + sNoise(vAt.xz * 4.7) * .11;
   float pool = smoothstep(.60 - wetness * .16, .71 - wetness * .13, lie) * poolDepth;
@@ -61,6 +66,7 @@ export function weathered(material, kind, { depth = 1 } = {}) {
       .replace('#include <fog_vertex>', '#include <fog_vertex>\nvAt = (modelMatrix * vec4(transformed, 1.)).xyz;');
     let f = shader.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vAt; uniform float wetness, poolDepth;${NOISE}`);
     if (kind === 'wall') f = f.replace('#include <map_fragment>', `#include <map_fragment>${WALL}`);
+    if (kind === 'inner') f = f.replace('#include <map_fragment>', `#include <map_fragment>${INNER}`);
     if (kind === 'car') f = f.replace('#include <map_fragment>', `#include <map_fragment>${CAR}`);
     if (kind === 'ground') {
       f = f

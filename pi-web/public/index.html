@@ -20,7 +20,7 @@
   <script type="module" src="/js/main.js" onerror="document.getElementById('wait').textContent = 'The game did not arrive. Check your signal, then close and open it again.'"></script>
 </head>
 <body class="opening">
-  <video id="room" playsinline muted hidden></video>
+  <video id="room" playsinline muted autoplay disablepictureinpicture></video>
   <div id="shade" aria-hidden="true" hidden></div>
   <canvas id="scene" aria-label="The street outside your door"></canvas>
   <div id="lens" aria-hidden="true"></div>
@@ -41,6 +41,7 @@
     <div id="card"></div>
     <div id="way" hidden><b id="goal"></b><span><i id="point"></i><span id="metres"></span></span></div>
     <i id="stick"><b></b></i>
+    <div id="call" hidden><b></b></div>
     <button id="act" class="slab" hidden></button>
     <div id="ask" hidden>
       <i class="clock"><b></b></i>
@@ -54,6 +55,7 @@
     </div>
   </div>
 
+  <div id="film" hidden><p aria-live="polite"></p><button>Skip</button></div>
   <main id="screen"></main>
   <div id="sheet" hidden></div>
   <p id="toast" role="status"></p>

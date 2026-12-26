@@ -81,6 +81,7 @@ export const MEDALS = [
   { id: 'boss', name: 'Patient Zero', about: 'Put down Dinesh Karki', met: (s) => s.boss >= 1 },
   { id: 'knocks', name: 'Good neighbour', about: 'Answer ten knocks right', met: (s) => s.knocks >= 10 },
   { id: 'goals', name: 'Word kept', about: 'Meet ten goals', met: (s) => s.goals >= 10 },
+  { id: 'keeps', name: 'Remembered', about: 'Find eight things people left', met: (s) => s.keeps.length >= 8 },
   { id: 'whole', name: 'Not a scratch', about: 'Reach 3 AM without a bite', met: (s) => s.whole >= 1 },
 ];
 export const TORCHES = {
@@ -91,7 +92,36 @@ export const TORCHES = {
   red: { name: 'Emergency red', colour: '#ff8f7a', medals: 8 },
 };
 
-const EMPTY = { nights: 0, dawns: 0, kills: 0, heads: 0, chain: 0, boss: 0, knocks: 0, goals: 0, whole: 0, night: 0, met: [], medals: [] };
+// ---------- what people left behind ----------
+export const KEEPSAKES = [
+  { id: 'ticket', name: 'Two cinema tickets', words: 'For the night after. Row F.' },
+  { id: 'tooth', name: 'A milk tooth in a matchbox', words: '“For the fairy. DO NOT FORGET, Papa.”' },
+  { id: 'list', name: 'A shopping list', words: 'Rice, soap, candles. Then, in another hand: a lock.' },
+  { id: 'photo', name: 'A class photograph', words: 'Thirteen children. Somebody has circled two of them.' },
+  { id: 'form', name: 'A Halden consent form', words: 'Signed, but the name has been scratched out.' },
+  { id: 'cassette', name: 'A cassette', words: '“Wedding. Side B is just your uncle.”' },
+  { id: 'key', name: 'A key to nothing', words: 'It fits no door on this street. You tried them all.' },
+  { id: 'letter', name: 'A letter, not sent', words: '“I was angry about the money. I am not now.”' },
+  { id: 'whistle', name: 'A referee’s whistle', words: 'Still on its cord. Nobody dares to blow it.' },
+  { id: 'recipe', name: 'A recipe for dal', words: '“Hari likes it burnt. I pretend it is an accident.”' },
+  { id: 'medal', name: 'A swimming medal', words: 'Second place. Engraved on the back: first, to me.' },
+  { id: 'glasses', name: 'Reading glasses', words: 'One lens is cracked from the inside of the case.' },
+  { id: 'drawing', name: 'A child’s drawing', words: 'Your house. You are at the door, and you are smiling.' },
+  { id: 'tag', name: 'A hospital wristband', words: 'Trial 8. There were only meant to be seven.' },
+  { id: 'watch', name: 'A stopped watch', words: 'Twelve minutes past three.' },
+  { id: 'seed', name: 'Marigold seeds', words: '“Plant after the rain.” It has rained for a week.' },
+];
+// r: a number from 0 to 1. bring: whether there is a door to take boards home to
+export function searchResult(r, found, bring) {
+  const left = KEEPSAKES.filter((k) => !found.includes(k.id));
+  if (r < 0.26 && left.length) return { kind: 'keepsake', keepsake: left[Math.floor((r / 0.26) * left.length)] };
+  if (r < 0.46) return { kind: 'bandage' };
+  if (r < 0.55) return { kind: 'grenade' };
+  if (r < 0.7 && bring) return { kind: 'boards' };
+  return { kind: 'nothing' };
+}
+
+const EMPTY = { nights: 0, dawns: 0, kills: 0, heads: 0, chain: 0, boss: 0, knocks: 0, goals: 0, whole: 0, night: 0, met: [], medals: [], keeps: [] };
 // a damaged or old record falls back to an empty one, piece by piece
 export function readRecord(text) {
   let kept = null;
@@ -118,7 +148,15 @@ export function addNight(before, night, result, facts) {
   record.goals += goals.length;
   record.chain = Math.max(record.chain, facts.chain);
   record.whole += result.hour >= 3 && !facts.bitten ? 1 : 0;
+  return withMedals(record, goals);
+}
+function withMedals(record, goals = []) {
   const medals = MEDALS.filter((m) => !record.medals.includes(m.id) && m.met(record));
   record.medals.push(...medals.map((m) => m.id));
   return { record, goals, medals };
+}
+export function addKeepsake(before, id) {
+  const record = structuredClone(before);
+  if (KEEPSAKES.some((k) => k.id === id) && !record.keeps.includes(id)) record.keeps.push(id);
+  return withMedals(record);
 }

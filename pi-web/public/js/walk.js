@@ -4,7 +4,11 @@ import { FINISH } from './surface.js';
 import * as THREE from 'three';
 import { Body } from './models.js';
 import { sound } from './sound.js';
-import { ARRIVE, LOOT, clear, ground, indoors, isFree, slide } from './town.js';
+import { ARRIVE, DOORS, LOOT, OUTSIDE, clear, enterRoom, ground, indoors, isFree, reach, slide } from './town.js';
+import { ROOMS } from './rooms.js';
+import { searchResult } from './extras.js';
+import { canCall } from './film.js';
+import { chapterShot } from './scenes.js';
 
 const SPEED = 2.7,
   REACH = 1.15,
@@ -73,6 +77,101 @@ export function createWalk({ scene, camera, view, hud, night }) {
     on.items = on.items.filter((i) => i !== item);
   }
 
+  // ---------- doors, and what is behind them ----------
+  const LONG = 1.5;
+  function furnish() {
+    for (const [i, door] of DOORS.entries()) lay('door', door, () => void go(i).catch(() => {}), 'Go in', 1.3);
+    for (const [name, x, z, high] of OUTSIDE) spot(name, { x, z, high });
+  }
+  // something worth a look; each can be searched once in a walk
+  function spot(name, at) {
+    const id = `${on.room?.id ?? 'out'}:${name}:${at.x}`;
+    if (on.been[id]) return;
+    lay('sound', at, (item) => {
+      on.searching = { item, id, part: 0, from: { x: me.x, z: me.z } };
+      sound.rummage();
+    }, `Search ${name}`, 1.35);
+  }
+  function rummage(time) {
+    const s = on.searching;
+    s.part += time / LONG;
+    hud.searching(Math.min(1, s.part));
+    // walking off, or being bitten, stops it
+    if (between(me, s.from) > 0.45 || night.health() < (s.health ??= night.health())) {
+      on.searching = null;
+      return void hud.searching(null);
+    }
+    if (s.part < 1) return;
+    on.searching = null;
+    hud.searching(null);
+    on.been[s.id] = true;
+    lift(s.item);
+    const what = searchResult(Math.random(), on.kept?.() || [], on.boards);
+    if (what.kind === 'keepsake') {
+      sound.take();
+      on.keep?.(what.keepsake.id);
+      return void hud.found(what.keepsake);
+    }
+    if (what.kind === 'nothing') return void hud.line('', ['Nothing. Somebody was here first.', 'Dust, and a dead phone.', 'Nothing you can use.'][Math.floor(Math.random() * 3)], 1.8);
+    sound.take();
+    night.gain(what.kind);
+  }
+  async function go(i) {
+    const door = DOORS[i], mine = on, leaving = Boolean(on.room);
+    on.talking = true;
+    hud.act(null);
+    hud.dark(true);
+    sound.door();
+    await night.wait(0.42);
+    if (on !== mine) return;
+    // the light, the things on the floor and the dead all belong to one side of the door
+    for (const item of on.items) scene.remove(item.root);
+    night.clearDead();
+    if (leaving) {
+      on.room = null;
+      enterRoom(null);
+      night.inside(null);
+      on.items = on.outside;
+      for (const item of on.items) scene.add(item.root);
+      if (on.person) on.person.root.visible = true;
+      Object.assign(me, { x: door.x, z: door.z });
+      Object.assign(view, { yaw: door.out + Math.PI, toYaw: door.out + Math.PI, pitch: -0.05, toPitch: -0.05 });
+      on.nextDead = 0;
+      hud.goal(on.words);
+    } else {
+      const plan = ROOMS[door.room];
+      on.outside = on.items;
+      on.items = [];
+      on.room = { ...plan, name: door.room, id: i };
+      enterRoom(plan);
+      // some houses still have power
+      night.inside(door.room, i % 3 !== 1);
+      if (on.person) on.person.root.visible = false;
+      Object.assign(me, { x: 0, z: plan.deep / 2 - 0.75 });
+      Object.assign(view, { yaw: 0, toYaw: 0, pitch: -0.05, toPitch: -0.05 });
+      lay('door', { x: 0, z: plan.deep / 2 - 0.3 }, () => void go(i).catch(() => {}), 'Go out', 1.1);
+      for (const [name, x, z, high] of plan.search) spot(name, { x, z, high });
+      if (!on.been[`in${i}`]) {
+        on.been[`in${i}`] = true;
+        const count = i % 4 === 2 ? 0 : 1 + (Math.random() < 0.45 ? 1 : 0);
+        for (const [x, z] of [...plan.spawn].sort(() => Math.random() - 0.5).slice(0, count)) lurk(x, z);
+      }
+      hud.goal('Search the rooms');
+    }
+    me.y = ground(me) - 0.1;
+    await night.wait(0.15);
+    if (on !== mine) return;
+    on.talking = false;
+    hud.dark(false);
+  }
+  // one that has been in here since the first night
+  function lurk(x, z) {
+    const one = night.spawn('walker', on.fallen.length && Math.random() < 0.4 ? on.fallen.shift() : null);
+    Object.assign(one, { free: true, awake: false, calm: false, stare: 0, lost: 0, goal: { x, z }, bored: 0, seen: { x, z }, at: { x, z } });
+    slide(one.at, 0.28);
+    settle(one, Math.random() * 6);
+  }
+
   // ---------- the dead, on their own feet ----------
   function arrive(kind, calm = false) {
     const far = ARRIVE.filter((p) => between(p, me) > 9 && isFree(p));
@@ -138,7 +237,7 @@ export function createWalk({ scene, camera, view, hud, night }) {
       } else {
         // looks for something, never finds it
         if (!z.goal || between(z.at, z.goal) < 0.6 || now > z.bored) {
-          z.goal = { x: clamp(z.at.x + (Math.random() - 0.5) * 12, -21, 22), z: clamp(z.at.z + (Math.random() - 0.5) * 9, -18, -3) };
+          z.goal = { x: clamp(z.at.x + (Math.random() - 0.5) * 12, reach().left, reach().right), z: clamp(z.at.z + (Math.random() - 0.5) * 9, reach().far, reach().near) };
           z.bored = now + 9;
         }
         gait(z, 'wander');
@@ -248,7 +347,8 @@ export function createWalk({ scene, camera, view, hud, night }) {
       sound.bell();
       hud.line('', 'More are coming. Get back to your door.', 4);
     }
-    if (!on.calm && !on.hush && !on.talking && now > on.nextDead) {
+    if (on.searching) rummage(time);
+    if (!on.room && !on.calm && !on.hush && !on.talking && now > on.nextDead) {
       on.nextDead = now + (late ? 2.2 : 9);
       const there = night.dead().filter((z) => z.down < 0).length;
       if (there < (late ? 11 : on.crowd)) {
@@ -260,31 +360,32 @@ export function createWalk({ scene, camera, view, hud, night }) {
       item.light.rotation.y = Math.atan2(me.x - item.at.x, me.z - item.at.z);
       item.small.rotation.y = now * 0.7;
     }
+    if (on.person) on.person.jaw = on.voice === on.name ? sound.loud() * 0.24 : 0;
     on.person?.tick(time);
     // what the button does: the nearest thing you can reach, or your own door
     let best = null;
-    if (!on.talking) {
+    if (!on.talking && !on.searching) {
       for (const item of on.items) {
         const away = between(item.at, me);
         if (away < item.reach && (!best || item.first || (!best.item.first && away < best.away))) best = { away, item };
       }
     }
-    const atDoor = !best && !on.talking && on.left && between(me, DOORSTEP) < 1.5 && !on.calm;
-    const label = best ? best.item.label : atDoor ? 'Go inside' : null;
+    const atDoor = !best && !on.room && !on.searching && !on.talking && on.left && between(me, DOORSTEP) < 1.5 && !on.calm;
+    const label = on.searching ? 'Searching' : best ? best.item.label : atDoor ? 'Go inside' : null;
     if (label !== on.label || best?.item !== on.near) {
       on.label = label;
       on.near = best?.item;
-      hud.act(label, () => (best ? best.item.use(best.item) : (on.done = true)));
+      hud.act(label, () => (best ? best.item.use(best.item) : (on.done ||= label === 'Go inside')));
     }
-    const to = on.goal || (on.calm ? null : { ...DOORSTEP, name: 'Your door' });
+    const to = on.room ? { x: 0, z: on.room.deep / 2, name: 'Way out' } : on.goal || (on.calm ? null : { ...DOORSTEP, name: 'Your door' });
     if (to) hud.way(to.name, between(to, me), Math.atan2(to.x - me.x, -(to.z - me.z)) + view.yaw);
   }
 
   // Goes outside and comes back. Resolves when the player is at the door again, or down.
   // beat: this chapter's part of the story, or null. told(choice): called once, when it has been heard to the end.
-  async function out({ beat, bell = 75, chapter = 0, fallen = [], told, hint }) {
+  async function out({ beat, bell = 75, chapter = 0, fallen = [], told, hint, keep, kept, boards }) {
     const calm = Boolean(beat?.calm);
-    on = { items: [], fallen: [...fallen], time: 0, bell: calm ? 0 : bell, nextDead: 0, crowd: 4 + Math.min(3, chapter), kinds: ['walker', 'walker', 'walker', chapter > 0 ? 'runner' : 'walker', chapter > 1 ? 'crawler' : 'walker'], calm, hush: Boolean(beat?.hush), goal: null, talking: false, label: null };
+    on = { items: [], fallen: [...fallen], time: 0, bell: calm ? 0 : bell, nextDead: 0, crowd: 4 + Math.min(3, chapter), kinds: ['walker', 'walker', 'walker', chapter > 0 ? 'runner' : 'walker', chapter > 1 ? 'crawler' : 'walker'], calm, hush: Boolean(beat?.hush), goal: null, talking: false, label: null, room: null, searching: null, keep, kept, boards, been: {} };
     Object.assign(me, { ...DOORSTEP, y: 0 });
     stick.x = stick.y = 0;
     hud.walking(true);
@@ -309,26 +410,35 @@ export function createWalk({ scene, camera, view, hud, night }) {
         i % 2 ? 'Take the grenade' : 'Take the bandages',
       ),
     );
+    if (!calm) furnish();
     if (beat) sound.ready([...beat.call, ...beat.found, ...Object.values(beat.choice?.after || {}).flat()]);
     sound.music(true);
     if (beat?.opens) {
+      // the camera goes there first, so you know where you are going
+      on.talking = true;
+      night.film.begin(chapterShot(beat.at));
+      hud.scene(true);
+      hud.dark(false);
       hud.card(beat.chapter);
       sound.bell();
-      await night.wait(2.8);
+      await night.until(() => night.film.over);
+      night.film.end();
       hud.card(null);
+      hud.scene(false);
+      on.talking = false;
     }
     hud.dark(false);
-    const first = hint ? [['', 'Left thumb walks. Right thumb looks. Tap to shoot. Walk slowly and they won’t hear you.']] : [];
+    const first = hint ? [['', 'Left thumb walks. Right thumb looks. Tap to shoot. Walk slowly and they won’t hear you.'], ['', 'A light by a door means it opens. Go in, and search what you find.']] : [];
     if (beat) {
       const at = { ...(beat.who && beat.place === 'kitchen' ? { ...beat.at, x: -9.6, z: 2.6 } : beat.at), high: { kitchen: 0.8, desk: 0.82, van: 1.15 }[beat.place] };
       on.goal = at;
       if (beat.who) meet(beat, at);
       // things on tables stand a little further from your feet
       lay(beat.thing || 'sound', { ...at, z: at.z + (beat.who ? 0 : { kitchen: 0.55, desk: 0.7 }[beat.place] || 0) }, (item) => void hear(beat, item, told).catch(() => {}), beat.take, beat.who ? 2.4 : 1.9).first = true;
-      hud.goal(beat.goal);
+      hud.goal((on.words = beat.goal));
       void say([...first, ...beat.call]).catch(() => {});
     } else {
-      hud.goal('Look around');
+      hud.goal((on.words = 'Look around'));
       void say(first).catch(() => {});
     }
     await night.until(() => on.done || on.over || night.health() <= 0);
@@ -350,6 +460,7 @@ export function createWalk({ scene, camera, view, hud, night }) {
     body.root.rotation.y = Math.atan2(-at.x, -2 - at.z);
     scene.add(body.root);
     on.person = body;
+    on.name = beat.who === 'dinesh' ? 'Dinesh' : 'Kamala';
   }
 
   async function say(lines) {
@@ -364,6 +475,10 @@ export function createWalk({ scene, camera, view, hud, night }) {
         continue;
       }
       const [who, words] = line;
+      // somebody far away is a face on the phone
+      const far = canCall(who) && !(on.person && on.name === who);
+      night.call(far ? who : null);
+      on.voice = who;
       if (who) sound.radio();
       const said = await sound.say(who, words);
       if (on?.speech !== mine) return;
@@ -371,6 +486,7 @@ export function createWalk({ scene, camera, view, hud, night }) {
       hud.line(who, words, seconds);
       await night.wait(seconds + 0.25);
     }
+    if (on?.speech === mine) night.call(null);
   }
 
   // stands still and listens; the dead wait too, because nobody can read and run
@@ -386,18 +502,22 @@ export function createWalk({ scene, camera, view, hud, night }) {
     if (on.person) {
       turnTo(on.person);
       face(on.person.root.position.x, on.person.root.position.z);
+      await night.wait(0.5);
+      night.face(on.person);
     }
     await say(beat.found);
     let choice = null;
     if (beat.choice) {
       choice = await hud.choose(beat.choice.yes, beat.choice.no, (check) => night.until(check));
       if (beat.choice.shot === choice) {
+        night.face(null);
         night.fire();
         on.person?.play('death', { rate: 1.3 });
         await night.wait(1.6);
       }
       await say(beat.choice.after[choice]);
     }
+    night.face(null);
     const ending = told(choice);
     if (ending) {
       on.over = ending;
@@ -409,7 +529,7 @@ export function createWalk({ scene, camera, view, hud, night }) {
     }
     on.talking = false;
     on.hush = false;
-    hud.goal('Get back to your door');
+    hud.goal((on.words = 'Get back to your door'));
     if (beat.choice?.loud === choice) {
       hud.line('', 'They heard that. Run.', 3);
       for (let i = 0; i < 6; i++) {
@@ -430,6 +550,12 @@ export function createWalk({ scene, camera, view, hud, night }) {
 
   function clearUp() {
     sound.hush();
+    night.face(null);
+    night.call(null);
+    if (on?.room) {
+      enterRoom(null);
+      night.inside(null);
+    }
     if (on) {
       for (const item of on.items) scene.remove(item.root);
       if (on.person) {
@@ -457,11 +583,23 @@ export function createWalk({ scene, camera, view, hud, night }) {
     tick,
     roam,
     shotHeard,
+    // a wall stops a bullet
+    sees: (z) => clear(me, z.at),
     knockBack,
     clearUp,
     // for the tests
-    state: () => on && { x: me.x, z: me.z, goal: on.goal && { x: on.goal.x, z: on.goal.z }, label: on.label, talking: on.talking, items: on.items.length, indoors: indoors(me), time: on.time },
+    state: () => on && { x: me.x, z: me.z, goal: on.goal && { x: on.goal.x, z: on.goal.z }, label: on.label, talking: on.talking, items: on.items.length, room: on.room?.name, searching: on.searching?.part, spots: on.items.map((i) => [i.label, i.at.x, i.at.z]), indoors: indoors(me), time: on.time },
     indoors: () => indoors(me),
+    // how far the nearest wall is in the way you are looking, up to five metres
+    ahead() {
+      const p = { x: me.x, z: me.z };
+      for (let far = 0.3; far < 5; far += 0.3) {
+        p.x = me.x - Math.sin(view.yaw) * far;
+        p.z = me.z - Math.cos(view.yaw) * far;
+        if (!clear(me, p) || Math.abs(p.x) > reach().right || p.z < reach().far || p.z > Math.max(reach().near, 6)) return far;
+      }
+      return 5;
+    },
     to(x, z) {
       Object.assign(me, slide({ x, z }, 0.3));
       if (on?.person) apart(me, on.person.root.position, 1.15);

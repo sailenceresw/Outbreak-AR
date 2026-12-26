@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { dice } from './rules.js';
 import { picture, place } from './models.js';
+import { ROOMS } from './rooms.js';
 import { FINISH, reflections, weathered, wetness } from './surface.js';
 
 const SKIES = {
@@ -13,11 +14,11 @@ const SKIES = {
 };
 
 
-const ROUGH = { asphalt: 0.72, glass: 0.12, car: 0.32, metal: 0.45, stone: 0.85, paint: 0.7 };
+const ROUGH = { asphalt: 0.72, glass: 0.12, car: 0.32, metal: 0.45, stone: 0.85, paint: 0.7, gloss: 0.42 };
 const SOFT = { metal: [0.7, 0.7] };
 // what the weather has got at, and how
-const WEATHER = { siding: 'wall', brick: 'wall', paint: 'wall', door: 'wall', asphalt: 'ground', stone: 'ground', line: 'ground', car: 'car' };
-const PLAIN = { car: '#ffffff', rubber: '#0b0b0c', bulb: null, blink: null, tail: null, line: '#6f6c60', dim: null };
+const WEATHER = { siding: 'wall', brick: 'wall', paint: 'wall', door: 'wall', asphalt: 'ground', stone: 'ground', line: 'ground', car: 'car', plaster: 'inner' };
+const PLAIN = { car: '#ffffff', rubber: '#0b0b0c', gloss: '#e8e4da', bulb: null, blink: null, tail: null, line: '#6f6c60', dim: null };
 
 export async function buildWorld(scene, renderer) {
   const roll = dice(4242);
@@ -26,7 +27,7 @@ export async function buildWorld(scene, renderer) {
   const glow = { bulb: new THREE.MeshBasicMaterial({ color: '#ffd9a0' }), blink: new THREE.MeshBasicMaterial({ color: '#ff8a1e' }), tail: new THREE.MeshStandardMaterial({ color: '#2c0403', roughness: 0.18 }) };
   let rust = null;
   const bumps = [];
-  const build = (parts) => Promise.all(parts.map(async ({ name, geometry }) => {
+  const build = (parts, into = world) => Promise.all(parts.map(async ({ name, geometry }) => {
     let material = glow[name] || made[name];
     if (!material) {
       const lit = name === 'lit' || name === 'dim', bare = name in PLAIN && !lit;
@@ -43,7 +44,7 @@ export async function buildWorld(scene, renderer) {
     const m = new THREE.Mesh(geometry, material);
     m.receiveShadow = true;
     m.castShadow = !['asphalt', 'grass', 'stone', 'line', 'lit', 'dim'].includes(name);
-    world.add(m);
+    into.add(m);
   }));
   const made = {};
   await build(await place('street'));
@@ -157,7 +158,8 @@ export async function buildWorld(scene, renderer) {
   specks.frustumCulled = false;
   scene.add(specks);
 
-  const mirrors = {};
+  const mirrors = {}, rooms = {};
+  let within = null;
   let look = SKIES.fog, weather = 'fog', dawn = 0, flash = 0, nextFlash = 6, inRoom = false, daylight = 0.5;
   const api = {
     lampOn: true,
@@ -170,9 +172,29 @@ export async function buildWorld(scene, renderer) {
     // camera mode: the street steps aside, and light follows how bright the real room is (0 to 1)
     room(on) {
       inRoom = on;
+      within = null;
+      for (const r of Object.values(rooms)) r.visible = false;
+      lamp.position.set(...LAMP);
+      far.position.set(13.9, 5.6, -14.35);
       world.visible = sky.visible = specks.visible = !on;
       api.dress(weather);
     },
+    // behind a door: the street goes, the room comes, and its two lamps are the only light but yours
+    inside(name, lit = true) {
+      api.room(false);
+      if (!name) return;
+      within = { name, lit };
+      for (const [other, r] of Object.entries(rooms)) r.visible = other === name;
+      world.visible = sky.visible = rain.visible = false;
+      const [a, b] = ROOMS[name].lamps;
+      lamp.position.set(a[0], a[1] - 0.12, a[2]);
+      far.position.set(b[0], b[1] - 0.12, b[2]);
+      moonlight.intensity = 0;
+      fill.intensity = 0.16;
+      scene.fog.color.set('#0b0c0d');
+      scene.fog.density = 0.05;
+    },
+    get within() { return within?.name || null; },
     brightness(value) {
       daylight = value;
       if (inRoom) fill.intensity = 0.35 + value * 2.6;
@@ -201,6 +223,14 @@ export async function buildWorld(scene, renderer) {
       fill.intensity = inRoom ? 0.35 + daylight * 2.6 : 0.3 + amount * 1.5;
       if (inRoom) scene.fog.density = 0.004;
     },
+    rooms: () => Promise.all(Object.keys(ROOMS).map(async (name) => {
+      if (rooms[name]) return;
+      const group = (rooms[name] = new THREE.Group());
+      group.visible = within?.name === name;
+      scene.add(group);
+      await build(await place(`room-${name}`), group);
+      for (const m of group.children) m.castShadow = m.material !== made.plaster;
+    })),
     // the roughness of brick, wood and tar: worth having, not worth waiting for
     town: async () => {
       await build(await place('town'));
@@ -220,6 +250,17 @@ export async function buildWorld(scene, renderer) {
       const buzz = api.lampOn && !(Math.sin(time * 1.7) > 0.93 && Math.sin(time * 47) > -0.2) ? 1 : 0.06;
       lamp.intensity = 60 * buzz * (1 - dawn * 0.8);
       far.intensity = api.lampOn ? 40 * (1 - dawn * 0.8) : 0;
+      if (within) {
+        // one lamp holds, the other is on its way out
+        const weak = Math.sin(time * 2.3) > 0.2 && Math.sin(time * 31) > -0.5 ? 1 : 0.25;
+        lamp.intensity = within.lit ? 5.5 : 0;
+        far.intensity = within.lit ? 4.5 * weak : 0;
+        blink.intensity = 0;
+        scene.environmentIntensity = within.lit ? 0.35 : 0.16;
+        bulbGlow.color.set('#ffcf8a').multiplyScalar(within.lit ? 6 : 0.05);
+        specks.material.uniforms.time.value = time;
+        return false;
+      }
       cone.material.uniforms.strength.value = buzz * (1 - dawn);
       scene.environmentIntensity = inRoom ? 0.5 : api.lampOn ? 1 + dawn * 0.4 : 0.3;
       specks.material.uniforms.time.value = time;

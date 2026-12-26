@@ -10,6 +10,7 @@ import { FINISH } from './surface.js';
 import { SUPPLIES, TORCHES, finds, newFacts, newKit, take, twistOf } from './extras.js';
 import { sound } from './sound.js';
 import { createWalk } from './walk.js';
+import { createCall, createFilm } from './film.js';
 import { BEAT_COUNT, beatFor } from './story.js';
 
 const EYE_HEIGHT = 1.62,
@@ -20,7 +21,7 @@ const TURN_LIMIT = 1.12,
   NEAR = 1.5;
 // after these hours the street is quiet enough to go out
 const OUT_AFTER = [1, 3];
-const STREET_FILES = allFiles.filter((name) => /^(street\.bin|s-.*)$/.test(name) && !name.endsWith('-n.webp'));
+const STREET_FILES = allFiles.filter((name) => /^(street\.bin|s-.*)$/.test(name) && !name.endsWith('-n.webp') && !/^s-(plaster|floor|tile|cloth)\./.test(name));
 // the dead who wander behind the title: look, angle, distance
 const ON_TITLE = [
   [0, -0.24, 5.6],
@@ -89,7 +90,7 @@ export async function createStage(canvas, hud, progress) {
   async function bringEverything() {
     // the three on the title first, so the street isn't empty for long
     await loadCast(ON_TITLE.map(([look]) => LOOKS.walker[look]));
-    const [made, bomb, paint] = await Promise.all([buildGun(), mesh('grenade'), picture('grenade'), loadCast(everybody), world.detail(), world.town()]);
+    const [made, bomb, paint] = await Promise.all([buildGun(), mesh('grenade'), picture('grenade'), loadCast(everybody), world.town().then(world.rooms).then(world.detail)]);
     grenadeMesh = bomb;
     grenadeLook.map = paint;
     grenadeLook.needsUpdate = true;
@@ -139,6 +140,8 @@ export async function createStage(canvas, hud, progress) {
   scene.add(porchLight, porchLight.target);
   const blast = new THREE.PointLight('#ff9a48', 0, 26, 1.3);
   scene.add(blast);
+  const film = createFilm({ scene, view: camera, world, sound, key: porchLight, fill: blast });
+  const call = createCall({ renderer, sound });
 
   // blood, breath and dust share one pool of soft dots
   const DOTS = 260;
@@ -233,7 +236,7 @@ export async function createStage(canvas, hud, progress) {
   const pan = (x, z) => clamp(Math.sin(Math.atan2(x - walk.me.x, walk.me.z - z) + view.yaw) * 1.1, -1, 1);
   // in camera mode the phone itself turns the head, but nobody walks through their own walls: outside is always the street
   const phoneTurns = () => room.turning && mode !== 'out';
-  const armed = () => mode === 'fight' || (mode === 'out' && !walk.state()?.talking);
+  const armed = () => !film.on && mode === 'fight' || (mode === 'out' && !walk.state()?.talking);
 
   function clearDead() {
     for (const z of dead) remove(z.body);
@@ -452,7 +455,7 @@ export async function createStage(canvas, hud, progress) {
     ray.setFromCamera(aim, camera);
     let best = null;
     for (const z of dead) {
-      if (z.down >= 0 || z.calm) continue;
+      if (z.down >= 0 || z.calm || (z.free && !walk.sees(z))) continue;
       z.body.root.updateWorldMatrix(true, true);
       z.body.head.localToWorld(spot.copy(z.body.face).multiplyScalar(0.7));
       z.body.hips.localToWorld(chestAt.set(0, z.kind === 'crawler' ? 0 : -0.5, 0));
@@ -877,7 +880,24 @@ export async function createStage(canvas, hud, progress) {
         sound.shot();
         muzzle.intensity = 7;
       },
+      film,
+      call(who) {
+        call.show(who);
+        hud.call(call.on ? who : null);
+      },
+      face(body) {
+        film.face(body, camera.position);
+        hud.scene(Boolean(body));
+      },
+      inside(name, lit) {
+        world.inside(name, lit);
+        sound.weather(name ? null : dressed);
+      },
       gain(what) {
+        if (what === 'boards') {
+          hud.boards(++kit.boards);
+          return void hud.line('', 'Boards and nails. The door will hold one more bite.', 2.4);
+        }
         if (what === 'grenade') hud.grenades(++grenades);
         else hud.health((health = Math.min(100, health + 25)));
         hud.line('', what === 'grenade' ? 'One more grenade.' : 'You bind the worst of it.', 1.8);
@@ -901,7 +921,7 @@ export async function createStage(canvas, hud, progress) {
     hud.ammo(ammo, false);
     hud.fighting(true);
     const chapter = beat ? beat.chapter : Math.floor((story?.state().beat ?? 0) / BEAT_COUNT) * 2;
-    const ending = await walk.out({ beat, bell, chapter, fallen: run.fallen, told: (choice) => story.tell(choice), hint: story.hint() });
+    const ending = await walk.out({ beat, bell, chapter, fallen: run.fallen, told: (choice) => story.tell(choice), hint: story.hint(), keep: story.keep, kept: story.kept, boards: bell > 0 });
     hud.fighting(false);
     if (health <= 0) throw new Stopped('turned');
     mode = 'fight';
@@ -911,6 +931,50 @@ export async function createStage(canvas, hud, progress) {
     hud.room(room.on);
     return ending;
   }
+  // Scenes: shots one after another, each held for as long as its line takes to say. Resolves early if skipped.
+  let skipped = false;
+  async function show(shots, lines) {
+    await prepare();
+    tidy();
+    mode = 'film';
+    skipped = false;
+    run = null;
+    torch.intensity = near.intensity = 0;
+    hud.scene(true);
+    sound.ready(lines.map((words) => ['', words]));
+    sound.music(true);
+    let where;
+    try {
+      for (const [i, words] of lines.entries()) {
+        const shot = shots[i % shots.length], place = shot.place === 'street' ? null : shot.place;
+        if (where !== place || !i) world.inside(place);
+        where = place;
+        if (!place) {
+          world.dress(shot.dawn ? 'clear' : dressed);
+          if (shot.dawn) world.dawn(shot.dawn);
+        }
+        film.begin({ ...shot });
+        hud.dark(false);
+        sound.cut();
+        hud.caption('');
+        const said = await sound.say('', words);
+        if (skipped) break;
+        film.lengthen(said ? said + 0.8 : 2 + words.length * 0.055);
+        hud.caption(words);
+        for (const at of shot.knocks || []) sound.knock(at);
+        await until(() => skipped || film.over);
+        if (skipped) break;
+      }
+    } finally {
+      sound.hush();
+      film.end();
+      hud.scene(false);
+      hud.caption('');
+      home(dressed);
+    }
+  }
+  const skip = () => { skipped = true; sound.hush(); };
+
   // a walk of its own, with no night around it and nothing to lose but the walk
   async function stroll({ story, fallen, finish }) {
     await prepare();
@@ -941,6 +1005,9 @@ export async function createStage(canvas, hud, progress) {
 
   function tidy() {
     walk.clearUp();
+    film.face(null);
+    call.show(null);
+    hud.call(null);
     world.follow(0, 0);
     if (visitor) remove(visitor.body);
     for (const g of flying) scene.remove(g.m);
@@ -1068,13 +1135,19 @@ export async function createStage(canvas, hud, progress) {
     view.pitch = view.toPitch = -0.2;
     dressed = weather;
     world.dress(weather);
-    near.intensity = 0.5;
+    // in your own room the title is your own room, so you can see that the camera works
+    if (room.on) {
+      view.pitch = view.toPitch = -0.06;
+      world.room(true);
+    }
+    hud.room(room.on);
+    near.intensity = room.on ? 1.2 : 0.5;
     run = { met: new Map(), roll: Math.random };
     const here = (visit += 1);
     loadCast(ON_TITLE.map(([look]) => LOOKS.walker[look])).then(
       () => {
         if (mode !== 'home' || here !== visit) return;
-        for (const [look, angle, far] of ON_TITLE) Object.assign(spawn({ kind: 'walker', angle, look }), { far, drift: angle > 0 ? -1 : 1 });
+        for (const [look, angle, far] of ON_TITLE) Object.assign(spawn({ kind: 'walker', angle, look }), { far: room.on ? far * 0.72 + 0.8 : far, drift: angle > 0 ? -1 : 1 });
       },
       () => {
         /* an empty street is still a street */
@@ -1096,6 +1169,7 @@ export async function createStage(canvas, hud, progress) {
     torch.castShadow = shadow;
     world.specks.material.uniforms.tall.value = canvas.height;
     camera.aspect = innerWidth / innerHeight;
+    film.size(camera.aspect);
     dotCloud.material.uniforms.scale.value = innerHeight * dots * 0.8;
   }
   addEventListener('resize', size);
@@ -1190,7 +1264,7 @@ export async function createStage(canvas, hud, progress) {
     if (walk.on) {
       world.follow(walk.me.x, walk.me.z);
     }
-    if (phoneTurns() && !atDoor && mode !== 'home') {
+    if (phoneTurns() && !atDoor) {
       view.yaw = room.aim(camera, view.toYaw);
       camera.rotateX(Math.sin(time * 61) * jolt);
       camera.rotateZ(view.roll);
@@ -1202,12 +1276,14 @@ export async function createStage(canvas, hud, progress) {
     // eyes adapt: a pale face or a bare wall at arm's length would be nothing but glare
     if (mode === 'fight' || mode === 'out' || mode === 'home') {
       const closest = dead.reduce((low, z) => (z.down < 0 ? Math.min(low, z.far) : low), 9);
-      const full = walk.on ? (walk.indoors() ? 0.22 : 0.85) : 1;
-      torch.intensity += (TORCH * Math.min(full, clamp((closest - 0.6) / 8, 0.1, 1)) - torch.intensity) * follow * 0.4;
+      const full = walk.on ? (walk.indoors() ? clamp(walk.ahead() / 14, 0.025, 0.3) : 0.85) : 1;
+      if (walk.on) near.intensity += ((film.on ? 0.35 : walk.indoors() ? clamp(walk.ahead() / 3, 0.15, 0.8) : NEAR) - near.intensity) * follow * 0.4;
+      if (film.on) torch.intensity += (5 - torch.intensity) * follow * 0.6;
+      else torch.intensity += (TORCH * Math.min(full, clamp((closest - 0.6) / 8, 0.1, 1)) - torch.intensity) * follow * 0.4;
     }
     // the torch leans towards the last place you touched
     torch.target.position.lerp(spot.set(aim.x * 1.6, aim.y * 2 - 0.1, -6), follow * 0.5);
-    if (gun) gun.root.visible = mode !== 'home' && mode !== 'door';
+    if (gun) gun.root.visible = mode !== 'home' && mode !== 'door' && !film.on;
     gun?.tick(time, step, aim, reload, mode === 'quiet' || mode === 'over');
   }
 
@@ -1223,6 +1299,9 @@ export async function createStage(canvas, hud, progress) {
       warnSides();
     }
     walk.tick(step, time);
+    film.tick(step);
+    call.tick(step);
+    room.watch();
     if (mode === 'home') {
       crossStreet(step);
     } else {
@@ -1260,7 +1339,11 @@ export async function createStage(canvas, hud, progress) {
       else sleepers.push(s);
     }
   }
-  const draw = () => lens.draw(scene, camera, { time, hurt: run?.result ? clamp(1 - health / 45, 0, 1) : 0, through: room.on && mode !== 'out' });
+  const callBox = document.getElementById('call');
+  const draw = () => {
+    lens.draw(scene, film.on ? film.camera : camera, { time, hurt: run?.result ? clamp(1 - health / 45, 0, 1) : 0, through: room.on && mode !== 'out' && mode !== 'film' });
+    if (call.on) call.draw(callBox.getBoundingClientRect());
+  };
   function loop(now) {
     frame = requestAnimationFrame(loop);
     const real = (now - last) / 1000;
@@ -1277,6 +1360,8 @@ export async function createStage(canvas, hud, progress) {
   return {
     play,
     stroll,
+    show,
+    skip,
     home,
     leave,
     startReload,

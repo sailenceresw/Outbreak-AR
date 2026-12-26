@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { MEDALS, SUPPLIES, TORCHES, TWISTS, addNight, finds, goalsFor, newFacts, newKit, readRecord, take, twistOf } from '../public/js/extras.js';
+import { KEEPSAKES, MEDALS, SUPPLIES, TORCHES, TWISTS, addKeepsake, addNight, finds, goalsFor, newFacts, newKit, readRecord, searchResult, take, twistOf } from '../public/js/extras.js';
 
 const night = (more) => ({ hour: 1, survived: false, health: 0, knocks: 0, heads: 0, kills: {}, ...more });
 
@@ -63,4 +63,23 @@ test('a damaged record starts again instead of failing', () => {
 
 test('every torch can be earned', () => {
   for (const torch of Object.values(TORCHES)) assert.ok(torch.medals <= MEDALS.length);
+});
+
+test('a search finds each keepsake once, and boards only when there is a door to mend', () => {
+  let found = [];
+  for (let i = 0; i < 400; i++) {
+    const what = searchResult((i * 0.61803) % 1, found, false);
+    assert.notEqual(what.kind, 'boards');
+    if (what.kind === 'keepsake') { assert.ok(!found.includes(what.keepsake.id)); found = [...found, what.keepsake.id]; }
+  }
+  assert.equal(found.length, KEEPSAKES.length);
+  assert.ok([...Array(100).keys()].some((i) => searchResult(i / 100, found, true).kind === 'boards'));
+});
+
+test('keepsakes are kept once and earn a medal', () => {
+  let record = readRecord(null), medals = [];
+  for (const k of KEEPSAKES.slice(0, 8)) ({ record, medals } = addKeepsake(record, k.id));
+  assert.ok(medals.some((m) => m.id === 'keeps'));
+  assert.equal(addKeepsake(record, KEEPSAKES[0].id).record.keeps.length, 8);
+  assert.equal(addKeepsake(record, 'nonsense').record.keeps.length, 8);
 });

@@ -9,7 +9,7 @@ export function createRoom() {
   const ink = small.getContext('2d', { willReadFrequently: true });
   const turned = new THREE.Quaternion(), upright = new THREE.Quaternion(-Math.SQRT1_2, 0, 0, Math.SQRT1_2), tilt = new THREE.Quaternion(), offset = new THREE.Quaternion();
   const euler = new THREE.Euler(), up = new THREE.Vector3(0, 1, 0), along = new THREE.Vector3(0, 0, 1), ahead = new THREE.Vector3();
-  let stream = null, sensed = false, base = null, light = 0.4, nextLook = 0;
+  let stream = null, wanted = false, seenAt = 0, sensed = false, base = null, light = 0.4, nextLook = 0;
 
   const heading = (q) => { ahead.set(0, 0, -1).applyQuaternion(q); return Math.atan2(-ahead.x, -ahead.z); };
   function onTurn(e) {
@@ -21,8 +21,39 @@ export function createRoom() {
     if (base === null) base = heading(turned);
   }
 
+  const camera = () => navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
+  function attach(next) {
+    stream = next;
+    video.srcObject = stream;
+    // a phone that goes to sleep or takes a call ends the picture without asking
+    stream.getVideoTracks()[0].addEventListener('ended', () => { if (wanted) void revive(); });
+    seenAt = performance.now();
+    // some phones never answer this for a video that is out of sight, so don't wait for ever
+    return Promise.race([video.play().catch(() => {}), new Promise((resolve) => setTimeout(resolve, 1500))]);
+  }
+  let reviving = false;
+  async function revive() {
+    if (reviving || !wanted || document.hidden) return;
+    reviving = true;
+    try {
+      if (stream?.getVideoTracks()[0]?.readyState === 'live') await video.play().catch(() => {});
+      else await attach(await camera());
+    } catch { /* tried again by the next look */ } finally { reviving = false; }
+  }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) void revive(); });
+
   return {
     get on() { return Boolean(stream); },
+    // keeps the picture moving: phones stop a video that has been out of sight, and don't start it again by themselves
+    watch() {
+      if (!wanted) return;
+      const now = performance.now();
+      if (now - seenAt < 1200) return;
+      seenAt = now;
+      const track = stream?.getVideoTracks()[0];
+      if (!track || track.readyState !== 'live' || video.paused || video.readyState < 2) void revive();
+    },
+    get picture() { return video.videoWidth > 0 && !video.paused && video.readyState >= 2; },
     get turning() { return Boolean(stream) && sensed; },
     recentre() { base = sensed ? heading(turned) : null; },
     // has to be called from a tap: phones only ask for the camera and movement then
@@ -31,18 +62,20 @@ export function createRoom() {
       if (!navigator.mediaDevices?.getUserMedia) throw new Error('This browser does not let games use the camera. You can still play on the street.');
       const motion = window.DeviceOrientationEvent?.requestPermission?.().catch(() => 'denied');
       try {
-        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
+        wanted = true;
+        video.muted = video.playsInline = true;
+        await attach(await camera());
       } catch {
+        wanted = false;
         throw new Error('The camera is not available here. You can still play on the street.');
       }
       await motion;
-      video.srcObject = stream;
-      await video.play().catch(() => {});
       addEventListener('deviceorientation', onTurn);
       // the phone's own light, where the browser allows it
       stream.getVideoTracks()[0].applyConstraints({ advanced: [{ torch: true }] }).catch(() => {});
     },
     stop() {
+      wanted = false;
       stream?.getTracks().forEach((track) => track.stop());
       stream = video.srcObject = null;
       sensed = false;

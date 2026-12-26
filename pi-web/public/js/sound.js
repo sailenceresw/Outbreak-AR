@@ -3,7 +3,8 @@ import { SAID } from './said.js';
 
 const VOICES = window.outbreakVoices || '/voice/';
 const LOUD = 1.5;
-let audio, out, noise, wind, score, talking, muted = false;
+let audio, out, noise, wind, score, talking, ear, muted = false;
+const heard = new Uint8Array(256);
 const spoken = new Map();
 
 // An iPhone with its side switch on silent mutes web games but not films. Saying "this is playback" makes it treat
@@ -62,14 +63,29 @@ export const sound = {
     const voice = audio.createBufferSource(), level = audio.createGain();
     voice.buffer = clip;
     level.gain.value = 0.85;
+    ear ||= audio.createAnalyser();
+    ear.fftSize = 512;
     voice.connect(level).connect(out);
+    voice.connect(ear);
     voice.start();
+    mine.speaking = true;
     mine.stop = () => voice.stop();
     score?.level.gain.setTargetAtTime(0.35, audio.currentTime, 0.2);
-    voice.onended = () => score?.level.gain.setTargetAtTime(1, audio.currentTime, 0.8);
+    voice.onended = () => { mine.speaking = false; score?.level.gain.setTargetAtTime(1, audio.currentTime, 0.8); };
     return clip.duration;
   },
   hush() { talking?.stop?.(); talking = null; },
+  // how open a mouth should be right now, 0 to 1
+  loud() {
+    if (!talking?.speaking || !ear) return 0;
+    ear.getByteTimeDomainData(heard);
+    let sum = 0;
+    for (const v of heard) sum += (v - 128) ** 2;
+    return Math.min(1, Math.sqrt(sum / heard.length) / 26);
+  },
+  rummage() { for (let i = 0; i < 5; i++) burst({ at: i * 0.26 + Math.random() * 0.08, length: 0.16, volume: 0.16, type: 'bandpass', from: 700 + Math.random() * 1400, to: 400 }); },
+  // a low drum under a new scene
+  cut() { tone({ from: 62, to: 34, length: 1.5, volume: 0.6 }); burst({ length: 1.2, volume: 0.08, type: 'lowpass', from: 700, to: 120, soft: true }); },
 
   // ---------- music: one low held chord, and now and then a far-off note ----------
   music(on) {
