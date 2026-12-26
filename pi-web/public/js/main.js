@@ -278,6 +278,9 @@ async function wander(button) {
   if (playing || starting) return;
   if (!(await setOut(button))) return;
   playing = true;
+  // the walk is out on the street, so the camera has no business being on
+  stage.room.stop();
+  hud.room(false);
   document.body.classList.remove('home');
   $('screen').replaceChildren();
   document.body.classList.add('stroll');

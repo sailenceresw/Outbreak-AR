@@ -22,14 +22,21 @@ export function createRoom() {
   }
 
   const camera = () => navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
-  function attach(next) {
+  const end = (old) => old?.getTracks().forEach((track) => track.stop());
+  // the camera takes a moment to answer, and the player may have left the room by then: asked says which visit this was for
+  let visit = 0;
+  async function attach(asked) {
+    const next = await camera();
+    if (asked !== visit) return void end(next);
+    // never two at once
+    if (stream !== next) end(stream);
     stream = next;
     video.srcObject = stream;
     // a phone that goes to sleep or takes a call ends the picture without asking
-    stream.getVideoTracks()[0].addEventListener('ended', () => { if (wanted) void revive(); });
+    stream.getVideoTracks()[0].addEventListener('ended', () => { if (wanted && stream === next) void revive(); });
     seenAt = performance.now();
     // some phones never answer this for a video that is out of sight, so don't wait for ever
-    return Promise.race([video.play().catch(() => {}), new Promise((resolve) => setTimeout(resolve, 1500))]);
+    await Promise.race([video.play().catch(() => {}), new Promise((resolve) => setTimeout(resolve, 1500))]);
   }
   let reviving = false;
   async function revive() {
@@ -37,10 +44,12 @@ export function createRoom() {
     reviving = true;
     try {
       if (stream?.getVideoTracks()[0]?.readyState === 'live') await video.play().catch(() => {});
-      else await attach(await camera());
+      else await attach(visit);
     } catch { /* tried again by the next look */ } finally { reviving = false; }
   }
   document.addEventListener('visibilitychange', () => { if (!document.hidden) void revive(); });
+  // leaving the page lets the camera go at once
+  addEventListener('pagehide', () => { visit++; end(stream); });
 
   return {
     get on() { return Boolean(stream); },
@@ -61,23 +70,31 @@ export function createRoom() {
       if (stream) return;
       if (!navigator.mediaDevices?.getUserMedia) throw new Error('This browser does not let games use the camera. You can still play on the street.');
       const motion = window.DeviceOrientationEvent?.requestPermission?.().catch(() => 'denied');
+      const asked = ++visit;
       try {
         wanted = true;
         video.muted = video.playsInline = true;
-        await attach(await camera());
+        await attach(asked);
       } catch {
+        if (asked !== visit) return;
         wanted = false;
         throw new Error('The camera is not available here. You can still play on the street.');
       }
       await motion;
+      // changed their mind while the phone was asking
+      if (asked !== visit || !stream) return;
       addEventListener('deviceorientation', onTurn);
       // the phone's own light, where the browser allows it
       stream.getVideoTracks()[0].applyConstraints({ advanced: [{ torch: true }] }).catch(() => {});
     },
     stop() {
+      visit++;
       wanted = false;
-      stream?.getTracks().forEach((track) => track.stop());
+      end(stream);
+      video.pause();
       stream = video.srcObject = null;
+      // some phones keep the camera until the video lets go of its last picture
+      video.load();
       sensed = false;
       base = null;
       removeEventListener('deviceorientation', onTurn);
