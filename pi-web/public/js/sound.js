@@ -131,6 +131,10 @@ export const sound = {
     burst({ length: 0.12, volume: 0.5, type: 'lowpass', from: 1500, to: 200, pan });
     if (head) burst({ length: 0.2, volume: 0.5, type: 'bandpass', from: 2600, to: 420, pan });
   },
+  // each headshot in a row rings a little higher
+  chain(n) { tone({ from: 520 * 1.06 ** Math.min(n, 12), to: 520 * 1.06 ** Math.min(n, 12), length: 0.22, volume: 0.11 }); },
+  pickup() { click(1300, 0.5); click(800, 0.5, 0.09); click(1700, 0.35, 0.2); },
+  boards(pan) { burst({ length: 0.16, volume: 0.8, type: 'lowpass', from: 900, to: 160, pan }); burst({ at: 0.03, length: 0.09, volume: 0.35, type: 'bandpass', from: 2300, to: 900, pan }); },
   drop(pan) { tone({ from: 95, to: 38, length: 0.2, volume: 0.55, pan, at: 0.42 }); },
   bite() {
     burst({ length: 0.3, volume: 0.9, type: 'lowpass', from: 900, to: 120 });

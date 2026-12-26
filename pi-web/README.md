@@ -19,6 +19,9 @@ The names in these pictures are made up, and the room is a stand-in for a phone 
 - Drag to look, tap to shoot. The street gets busier each hour until dawn.
 - Play on the street, or choose **My room** and the dead come at you through your own camera. Turn the phone to look. A browser can't find floors or furniture the way the phone app does, so this is simpler than the app's AR. Where the browser gives no camera, the street is always there.
 - Runners, crawlers, soldiers, and screamers that call the others until you shoot them. Dinesh Karki, Patient Zero, comes last. Two grenades, and a third at 2 AM.
+- After each of the first four hours you take one of three finds: a longer magazine, boards for the door, barbed wire and so on. Everybody is offered the same ones.
+- Each night has a twist, such as a power cut or a hard frost, and three goals. Goals earn medals, and medals unlock torch colours. All of it is free and kept on the phone.
+- Three headshots in a row fill the magazine.
 - Three times a night somebody knocks. The living knock three times and you can see their breath. The dead miscount, or stand there without breathing. Open, or stay silent.
 - After the third hour the lights go out and something listens. The way through is to take your hands off the screen.
 - If you fall, you walk through other players' games that night as one of the dead, with your Pi username and last words over your head.

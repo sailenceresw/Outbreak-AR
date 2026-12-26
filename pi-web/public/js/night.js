@@ -7,13 +7,13 @@ import { buildGun } from './gun.js';
 import { buildWorld } from './world.js';
 import { createLens } from './lens.js';
 import { FINISH } from './surface.js';
+import { SUPPLIES, TORCHES, finds, newFacts, newKit, take, twistOf } from './extras.js';
 import { sound } from './sound.js';
 import { createWalk } from './walk.js';
 import { BEAT_COUNT, beatFor } from './story.js';
 
 const EYE_HEIGHT = 1.62,
   RAIL = 1.85,
-  MAGAZINE = 12,
   RELOAD_SECONDS = 1.15;
 const TURN_LIMIT = 1.12,
   TORCH = 120,
@@ -210,7 +210,11 @@ export async function createStage(canvas, hud, progress) {
     frame = 0,
     last = 0,
     paused = false;
-  let ammo = MAGAZINE,
+  let kit = newKit(),
+    facts = newFacts(),
+    chain = 0,
+    slowed = 0,
+    ammo = kit.magazine,
     grenades = GRENADES,
     flying = [],
     hurry = 0,
@@ -272,7 +276,7 @@ export async function createStage(canvas, hud, progress) {
   const GAIT = { walker: ['walk', 0.36], runner: ['run', 2.7], crawler: ['dash', 1.75], screamer: ['walk', 0.36], brute: ['walk', 0.38], boss: ['walk', 0.36] };
   function stride(z, fade = 0.25) {
     const [clip, covers] = GAIT[z.kind];
-    z.body.play(clip, { rate: Math.min(2.6, (z.speed * z.pace) / covers), fade, from: z.phase });
+    z.body.play(clip, { rate: Math.min(2.6, (z.speed * z.pace * (z.free ? 1 : kit.pace)) / covers), fade, from: z.phase });
   }
 
   function spawn({ kind, angle, look }, pioneer) {
@@ -371,7 +375,7 @@ export async function createStage(canvas, hud, progress) {
         z.pace = pace;
         stride(z);
       }
-      z.far = Math.max(RAIL, z.far - z.speed * z.pace * step * (1 - Math.min(1, z.hit * 1.4)));
+      z.far = Math.max(RAIL, z.far - z.speed * z.pace * kit.pace * step * (1 - Math.min(1, z.hit * 1.4)));
       for (const other of dead) {
         if (other === z || other.down >= 0 || Math.abs(other.far - z.far) > 0.8) continue;
         const gap = z.angle - other.angle,
@@ -409,6 +413,16 @@ export async function createStage(canvas, hud, progress) {
 
   function hurt(amount, from = 0) {
     if (health <= 0 || mode === 'over') return;
+    // the boards take it, and crack
+    if (kit.boards > 0 && mode === 'fight') {
+      kit.boards--;
+      view.shake = 0.6;
+      sound.boards(from);
+      navigator.vibrate?.(40);
+      hud.boards(kit.boards);
+      return;
+    }
+    facts.bitten++;
     health = Math.max(0, Math.round(health - amount));
     view.shake = 1;
     sound.bite();
@@ -426,6 +440,7 @@ export async function createStage(canvas, hud, progress) {
     aim.set((x / innerWidth) * 2 - 1, 1 - (y / innerHeight) * 2);
     if (ammo < 1) return void startReload();
     ammo--;
+    facts.shots++;
     cooldown = 0.15;
     gun.fire();
     sound.shot();
@@ -454,12 +469,31 @@ export async function createStage(canvas, hud, progress) {
       if (part && (!best || away < best.away)) best = { z, part, away, where: (part === 'head' ? spot : close).clone() };
     }
     if (best) wound(best);
+    if (best) facts.hits++;
+    count(best?.part === 'head');
     hud.shot(x, y, best?.part, best?.z.down >= 0);
     hud.ammo(ammo, false);
     if (ammo < 1) startReload();
   }
+  // headshots one after another: every third fills the magazine
+  function count(head) {
+    chain = head ? chain + 1 : 0;
+    facts.chain = Math.max(facts.chain, chain);
+    if (!head) return void hud.chain(0);
+    navigator.vibrate?.(18);
+    if (kit.mend && health < 100 && health > 0) hud.health((health = Math.min(100, health + kit.mend)));
+    const full = chain % 3 === 0;
+    if (full) {
+      ammo = kit.magazine;
+      reload = -1;
+    }
+    if (chain > 1) {
+      sound.chain(chain);
+      hud.chain(chain, full);
+    }
+  }
   function wound({ z, part, where, away }) {
-    z.hp -= part === 'head' ? 3 : 1;
+    z.hp -= part === 'head' ? 3 : kit.body;
     z.hit = 1;
     z.attack = -1;
     if (z.scream > time) {
@@ -491,12 +525,16 @@ export async function createStage(canvas, hud, progress) {
     run.result.kills[z.counted] = (run.result.kills[z.counted] || 0) + 1;
     if (part === 'head') run.result.heads++;
     hud.score(scoreOf(run.result));
+    // the last one of the hour, and Dinesh, go down slowly
+    if (z.counted === 'boss') slowed = 1.1;
+    else if (run.coming === 0 && dead.every((d) => d.down >= 0)) slowed = 0.6;
   }
   // ---------- grenades ----------
   function throwGrenade() {
     if (!armed() || grenades < 1 || health <= 0) return;
     walk.shotHeard();
     grenades--;
+    facts.thrown++;
     hud.grenades(grenades);
     // towards the nearest one in front, or a little way down the path
     const front = dead.filter((z) => z.down < 0 && Math.abs(Math.sin((z.angle + view.yaw) / 2)) < 0.25).sort((a, b) => a.far - b.far);
@@ -538,10 +576,12 @@ export async function createStage(canvas, hud, progress) {
       );
     for (let i = 0; i < 12; i++)
       dot(at, new THREE.Vector3((Math.random() - 0.5) * 1.5, 0.6 + Math.random(), (Math.random() - 0.5) * 1.5), 0.6, 1.6 + Math.random(), [0.02, 0.018, 0.018], 0.4, 0, 2.2);
+    let caught = 0;
     for (const z of dead) {
       if (z.down >= 0) continue;
       const away = z.body.root.position.distanceTo(at);
       if (away > 3.4) continue;
+      caught++;
       z.hp -= away < 2.2 ? 7 : 3;
       z.hit = 1;
       z.attack = -1;
@@ -553,10 +593,11 @@ export async function createStage(canvas, hud, progress) {
         if (z.kind !== 'crawler') z.body.play('hit', { rate: 1.6, fade: 0.08 });
       }
     }
+    facts.blast = Math.max(facts.blast, caught);
   }
 
   function startReload() {
-    if (reload >= 0 || ammo === MAGAZINE || !armed()) return;
+    if (reload >= 0 || ammo === kit.magazine || !armed()) return;
     reload = 0;
     sound.reload();
     hud.ammo(ammo, true);
@@ -652,6 +693,7 @@ export async function createStage(canvas, hud, progress) {
         const pioneer = next.pioneer || (KINDS[next.kind].hp < 9 && run.roll() < 0.42 ? run.fallen.shift() : null);
         spawn(next, pioneer);
       }
+      run.coming = waiting.length;
       return health <= 0 || (!waiting.length && dead.every((z) => z.down >= 0));
     });
     if (health <= 0) throw new Stopped('turned');
@@ -659,6 +701,23 @@ export async function createStage(canvas, hud, progress) {
     hud.fighting(false);
     hud.score(scoreOf(run.result));
     await wait(1.1);
+  }
+
+  // what the last hour left within reach: the street waits while you choose
+  async function supplies(hour) {
+    mode = 'ready';
+    hud.fighting(false);
+    hud.chain(0);
+    const id = await hud.pick(finds(run.night.night, hour, kit.taken, health > 90).map((name) => [name, SUPPLIES[name]]), until);
+    take(kit, id);
+    sound.pickup();
+    health = Math.min(100, health + kit.heal);
+    grenades += kit.grenades;
+    kit.heal = kit.grenades = 0;
+    ammo = kit.magazine;
+    reload = -1;
+    hud.kit(ammo, grenades, health, kit.boards);
+    await wait(0.35);
   }
 
   async function knocks(count) {
@@ -787,7 +846,7 @@ export async function createStage(canvas, hud, progress) {
       hud.line('', 'It heard you.', 2.5);
     } else hud.line('', 'It moved on.', 2.5);
     await wait(1.6);
-    world.lampOn = true;
+    world.lampOn = !kit.dark;
     torch.intensity = TORCH;
     near.intensity = NEAR;
     if (health <= 0) throw new Stopped('turned');
@@ -837,7 +896,7 @@ export async function createStage(canvas, hud, progress) {
     mode = 'out';
     Object.assign(view, { yaw: 0, toYaw: 0, pitch: -0.05, toPitch: -0.05 });
     torch.intensity = TORCH;
-    ammo = MAGAZINE;
+    ammo = kit.magazine;
     reload = -1;
     hud.ammo(ammo, false);
     hud.fighting(true);
@@ -860,7 +919,7 @@ export async function createStage(canvas, hud, progress) {
     gun.finish(finish);
     world.dress((dressed = buildNight(story.night).weather));
     sound.weather(dressed);
-    hud.start(MAGAZINE, GRENADES);
+    hud.start(kit.magazine, grenades);
     try {
       const ending = await goOut(story, 0);
       return { ending };
@@ -891,7 +950,10 @@ export async function createStage(canvas, hud, progress) {
     sleepers = [];
     fingers.clear();
     Object.assign(view, { yaw: 0, pitch: -0.05, toYaw: 0, toPitch: -0.05, shake: 0, sink: 0, roll: 0 });
-    ammo = MAGAZINE;
+    kit = newKit();
+    facts = newFacts();
+    chain = slowed = 0;
+    ammo = kit.magazine;
     reload = dawning = turning = -1;
     health = 100;
     grenades = GRENADES;
@@ -924,18 +986,28 @@ export async function createStage(canvas, hud, progress) {
       names: [...survivors.sort(() => roll() - 0.5).slice(0, 2), ...neighbours],
     };
     gun.finish(finish);
+    const twist = twistOf(night);
+    twist.use(kit);
+    ammo = kit.magazine;
+    grenades += kit.grenades;
+    kit.grenades = 0;
+    world.lampOn = !kit.dark;
     world.dress((dressed = run.night.weather));
     world.room(room.on);
     hud.room(room.on);
     sound.weather(room.on ? 'fog' : dressed);
-    hud.start(MAGAZINE, GRENADES);
+    hud.start(kit.magazine, grenades);
     hud.dark(false);
     mode = 'ready';
     try {
       if (first) {
         hud.line('', `${room.turning ? 'Turn with your phone' : 'Drag to look'}. Tap the dead to shoot. Aim for the head.`, 6);
         await wait(1.5);
+      } else if (twist.id !== 'plain') {
+        hud.line(twist.name, twist.about, 4.5);
+        await wait(2.4);
       }
+      if (kit.early) await supplies(HOURS);
       for (let hour = 0; hour < HOURS; hour++) {
         await fight(hour);
         const knock = KNOCK_AFTER.indexOf(hour + 1);
@@ -953,6 +1025,7 @@ export async function createStage(canvas, hud, progress) {
           hud.dark(false);
           if (result.ending) hud.black(false);
         }
+        if (hour + 1 < HOURS) await supplies(hour);
       }
       result.survived = true;
       result.health = health;
@@ -977,7 +1050,7 @@ export async function createStage(canvas, hud, progress) {
       hud.stop();
       sound.weather(null);
     }
-    return { result, met: [...run.met.values()] };
+    return { result, facts, met: [...run.met.values()] };
   }
 
   function leave() {
@@ -1142,9 +1215,9 @@ export async function createStage(canvas, hud, progress) {
     time += step;
     cooldown -= step;
     if (mode === 'fight' || mode === 'out') {
-      if (reload >= 0 && (reload += step / RELOAD_SECONDS) >= 1) {
+      if (reload >= 0 && (reload += step / (RELOAD_SECONDS * kit.reload)) >= 1) {
         reload = -1;
-        ammo = MAGAZINE;
+        ammo = kit.magazine;
         hud.ammo(ammo, false);
       }
       warnSides();
@@ -1193,7 +1266,9 @@ export async function createStage(canvas, hud, progress) {
     const real = (now - last) / 1000;
     last = now;
     if (paused || document.hidden) return;
-    tick(Math.min(real, 0.05));
+    // a moment of slow motion is measured in the player's time, not the street's
+    slowed = Math.max(0, slowed - real);
+    tick(Math.min(real, 0.05) * (slowed > 0 ? 0.25 : 1));
     draw();
     keepUp(real);
   }
@@ -1207,6 +1282,7 @@ export async function createStage(canvas, hud, progress) {
     startReload,
     throwGrenade,
     prepare,
+    torch: (id) => torch.color.set((TORCHES[id] || TORCHES.warm).colour),
     room,
     pause(on) {
       paused = on;

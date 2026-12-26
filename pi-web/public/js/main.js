@@ -4,6 +4,7 @@ import { FINISHES } from './gun.js';
 import { createStage } from './night.js';
 import { net } from './net.js';
 import { sound } from './sound.js';
+import { MEDALS, TORCHES, addNight, goalsFor, readRecord, twistOf } from './extras.js';
 import { CHAPTERS, ENDING_NAMES, PROLOGUE, advance, beatFor, finished, newStory, readStory, waiting } from './story.js';
 
 const $ = (id) => document.getElementById(id);
@@ -52,15 +53,42 @@ async function attempt(button, work) {
 const hud = {
   start(magazine, grenades) {
     $('hud').hidden = false;
-    $('rounds').replaceChildren(...Array.from({ length: magazine }, () => el('i')));
-    this.ammo(magazine, false);
+    this.rounds(magazine);
+    this.boards(0);
     this.grenades(grenades);
     this.health(100);
     this.score(0);
     $('hour').textContent = HOUR_NAMES[0];
     $('line').classList.remove('on');
   },
-  stop() { $('hud').hidden = true; this.ask(null); this.heard(null); this.sides(0, 0); },
+  stop() { $('hud').hidden = true; this.chain(0); this.boards(0); $('pick').hidden = true; document.body.classList.remove('picking'); this.ask(null); this.heard(null); this.sides(0, 0); },
+  rounds(magazine) {
+    $('rounds').replaceChildren(...Array.from({ length: magazine }, () => el('i')));
+    $('rounds').classList.toggle('long', magazine > 12);
+    this.ammo(magazine, false);
+  },
+  // everything a find may have changed
+  kit(magazine, grenades, health, boards) { this.rounds(magazine); this.grenades(grenades); this.health(health); this.boards(boards); },
+  boards(left) { $('boards').hidden = !left; $('boards').textContent = `${left} ${left === 1 ? 'board' : 'boards'}`; },
+  chain(count, full) {
+    const sign = $('chain');
+    sign.classList.remove('on');
+    if (!count) return;
+    sign.replaceChildren(el('b', {}, `${count} in a row`), full ? 'Magazine full' : '');
+    void sign.offsetWidth;
+    sign.classList.add('on');
+  },
+  // one of three; resolves with its id
+  async pick(list, until) {
+    let chosen = null;
+    // a last shot at the street must not land on a button that has just appeared
+    const shown = performance.now();
+    $('pick').replaceChildren(el('h2', {}, 'Take one'), ...list.map(([id, thing]) => el('button', { className: 'slab', onclick: () => { if (performance.now() - shown > 450) chosen = id; } }, thing.name, el('small', {}, thing.about))));
+    $('pick').hidden = false;
+    document.body.classList.add('picking');
+    try { await until(() => chosen !== null); } finally { $('pick').hidden = true; document.body.classList.remove('picking'); }
+    return chosen;
+  },
   hour(hour) { $('hour').textContent = HOUR_NAMES[hour]; },
   score(score) { $('score').textContent = score; },
   health(value, from) {
@@ -168,6 +196,35 @@ const back = (to = home) => el('button', { className: 'back', onclick: to }, 'Ba
 const foot = (...children) => el('div', { className: 'foot' }, ...children);
 const people = (n) => `${n.toLocaleString()} ${n === 1 ? 'pioneer' : 'pioneers'}`;
 
+// ---------- goals and medals, kept on this phone ----------
+let record = readRecord(remembered.get('record'));
+const torchNow = () => (TORCHES[remembered.get('torch')]?.medals <= record.medals.length ? remembered.get('torch') : 'warm');
+const metOn = (night) => (goal) => record.night === night && record.met.includes(goal.id);
+// a night can end after midnight, so its goals go by the night it began
+const goalList = (night, goals = goalsFor(night), metTonight = metOn(night)) => el('ul', { className: 'goals' }, goals.map((goal) => el('li', { className: metTonight(goal) ? 'met' : '' }, el('i'), el('div', {}, el('b', {}, goal.text)), el('span', {}, metTonight(goal) ? 'Done' : ''))));
+
+function showGoals() {
+  const twist = twistOf(tonight.night), have = record.medals.length;
+  sheet(back(),
+    el('h2', {}, twist.name),
+    el('p', {}, `${twist.about} Every night is different, and it is the same night for everybody.`),
+    el('h2', { style: 'margin-top:10px' }, 'Goals tonight'),
+    goalList(tonight.night),
+    el('h2', { style: 'margin-top:26px' }, `Medals, ${have} of ${MEDALS.length}`),
+    el('ul', { className: 'goals' }, MEDALS.map((m) => el('li', { className: record.medals.includes(m.id) ? 'met' : '' }, el('i'), el('div', {}, el('b', {}, m.name), el('span', {}, m.about))))),
+    el('h2', { style: 'margin-top:26px' }, 'Torch'),
+    el('p', {}, 'Medals bring new lights. They change the colour and nothing else.'),
+    el('ul', {}, Object.entries(TORCHES).map(([id, t]) => {
+      const swatch = el('i', { className: 'finish' });
+      swatch.style.background = `radial-gradient(circle at 50% 50%, ${t.colour}, ${t.colour}66 45%, #120c0a 90%)`;
+      return el('li', {}, swatch, el('div', {}, el('b', {}, t.name)),
+        torchNow() === id ? el('span', {}, 'In hand')
+          : have >= t.medals ? el('button', { className: 'slab small dim', onclick: () => { remembered.set('torch', id); stage.torch(id); showGoals(); } }, 'Use')
+            : el('span', {}, `${t.medals} medals`));
+    })),
+    el('p', { className: 'quiet', style: 'margin-top:16px' }, 'Goals and medals are kept on this phone.'));
+}
+
 // ---------- the story ----------
 let story = readStory(remembered.get('story'));
 const keepStory = (next) => { story = next; remembered.set('story', JSON.stringify(story)); };
@@ -264,6 +321,7 @@ function home() {
       window.outbreakNote && el('p', { className: 'quiet', style: 'margin:0 0 6px;font-size:17px' }, window.outbreakNote),
       el('strong', { className: 'night' }, `Night ${tonight.night}. ${WEATHER_NAMES[buildNight(tonight.night).weather]}.`),
       el('p', { className: 'toll' }, toll),
+      el('button', { className: 'plain twist', onclick: showGoals }, el('u', {}, `${twistOf(tonight.night).name}. Goals ${goalsFor(tonight.night).filter(metOn(tonight.night)).length} of 3`)),
       el('div', { className: 'where' }, [['The street', false], ['My room', true]].map(([label, inRoom]) => el('button', { 'aria-pressed': stage.room.on === inRoom, onclick: (e) => choosePlace(inRoom, e.currentTarget) }, label))),
       // whichever has something new tonight comes first
       ...inOrder((look) => el('button', { className: look, id: 'walk', onclick: (e) => wander(e.currentTarget) }, storyFirst ? (story.beat ? 'Go on with the story' : 'Begin the story') : 'Walk the street', el('small', {}, chapterLine()))),
@@ -402,6 +460,9 @@ async function begin(button) {
   if (!ended) return void enter();
   const { ending, ...result } = ended.result;
   ended.result = result;
+  ended.won = addNight(record, start.night, result, ended.facts);
+  record = ended.won.record;
+  remembered.set('record', JSON.stringify(record));
   const onward = () => (start.run && !result.survived ? chooseWords(ended, start) : finish(ended, start, 0));
   if (ending) showEnding(ending, onward);
   else await onward();
@@ -441,7 +502,8 @@ async function finish(ended, start, words, button) {
   results(ended, counted);
 }
 
-function results({ result, met }, counted) {
+function results(ended, counted) {
+  const { result, met, won } = ended;
   const me = tonight.me, kills = Object.values(result.kills).reduce((a, b) => a + b, 0);
   const waiting = met.filter((person) => tonight.fallen.some((f) => f.id === person.id));
   const heading = result.survived ? 'You saw the dawn.' : `You fell at ${HOUR_NAMES[result.hour]}.`;
@@ -458,7 +520,10 @@ function results({ result, met }, counted) {
     counted?.gifts.antidote && el('p', {}, 'Three nights in a row. You earned an antidote.'),
     result.survived && me && el('p', {}, `${me.streak} ${me.streak === 1 ? 'night' : 'nights'} in a row.`),
     !counted && el('p', { className: 'quiet' }, me ? 'This was practice. Your counted night is already in.' : 'This was practice. Sign in with Pi and your nights count.'),
-    waiting.length > 0 && el('div', {}, el('h2', { style: 'font-size:25px;margin-top:10px' }, 'You met them tonight'), fallenList(waiting.slice(0, 5), () => results({ result, met }, counted))),
+    el('h2', { style: 'font-size:25px;margin-top:4px' }, 'Goals tonight'),
+    goalList(won.record.night),
+    won.medals.length > 0 && el('p', { className: 'medal' }, el('b', {}, won.medals.length > 1 ? 'New medals' : 'New medal'), won.medals.map((m) => m.name).join(', ')),
+    waiting.length > 0 && el('div', {}, el('h2', { style: 'font-size:25px;margin-top:10px' }, 'You met them tonight'), fallenList(waiting.slice(0, 5), () => results(ended, counted))),
     foot(
       el('button', { className: 'slab', onclick: () => share(message) }, 'Tell someone'),
       el('button', { className: 'slab dim', onclick: enter }, 'Back to the door')));
@@ -569,7 +634,7 @@ const soundSwitch = () => toggle('Sound', remembered.get('muted') !== '1', (on) 
 function showMore() {
   sheet(back(),
     el('h2', {}, 'How a night works'),
-    el('p', {}, `Hold your door from midnight to dawn: ${HOURS} short hours, about four minutes in all. Drag to look around. Tap the dead to shoot, and aim for the head. The edges of the screen glow where something is closing in. Grenades clear a crowd.`),
+    el('p', {}, `Hold your door from midnight to dawn: ${HOURS} short hours, about four minutes in all. Drag to look around. Tap the dead to shoot, and aim for the head. The edges of the screen glow where something is closing in. Grenades clear a crowd. Three headshots in a row fill your magazine, and between the hours you take one of three finds.`),
     el('p', {}, 'Choose My room and the dead come at you through your own camera. The picture stays on your phone: it is never saved or sent.'),
     el('p', {}, 'People knock. The living always knock three times, and you can see their breath in the cold. The dead miscount, or stand there without breathing. After three o\'clock the lights go out and something listens for you. Take your hands off the screen.'),
     el('p', {}, 'One night counts each day. Fall, and you walk through other players\' games as one of the dead until somebody spends an antidote on you. Every third night you survive in a row earns you one.'),
@@ -633,6 +698,7 @@ async function open() {
     return void sheet(el('h2', {}, 'The street did not load.'), el('p', {}, 'Check your signal and try again. If it keeps happening, update Pi Browser: the game needs WebGL.'), foot(el('button', { className: 'slab', onclick: () => location.reload() }, 'Try again')));
   }
   window.outbreak = { stage };
+  stage.torch(torchNow());
   stage.prepare().catch(() => { /* asked for again when the night starts */ });
   let problem = null;
   try {

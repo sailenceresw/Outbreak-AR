@@ -223,7 +223,7 @@ export async function buildWorld(scene, renderer) {
       cone.material.uniforms.strength.value = buzz * (1 - dawn);
       scene.environmentIntensity = inRoom ? 0.5 : api.lampOn ? 1 + dawn * 0.4 : 0.3;
       specks.material.uniforms.time.value = time;
-      bulbGlow.color.set('#ffcf8a').multiplyScalar(0.15 + buzz * 9);
+      bulbGlow.color.set('#ffcf8a').multiplyScalar(0.04 + buzz ** 1.6 * 9);
       const on = time % 1.1 < 0.55 && api.lampOn;
       blinkers.color.set(on ? '#ff8a1e' : '#3a1503').multiplyScalar(on ? 5 : 1);
       blink.intensity = on ? 7 : 0;

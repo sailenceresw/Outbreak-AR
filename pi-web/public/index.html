@@ -36,6 +36,8 @@
     <i id="left" class="side"></i><i id="right" class="side"></i>
     <p id="line" aria-live="polite"></p>
     <div id="heard" hidden><span>It is listening</span><i><b></b></i></div>
+    <p id="chain" aria-live="polite"></p>
+    <div id="pick" hidden></div>
     <div id="card"></div>
     <div id="way" hidden><b id="goal"></b><span><i id="point"></i><span id="metres"></span></span></div>
     <i id="stick"><b></b></i>
@@ -46,7 +48,7 @@
       <button data-open="no" class="slab dim">Stay silent</button>
     </div>
     <div class="bottom">
-      <div class="health"><i><b id="life"></b></i><span id="lifeText">100</span></div>
+      <span id="boards" hidden></span><div class="health"><i><b id="life"></b></i><span id="lifeText">100</span></div>
       <button id="grenade" aria-label="Throw a grenade"><b id="grenades">2</b><small>Grenade</small></button>
       <button id="reload" aria-label="Reload"><span id="rounds"></span><small>Reload</small></button>
     </div>
