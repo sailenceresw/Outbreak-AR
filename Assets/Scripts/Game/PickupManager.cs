@@ -32,8 +32,10 @@ public class PickupManager : GameSystem
 
     public void Tick()
     {
-        // a crate comes at once when the player runs low, not only when the gun is already empty
+        // supplies are in the room (SearchSystem). A crate is the way out for a player who runs low with nowhere left
+        // to look: a bare room, or one that's been turned over
         bool outOfAmmo = Weapons.AmmoCount <= Game.lowAmmoThreshold && activeAmmoPickup == null;
+        if (Game.Search.AnythingLeft) return;
         if (!outOfAmmo && Time.time < nextPickupTime) return;
         nextPickupTime = Time.time + Game.pickupSpawnInterval;
 

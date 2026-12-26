@@ -20,8 +20,21 @@ public interface IReports
     void Event(string name, object[] details);
 }
 
+// The game's own model, which recognises real things in the camera picture. Everything happens on the phone.
+public interface ISpotter
+{
+    int Width { get; }
+    int Height { get; }
+    bool Busy { get; }
+    // loads the model the first time; false when there isn't one
+    bool GetReady();
+    // rgb: Width x Height pixels from the top left. done gets the boxes and the scores
+    void Look(byte[] rgb, Action<float[], float[]> done);
+}
+
 public static class KitServices
 {
+    public static ISpotter Spotter;
     public static IReminders Reminders;
     public static IReports Reports;
 }
