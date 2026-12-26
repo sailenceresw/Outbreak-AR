@@ -5,7 +5,6 @@ An augmented-reality zombie survival shooter for Android and iOS, built with **U
 Scan your room, then hold off waves of zombies that claw up out of your floor. Turn to find them, listen for where they are, dodge acid and shoot to survive. Between fights, level up, complete daily missions and spend Supply Points on new guns. The game is played with the phone held sideways.
 
 <p align="center">
-  <img src="docs/screenshots/zombie-warzombie.jpg" alt="A rotting soldier zombie in a peaked cap reaching for the camera, with the red on-target crosshair, health and XP bars, Magnum Revolver ammo, and the fire, grenade and swap buttons" width="270">
   <img src="docs/screenshots/zombie-girl-attack.jpg" alt="A zombie girl lunging at the player at low health, with a red danger vignette, a 44 damage number and a second zombie flanking from the left" width="270">
   <img src="docs/screenshots/home-screen.jpg" alt="The home screen over the camera view: OUTBREAK title, survivor level card with XP bar, and Play, Levels, Missions, Shop and Settings buttons" width="270">
 </p>
