@@ -87,10 +87,11 @@ public class PostFX : MonoBehaviour
     }
 
     // the scanned room drawn as ruins: darker and sicklier, so what's still camera picture fits in
-    public void SetRuined(bool ruined)
+    // amount runs from 0, a clean room, to 1, when the rot is all around
+    public void SetRuined(float amount)
     {
-        roomExposure = ruined ? -0.3f : 0f;
-        roomFilter = ruined ? new Color(0.9f, 0.98f, 0.86f) : new Color(0.95f, 1f, 0.96f);
+        roomExposure = -0.3f * amount;
+        roomFilter = Color.Lerp(new Color(0.95f, 1f, 0.96f), new Color(0.9f, 0.98f, 0.86f), amount);
     }
 
     // 0 = safe, 1 = about to die

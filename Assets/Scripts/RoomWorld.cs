@@ -3,7 +3,7 @@ using UnityEngine;
 using UnityEngine.XR.ARFoundation;
 using UnityEngine.XR.ARSubsystems;
 
-// Turns the scanned room into the outbreak: cracked, bloody concrete over the real floor, ruined brick
+// Turns the scanned room into the outbreak, creeping out from the player's feet (RotMap): cracked, bloody concrete over the real floor, ruined brick
 // all round the room, from the wall distances RoomScan measures, and rusted metal over tables, each at
 // its real size and place. Real furniture the phone can measure still shows in front.
 public class RoomWorld : MonoBehaviour
@@ -38,6 +38,21 @@ public class RoomWorld : MonoBehaviour
     float nextRefresh;
     bool visible;
 
+    // the rot, and the texture every ruined surface reads it from
+    readonly RotMap rot = new RotMap();
+    Texture2D rotTexture;
+    const float RotStep = 1f / 20f;
+    float nextRot;
+    static readonly int RotTex = Shader.PropertyToID("_RotTex"), RotNoiseTex = Shader.PropertyToID("_RotNoise");
+    static readonly int RotScale = Shader.PropertyToID("_RotScale"), RotFloor = Shader.PropertyToID("_RotFloor");
+    // the grade follows the rot slowly, so the light drains away instead of switching
+    const float GradeSeconds = 2.5f;
+    float grade;
+    // how grown each thing on the walls is; it comes out of the wall once the rot is there
+    readonly float[] grown = new float[PropSlots];
+    readonly Vector3[] propScale = new Vector3[PropSlots];
+    const float RotReached = 0.8f, GrowSeconds = 0.7f;
+
     public static RoomWorld Attach(Camera camera)
     {
         if (camera == null) return null;
@@ -66,6 +81,7 @@ public class RoomWorld : MonoBehaviour
         walls.mesh = new Mesh();
         SetUpRenderer(wallRing.AddComponent<MeshRenderer>(), wallMaterial);
         LoadProps();
+        SetUpRot();
 
         floor = new GameObject("RuinedFloor");
         floor.transform.SetParent(root, false);
@@ -92,7 +108,63 @@ public class RoomWorld : MonoBehaviour
 
     void OnDestroy()
     {
+        RoomScan.Seen -= OnSeen;
         if (root != null) Destroy(root.gameObject);
+        if (rotTexture != null) Destroy(rotTexture);
+    }
+
+    // ---------- Rot ----------
+
+    void SetUpRot()
+    {
+        rotTexture = new Texture2D(RotMap.Size, RotMap.Size, TextureFormat.R8, false, true)
+        {
+            // the grid repeats as the player walks, and so does the texture
+            wrapMode = TextureWrapMode.Repeat, filterMode = FilterMode.Bilinear, name = "Rot",
+        };
+        Shader.SetGlobalTexture(RotTex, rotTexture);
+        Shader.SetGlobalTexture(RotNoiseTex, RotNoise.Texture());
+        Shader.SetGlobalFloat(RotScale, 1f / RotMap.Width);
+        UploadRot();
+        RoomScan.Seen += OnSeen;
+    }
+
+    void OnSeen(Vector3 from, Vector3 to)
+    {
+        if (visible) rot.See(from.x, from.z, to.x, to.z);
+    }
+
+    void UploadRot()
+    {
+        rotTexture.LoadRawTextureData(rot.Pixels);
+        rotTexture.Apply(false);
+    }
+
+    void SpreadRot()
+    {
+        Vector3 player = arCamera.transform.position;
+        Shader.SetGlobalFloat(RotFloor, ARWorld.FloorY);
+        // it waits for the real floor: until then there is nothing for it to creep over
+        if (ShowForPreview) rot.Fill();
+        else if (Time.time < nextRot || !ARWorld.HasRealFloor) return;
+        else rot.Tick(RotStep, player.x, player.z);
+        nextRot = Time.time + RotStep;
+        UploadRot();
+        grade = Mathf.MoveTowards(grade, rot.Around(player.x, player.z), RotStep / GradeSeconds);
+        if (PostFX.Instance != null) PostFX.Instance.SetRuined(grade);
+    }
+
+    // pipes, boards and vents push out of the wall where it has turned
+    void GrowProps()
+    {
+        for (int slot = 0; slot < PropSlots; slot++)
+        {
+            Transform prop = props[slot];
+            if (prop == null || !prop.gameObject.activeSelf || grown[slot] >= 1f) continue;
+            if (grown[slot] <= 0f && rot.Value(prop.position.x, prop.position.z) < RotReached && !ShowForPreview) continue;
+            grown[slot] = ShowForPreview ? 1f : Mathf.Min(grown[slot] + (Time.deltaTime / GrowSeconds), 1f);
+            prop.localScale = propScale[slot] * Mathf.SmoothStep(0.001f, 1f, grown[slot]);
+        }
     }
 
     // the screen pictures draw a fight without starting one
@@ -106,6 +178,8 @@ public class RoomWorld : MonoBehaviour
         if (show != visible) SetVisible(show);
         if (!visible) return;
 
+        SpreadRot();
+        GrowProps();
         UpdateFloor();
         if (Time.unscaledTime < nextRefresh) return;
         nextRefresh = Time.unscaledTime + RefreshSeconds;
@@ -123,7 +197,11 @@ public class RoomWorld : MonoBehaviour
         visible = show;
         root.gameObject.SetActive(show);
         nextRefresh = 0f;
-        if (PostFX.Instance != null) PostFX.Instance.SetRuined(show);
+        // each visit breaks out afresh
+        rot.Clear();
+        grade = 0f;
+        for (int i = 0; i < PropSlots; i++) HideProp(i);
+        if (PostFX.Instance != null) PostFX.Instance.SetRuined(0f);
     }
 
     // ---------- Floor ----------
@@ -303,10 +381,21 @@ public class RoomWorld : MonoBehaviour
         }
     }
 
+    void HideProp(int slot)
+    {
+        grown[slot] = 0f;
+        if (props[slot] != null) props[slot].localScale = propScale[slot] * 0.001f;
+    }
+
+    // the middle the walls were last measured from: when it moves, the slots are other stretches of wall
+    Vector3 propsCentre;
+
     void PlaceProps()
     {
         const int bins = RoomScan.Bins, step = bins / PropSlots;
         Vector3 centre = RoomScan.Centre;
+        if ((centre - propsCentre).sqrMagnitude > 0.01f) for (int i = 0; i < PropSlots; i++) HideProp(i);
+        propsCentre = centre;
         for (int slot = 0; slot < PropSlots; slot++)
         {
             int kind = SlotProp[slot];
@@ -342,11 +431,17 @@ public class RoomWorld : MonoBehaviour
                     r.receiveShadows = false;
                 }
                 props[slot] = prop.transform;
+                propScale[slot] = prop.transform.localScale;
+                HideProp(slot);
             }
             props[slot].gameObject.SetActive(true);
+            // measured at its full size, then put back to however far it has grown
+            Vector3 now = props[slot].localScale;
+            props[slot].localScale = propScale[slot];
             // its back against the wall: half its depth out from it, and a little more
             point += inward * (PropInset + HalfDepth(props[slot], facing, inward));
             props[slot].SetPositionAndRotation(point, facing);
+            props[slot].localScale = now;
         }
     }
 
