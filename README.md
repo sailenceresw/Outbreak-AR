@@ -106,6 +106,7 @@ Chapter 1 runs in `Level1.unity` and chapters 2-6 in `Level2.unity`. Levels foll
 - ARCore light estimation drives the scene lighting, and a shadow-catcher floor receives the zombies' shadows.
 - 3D positional sound: groans and footsteps come from the direction of each zombie.
 
+- The outbreak creeps out from your feet as you scan and walk: dark veins first, then the floor, the tables, and the walls from the bottom up. It follows you from room to room. Before the first scan of each session a note asks you to clear the floor and stay off roads and stairs.
 - The scanned room turns into ruins: cracked, bloody concrete on the floor, broken brick on the walls and rusted metal on tables, with real furniture still in front. ARCore only finds large flat surfaces, so anything else stays as the camera sees it. Settings > MY ROOM switches it off.
 
 **Story**

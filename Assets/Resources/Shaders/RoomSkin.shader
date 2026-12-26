@@ -1,5 +1,6 @@
 // The ruined surfaces laid over the real floor, walls and tables. Drawn right after the camera
-// picture and before everything else, so zombies are never hidden behind a wall the phone guessed wrong.
+// It only shows where the rot has crept to: dark veins first, then the surface behind them.
+// Drawn before the zombies, so zombies are never hidden behind a wall the phone guessed wrong.
 Shader "Outbreak/RoomSkin"
 {
     Properties
@@ -37,6 +38,15 @@ Shader "Outbreak/RoomSkin"
             TEXTURE2D(_BumpMap);
             SAMPLER(sampler_BumpMap);
 
+            // the rot from above, repeating as the player walks, and the pattern it eats its way through:
+            // r is how long each spot holds out, g the veins that run ahead
+            TEXTURE2D(_RotTex);
+            SAMPLER(sampler_RotTex);
+            TEXTURE2D(_RotNoise);
+            SAMPLER(sampler_RotNoise);
+            float _RotScale;
+            float _RotFloor;
+
             CBUFFER_START(UnityPerMaterial)
                 float4 _MainTex_ST;
                 half _Opacity;
@@ -60,6 +70,7 @@ Shader "Outbreak/RoomSkin"
                 half3 normalWS : TEXCOORD2;
                 half4 tangentWS : TEXCOORD3;
                 float3 toCamera : TEXCOORD4;
+                float3 world : TEXCOORD5;
             };
 
             Varyings Vert(Attributes input)
@@ -84,11 +95,24 @@ Shader "Outbreak/RoomSkin"
                 output.normalWS = normals.normalWS;
                 output.tangentWS = half4(normals.tangentWS, input.tangentOS.w * GetOddNegativeScale());
                 output.toCamera = _WorldSpaceCameraPos - world;
+                output.world = world;
                 return output;
             }
 
             half4 Frag(Varyings input, bool front : SV_IsFrontFace) : SV_Target
             {
+                // it climbs: the top of a wall turns last
+                half rot = SAMPLE_TEXTURE2D(_RotTex, sampler_RotTex, input.world.xz * _RotScale).r;
+                half height = saturate((input.world.y - _RotFloor) / 2.4);
+                half turned = saturate(rot * 1.5h - height * 0.5h);
+                half2 pattern = SAMPLE_TEXTURE2D(_RotNoise, sampler_RotNoise, input.uv * 0.8).rg;
+                half solid = smoothstep(pattern.r, pattern.r + 0.14h, turned * 1.25h - 0.08h);
+                half veins = smoothstep(0.7h, 0.92h, pattern.g) * smoothstep(0.02h, 0.3h, turned) * (1.0h - solid);
+                half cover = max(solid, veins * 0.9h);
+                clip(cover - 0.01h);
+                // wet and dark where it's fresh, with a slow red pulse
+                half fresh = saturate(solid * (1.0h - solid) * 4.0h + veins) * (1.0h - turned * 0.6h);
+
                 half3 color = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, input.uv).rgb;
                 half3 bump = UnpackNormal(SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, input.uv));
                 half3 n = normalize(input.normalWS);
@@ -106,7 +130,10 @@ Shader "Outbreak/RoomSkin"
                 half3 view = normalize(input.toCamera);
                 half3 from = normalize(view * 0.7h + main.direction * 0.3h + half3(0, 0.35h, 0));
                 half shade = 0.35h + 0.65h * saturate(dot(n, from));
-                return half4(color * (0.45h + 0.9h * light) * shade * 1.15h, input.alpha);
+                half3 lit = color * (0.45h + 0.9h * light) * shade * 1.15h;
+                half pulse = 0.75h + 0.25h * sin(_Time.y * 2.5);
+                lit = lerp(lit, half3(0.16h, 0.012h, 0.015h) * pulse, fresh * 0.85h);
+                return half4(lit, input.alpha * cover);
             }
             ENDHLSL
         }

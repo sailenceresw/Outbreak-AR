@@ -66,6 +66,7 @@ public class ScanGuide : MonoBehaviour
         ring.SetActive(false);
 
         ScanGuide guide = holder.AddComponent<ScanGuide>();
+        guide.noteTemplate = template;
         guide.prompt = scanPrompt;
         guide.content = rect;
         guide.Build(template);
@@ -170,6 +171,8 @@ public class ScanGuide : MonoBehaviour
         if (startLabel != null && startText != null) startLabel.text = startText;
     }
 
+    TMP_Text noteTemplate;
+
     static float Yaw(Vector3 direction) => Mathf.Atan2(direction.x, direction.z) * Mathf.Rad2Deg;
 
     int SectorOf(float yaw) => Mathf.FloorToInt(Mathf.Repeat(yaw - startYaw + SectorAngle / 2f, 360f) / SectorAngle) % Sectors;
@@ -181,10 +184,15 @@ public class ScanGuide : MonoBehaviour
         {
             shown = show;
             content.gameObject.SetActive(show);
-            if (show) Begin();
+            if (show)
+            {
+                Begin();
+                SafetyNote.ShowOnce(noteTemplate);
+            }
             else End();
         }
-        if (!show) return;
+        // nothing counts, and nothing starts by itself, while the player reads about their own safety
+        if (!show || SafetyNote.IsOpen) return;
 
         if (arCamera == null) arCamera = Camera.main;
         if (arCamera == null) return;

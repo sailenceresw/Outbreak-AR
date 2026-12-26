@@ -40,6 +40,10 @@ public class RoomScan : MonoBehaviour
     Vector3 centre;
     bool hasCentre;
     int version;
+    readonly float[] moved = new float[Bins];
+    // where the phone last measured something, for the rot to follow
+    public static event System.Action<Vector3, Vector3> Seen;
+    float nextLeaveCheck;
     int row;
     float nextCast, nextPlanes;
 
@@ -126,11 +130,34 @@ public class RoomScan : MonoBehaviour
             nextCast = now + CastSeconds;
             CastRow();
         }
+        if (now >= nextLeaveCheck)
+        {
+            nextLeaveCheck = now + 0.5f;
+            FollowPlayer();
+        }
         if (now >= nextPlanes)
         {
             nextPlanes = now + 0.5f;
             AddPlaneWalls();
         }
+    }
+
+    // out of this room and into the next: the walls are kept, but measured from where the player is now
+    void FollowPlayer()
+    {
+        Vector3 walked = arCamera.transform.position - centre;
+        if (!WallRing.HasLeft(distance, walked.x, walked.z)) return;
+        WallRing.Move(distance, walked.x, walked.z, moved);
+        centre = arCamera.transform.position;
+        for (int i = 0; i < Bins; i++)
+        {
+            distance[i] = moved[i];
+            nearerSince[i] = WallGuard.NotWaiting;
+            // what's known counts as a few readings, so fresh ones soon correct it
+            count[i] = next[i] = moved[i] > 0f ? MinSamples : 0;
+            for (int s = 0; s < count[i]; s++) samples[i, s] = moved[i];
+        }
+        version++;
     }
 
     // a row of rays across the screen, at three heights in turn, each a little to the side of the last
@@ -144,6 +171,7 @@ public class RoomScan : MonoBehaviour
             float x = Screen.width * (i + shift) / RaysPerCast;
             if (!raycasts.Raycast(new Vector2(x, y), hits, TrackableType.Depth | TrackableType.FeaturePoint)) continue;
             ARWorld.OfferDepth(hits[0].pose.position);
+            Seen?.Invoke(arCamera.transform.position, hits[0].pose.position);
             AddPoint(hits[0].pose.position, 1);
         }
     }
