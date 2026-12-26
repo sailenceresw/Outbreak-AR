@@ -38,7 +38,7 @@ public class SpawnFront
     {
         bool another = alive > 0 && level >= SecondSideLevel && roll() < SecondSideChance;
         if (!open || alive <= 0 || another) Open(level, facing, halfView, roll);
-        return Wrap(Within(side + (roll() * 2f - 1f) * Spread));
+        return Wrap(Within(side + (((roll() * 2f) - 1f) * Spread)));
     }
 
     void Open(int level, float facing, float halfView, System.Func<float> roll)
@@ -49,12 +49,12 @@ public class SpawnFront
 
         if (level < InSightLevels)
         {
-            side = Within(facing + (roll() * 2f - 1f) * Mathf.Min(InSightHalf, halfView));
+            side = Within(facing + (((roll() * 2f) - 1f) * Mathf.Min(InSightHalf, halfView)));
             return;
         }
-        float away = halfView + PastEdge + roll() * FurtherAtMost;
+        float away = halfView + PastEdge + (roll() * FurtherAtMost);
         float sign = roll() < 0.5f ? -1f : 1f;
-        float first = Within(facing + sign * away), other = Within(facing - sign * away);
+        float first = Within(facing + (sign * away)), other = Within(facing - (sign * away));
         // near the end of the reach only one side has room to stay out of sight
         side = Gap(first, facing) >= halfView || Gap(first, facing) >= Gap(other, facing) ? first : other;
     }

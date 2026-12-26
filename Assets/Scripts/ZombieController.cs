@@ -212,9 +212,9 @@ public partial class ZombieController : MonoBehaviour
         // the body throws itself forward to strike and falls back; the zombie itself stays where it stands
         bool striking = attackReadyTime >= 0f && Time.time >= attackReadyTime && !isDead && !isCelebrating && !IsBeingCaptured;
         float reach = striking ? ZombieGait.Lunge(Time.time - strikesFrom) : 0f;
-        if (animator == null || reach <= 0f && lunge <= 0f) return;
+        if (animator == null || (reach <= 0f && lunge <= 0f)) return;
         lunge = striking ? reach : Mathf.MoveTowards(lunge, 0f, Time.deltaTime * 4f);
-        animator.transform.localPosition = modelRestPosition + Vector3.forward * (lunge * ZombieGait.LungeReach);
+        animator.transform.localPosition = modelRestPosition + (Vector3.forward * (lunge * ZombieGait.LungeReach));
     }
 
     // leave a blood mark on the body part that was hit
@@ -992,13 +992,13 @@ public partial class ZombieController : MonoBehaviour
             float settled = detour;
             detour = 0f;
             // already in among the furniture: walk out of it the short way
-            if (!ARWorld.IsBlocked(position) && ARWorld.IsBlocked(position + direction * 0.5f))
+            if (!ARWorld.IsBlocked(position) && ARWorld.IsBlocked(position + (direction * 0.5f)))
             {
                 // the side it chose last time first, or it would dither at the corner
-                if (settled != 0f && !ARWorld.IsBlocked(position + Quaternion.Euler(0f, settled, 0f) * direction * 0.5f)) detour = settled;
+                if (settled != 0f && !ARWorld.IsBlocked(position + (Quaternion.Euler(0f, settled, 0f) * direction * 0.5f))) detour = settled;
                 else foreach (float angle in Detours)
                 {
-                    if (ARWorld.IsBlocked(position + Quaternion.Euler(0f, angle, 0f) * direction * 0.5f)) continue;
+                    if (ARWorld.IsBlocked(position + (Quaternion.Euler(0f, angle, 0f) * direction * 0.5f))) continue;
                     detour = angle;
                     break;
                 }
