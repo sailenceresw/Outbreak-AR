@@ -16,7 +16,7 @@ The names in these pictures are made up, and the room is a stand-in for a phone 
 ## The game
 
 - There is one night a day, and every player gets the same dead at the same moments. It takes about four minutes.
-- Drag to look, tap to shoot. The street gets busier each hour until dawn.
+- Drag to look, tap to shoot. On the street a pad on the left steps you aside from a bite. The street gets busier each hour until dawn.
 - Play on the street, or choose **My room** and the dead come at you through your own camera. Turn the phone to look. A browser can't find floors or furniture the way the phone app does, so this is simpler than the app's AR. Where the browser gives no camera, the street is always there.
 - Runners, crawlers, soldiers, and screamers that call the others until you shoot them. Dinesh Karki, Patient Zero, comes last. Two grenades, and a third at 2 AM.
 - After each of the first four hours you take one of three finds: a longer magazine, boards for the door, barbed wire and so on. Everybody is offered the same ones.

@@ -62,7 +62,7 @@ const hud = {
     $('hour').textContent = HOUR_NAMES[0];
     $('line').classList.remove('on');
   },
-  stop() { $('hud').hidden = true; this.chain(0); this.boards(0); $('pick').hidden = true; document.body.classList.remove('picking'); this.ask(null); this.heard(null); this.sides(0, 0); },
+  stop() { $('hud').hidden = true; document.body.classList.remove('guarding'); this.chain(0); this.boards(0); $('pick').hidden = true; document.body.classList.remove('picking'); this.ask(null); this.heard(null); this.sides(0, 0); },
   rounds(magazine) {
     $('rounds').replaceChildren(...Array.from({ length: magazine }, () => el('i')));
     $('rounds').classList.toggle('long', magazine > 12);
@@ -111,7 +111,12 @@ const hud = {
   // it stays on the page when out of sight, because a phone stops a video that is taken away
   room(on) { document.body.classList.toggle('inroom', on); $('shade').hidden = !on; },
   beam(aim, out) { $('shade').classList.toggle('out', out); $('shade').style.setProperty('--x', `${50 + aim.x * 34}%`); $('shade').style.setProperty('--y', `${50 - aim.y * 30}%`); },
-  fighting(on) { document.querySelector('.bottom').classList.toggle('on', on); if (!on) this.sides(0, 0); },
+  // pad: whether you can step about while you fight
+  fighting(on, pad = false) {
+    document.querySelector('.bottom').classList.toggle('on', on);
+    document.body.classList.toggle('guarding', on && pad);
+    if (!on) { this.sides(0, 0); this.stick(null); }
+  },
   sides(left, right) { $('left').style.opacity = left; $('right').style.opacity = right; },
   shot(x, y, part) {
     const mark = el('i', { className: `mark ${part || ''}` });
@@ -636,7 +641,7 @@ const soundSwitch = () => toggle('Sound', remembered.get('muted') !== '1', (on) 
 function showMore() {
   sheet(back(),
     el('h2', {}, 'How a night works'),
-    el('p', {}, `Hold your door from midnight to dawn: ${HOURS} short hours, about four minutes in all. Drag to look around. Tap the dead to shoot, and aim for the head. The edges of the screen glow where something is closing in. Grenades clear a crowd. Three headshots in a row fill your magazine, and between the hours you take one of three finds.`),
+    el('p', {}, `Hold your door from midnight to dawn: ${HOURS} short hours, about four minutes in all. Drag to look around, and use the pad on the left to step aside from a bite. Tap the dead to shoot, and aim for the head. The edges of the screen glow where something is closing in. Grenades clear a crowd. Three headshots in a row fill your magazine, and between the hours you take one of three finds.`),
     el('p', {}, 'Choose My room and the dead come at you through your own camera. The picture stays on your phone: it is never saved or sent.'),
     el('p', {}, 'People knock. The living always knock three times, and you can see their breath in the cold. The dead miscount, or stand there without breathing. After three o\'clock the lights go out and something listens for you. Take your hands off the screen.'),
     el('p', {}, 'One night counts each day. Fall, and you walk through other players\' games as one of the dead until somebody spends an antidote on you. Every third night you survive in a row earns you one.'),

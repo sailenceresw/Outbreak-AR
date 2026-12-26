@@ -16,6 +16,10 @@ import { BEAT_COUNT, beatFor } from './story.js';
 const EYE_HEIGHT = 1.62,
   RAIL = 1.85,
   RELOAD_SECONDS = 1.15;
+// how far you can step to either side of your door, how fast, and how wide a bite is
+const PORCH = 0.72,
+  SIDESTEP = 1.9,
+  BITE = 0.55;
 const TURN_LIMIT = 1.12,
   TORCH = 120,
   NEAR = 1.5;
@@ -358,6 +362,27 @@ export async function createStage(canvas, hud, progress) {
     return true;
   }
 
+  // in your own room the phone moves with you, so only the porch has a pad
+  const guarding = () => mode === 'fight' && !room.on;
+  const inReach = (z) => !guarding() || Math.abs(Math.sin(z.angle) * z.far - walk.me.x) < BITE;
+  // close up they turn towards you, but slower than you can step; and no two stand in the same place
+  function follow(z, step) {
+    if (guarding() && z.far < 5) z.angle += clamp(Math.atan2(walk.me.x, z.far) - z.angle, -0.36 * step, 0.36 * step);
+    for (const other of dead) {
+      if (other === z || other.down >= 0 || Math.abs(other.far - z.far) > 0.8) continue;
+      const gap = z.angle - other.angle,
+        space = 0.62 / Math.max(z.far, 1.5);
+      if (Math.abs(gap) < space) z.angle = clamp(z.angle + (gap >= 0 ? 1 : -1) * step * 0.5, -1.1, 1.1);
+    }
+  }
+  function sidestep(step) {
+    if (walk.on) return;
+    const { me, stick } = walk;
+    if (guarding() && health > 0) me.x = clamp(me.x + stick.x * SIDESTEP * step, -PORCH, PORCH);
+    else me.x += (0 - me.x) * Math.min(1, step * 6);
+    if (!guarding() && Math.abs(me.x) < 0.005) me.x = 0;
+  }
+
   function moveDead(z, step) {
     z.hit = Math.max(0, z.hit - step * 2.2);
     if (z.down >= 0) return void lieDown(z, step);
@@ -379,23 +404,25 @@ export async function createStage(canvas, hud, progress) {
         stride(z);
       }
       z.far = Math.max(RAIL, z.far - z.speed * z.pace * kit.pace * step * (1 - Math.min(1, z.hit * 1.4)));
-      for (const other of dead) {
-        if (other === z || other.down >= 0 || Math.abs(other.far - z.far) > 0.8) continue;
-        const gap = z.angle - other.angle,
-          space = 0.62 / Math.max(z.far, 1.5);
-        if (Math.abs(gap) < space) z.angle = clamp(z.angle + (gap >= 0 ? 1 : -1) * step * 0.35, -1.1, 1.1);
-      }
+      follow(z, step);
       place(z);
     } else if (z.hit <= 0.05) {
       if (z.attack < 0) {
+        follow(z, step);
+        place(z);
+      }
+      if (z.attack < 0 && inReach(z)) {
         z.attack = 0;
         z.bitten = false;
         z.body.play('attack', { rate: 1.75, fade: 0.2 });
       }
-      z.attack += step;
+      if (z.attack >= 0) z.attack += step;
       if (z.attack > 0.72 && !z.bitten) {
         z.bitten = true;
-        hurt(KINDS[z.counted].bite, pan(z.body.root.position.x, z.body.root.position.z));
+        // stepped aside in time
+        if (inReach(z)) hurt(KINDS[z.counted].bite, pan(z.body.root.position.x, z.body.root.position.z));
+        // it falls forward into the rail and needs a moment
+        else z.attack = 0;
       }
       if (z.attack > 1.45) z.attack = -1;
     }
@@ -622,7 +649,7 @@ export async function createStage(canvas, hud, progress) {
   canvas.addEventListener('pointerdown', (e) => {
     sound.wake();
     if (quiet) return void disturb(0.3);
-    fingers.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, at: performance.now(), dragged: false, walks: mode === 'out' && e.clientX < innerWidth * 0.46 && e.clientY > innerHeight * 0.38 && ![...fingers.values()].some((f) => f.walks) });
+    fingers.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, at: performance.now(), dragged: false, walks: (mode === 'out' || guarding()) && e.clientX < innerWidth * 0.46 && e.clientY > innerHeight * 0.38 && ![...fingers.values()].some((f) => f.walks) });
     canvas.setPointerCapture(e.pointerId);
   });
   canvas.addEventListener('pointermove', (e) => {
@@ -666,7 +693,7 @@ export async function createStage(canvas, hud, progress) {
   addEventListener('keyup', (e) => steer(e, 0));
   const held = {};
   function steer(e, down) {
-    if (!'wasd'.includes(e.key) || mode !== 'out') return;
+    if (!'wasd'.includes(e.key) || !(mode === 'out' || guarding())) return;
     held[e.key] = down;
     const x = (held.d || 0) - (held.a || 0),
       y = (held.s || 0) - (held.w || 0),
@@ -679,7 +706,7 @@ export async function createStage(canvas, hud, progress) {
   async function fight(hour) {
     mode = 'fight';
     hud.hour(hour);
-    hud.fighting(true);
+    hud.fighting(true, !room.on);
     sound.bell();
     const started = time,
       waiting = [...run.night.hours[hour]].sort((a, b) => a.at - b.at);
@@ -1072,7 +1099,7 @@ export async function createStage(canvas, hud, progress) {
     mode = 'ready';
     try {
       if (first) {
-        hud.line('', `${room.turning ? 'Turn with your phone' : 'Drag to look'}. Tap the dead to shoot. Aim for the head.`, 6);
+        hud.line('', room.on ? `${room.turning ? 'Turn with your phone' : 'Drag to look'}. Tap the dead to shoot. Aim for the head.` : 'Left thumb steps aside from bites. Right thumb looks. Tap to shoot, and aim for the head.', 7);
         await wait(1.5);
       } else if (twist.id !== 'plain') {
         hud.line(twist.name, twist.about, 4.5);
@@ -1303,6 +1330,7 @@ export async function createStage(canvas, hud, progress) {
       warnSides();
     }
     walk.tick(step, time);
+    sidestep(step);
     film.tick(step);
     call.tick(step);
     room.watch();
@@ -1396,8 +1424,9 @@ export async function createStage(canvas, hud, progress) {
         grenades,
         triangles: renderer.info.render.triangles,
         calls: renderer.info.render.calls,
-        dead: dead.filter((z) => z.down < 0).map((z) => ({ far: z.far, angle: z.angle, kind: z.kind, name: z.pioneer?.name })),
+        dead: dead.filter((z) => z.down < 0).map((z) => ({ far: z.far, angle: z.angle, attack: z.attack, kind: z.kind, name: z.pioneer?.name })),
         yaw: view.yaw,
+        me: walk.me.x,
         quiet: Boolean(quiet),
         guest: visitor?.guest,
         result: run?.result,
