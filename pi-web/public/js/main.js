@@ -262,8 +262,8 @@ const teller = (night) => ({
     return ending;
   },
 });
-const chapterLine = () => (finished(story) ? 'The story is told. The street is still yours.'
-  : waiting(story, tonight.night) ? `Chapter ${beatChapter() + 1} opens tomorrow night.`
+const chapterLine = () => (finished(story) ? 'Explore the street and search the houses.'
+  : waiting(story, tonight.night) ? `Explore and search the houses. Chapter ${beatChapter() + 1} is tomorrow.`
     : `Chapter ${beatChapter() + 1}: ${CHAPTERS[beatChapter()]}`);
 const beatChapter = () => beatFor({ ...story, night: -1 }, 0)?.chapter ?? CHAPTERS.length;
 
@@ -278,8 +278,8 @@ async function wander(button) {
   playing = false;
   document.body.classList.remove('stroll');
   if (ended?.fell) toast('They got you. You wake at your own door.');
-  if (ended?.ending) return void showEnding(ended.ending, home);
-  home();
+  if (ended?.ending) return void showEnding(ended.ending, enter);
+  enter();
 }
 
 async function showEnding(ending, then) {

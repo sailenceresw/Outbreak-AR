@@ -1005,6 +1005,10 @@ export async function createStage(canvas, hud, progress) {
 
   function tidy() {
     walk.clearUp();
+    // somebody may have left in the middle of a scene
+    film.end();
+    hud.card(null);
+    hud.scene(false);
     film.face(null);
     call.show(null);
     hud.call(null);
