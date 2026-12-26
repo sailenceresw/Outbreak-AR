@@ -15,13 +15,53 @@ export const KINDS = {
   boss: { hp: 20, speed: 0.95, bite: 35, points: 100 },
 };
 
-// What Pi buys. Finishes change looks only. An antidote brings one fallen player back.
-export const PRODUCTS = {
-  antidote: { price: 1, name: 'Antidote', about: 'Brings one fallen pioneer back before dawn.' },
-  ember: { price: 5, name: 'Ember finish', about: 'Cracked black steel, still hot inside.', finish: true },
-  bone: { price: 5, name: 'Bone finish', about: 'Pale, worn and carved.', finish: true },
-  midnight: { price: 5, name: 'Midnight finish', about: 'Deep blue, polished like glass.', finish: true },
+// The guns. Each is better at something and worse at something else, and every one of them can be earned:
+// dawns is how many counted nights you have to survive. Pi only brings it sooner.
+// rounds, reload (seconds), gap (seconds between shots), head and body (hit points taken)
+export const GUNS = {
+  pistol: { name: 'PT-9M pistol', about: 'Quick, honest, and it was in the drawer.', dawns: 0, rounds: 12, reload: 1.15, gap: 0.15, head: 3, body: 1 },
+  revolver: { name: 'Magnum revolver', about: 'One in the chest is enough for most of them. Six rounds, slow to fill.', dawns: 2, rounds: 6, reload: 1.7, gap: 0.5, head: 5, body: 3 },
+  // pellets: everything inside the cone is hit, weaker the further away it stands
+  shotgun: { name: 'Pump shotgun', about: 'Clears the porch. Useless past the gate.', dawns: 4, rounds: 5, reload: 1.9, gap: 0.8, head: 4, body: 3, cone: 0.13, reach: 9 },
+  // burst: rounds let go by one tap
+  smg: { name: 'Vector SMG', about: 'Three rounds a tap. Good on runners, poor on heads.', dawns: 7, rounds: 30, reload: 1.6, gap: 0.3, head: 1.5, body: 0.8, burst: 3 },
+  // through: how many it goes through; quiet: nobody outside hears it
+  crossbow: { name: 'Hunter’s crossbow', about: 'Silent, and it goes through two of them. One bolt at a time.', dawns: 10, rounds: 1, reload: 0.95, gap: 0.1, head: 8, body: 4, through: 2, quiet: true },
+  rifle: { name: 'Assault rifle', about: 'Two hard rounds a tap. Made for brutes. Slow to fill.', dawns: 14, rounds: 24, reload: 2.1, gap: 0.42, head: 3, body: 1.5, burst: 2 },
 };
+
+// What Pi buys. kind says which shelf it stands on; gives lists what a bag holds.
+// Finishes change looks only. An antidote brings one fallen player back.
+export const PRODUCTS = {
+  antidote: { kind: 'help', price: 1, name: 'Antidote', about: 'Brings one fallen pioneer back before dawn.', antidotes: 1 },
+  antidotes5: { kind: 'help', price: 4, name: 'Five antidotes', about: 'A doctor’s bag. Five for the price of four.', antidotes: 5 },
+  again: { kind: 'help', price: 1, name: 'One more night', about: 'Play tonight for the board again. Your best run stands.', agains: 1 },
+  pass: { kind: 'help', price: 12, name: 'Night watch, 30 nights', about: 'An antidote on each night you turn up, and the Marigold finish to keep.', nights: 30, gives: ['marigold'] },
+
+  revolver: { kind: 'gun', price: 4, name: GUNS.revolver.name },
+  shotgun: { kind: 'gun', price: 6, name: GUNS.shotgun.name },
+  smg: { kind: 'gun', price: 8, name: GUNS.smg.name },
+  crossbow: { kind: 'gun', price: 10, name: GUNS.crossbow.name },
+  rifle: { kind: 'gun', price: 12, name: GUNS.rifle.name },
+
+  ember: { kind: 'finish', price: 5, name: 'Ember finish', about: 'Cracked black steel, still hot inside.' },
+  bone: { kind: 'finish', price: 5, name: 'Bone finish', about: 'Pale, worn and carved.' },
+  midnight: { kind: 'finish', price: 5, name: 'Midnight finish', about: 'Deep blue, polished like glass.' },
+  rust: { kind: 'finish', price: 3, name: 'Rust finish', about: 'It has been in the rain as long as they have.' },
+  jade: { kind: 'finish', price: 5, name: 'Jade finish', about: 'Green stone with a light a long way down.' },
+  violet: { kind: 'finish', price: 7, name: 'Pioneer finish', about: 'Violet and gold, for those who were here first.' },
+  marigold: { kind: 'finish', price: 7, name: 'Marigold finish', about: 'The colour of the flowers on Kamala’s step.' },
+
+  first: { kind: 'bag', price: 6, name: 'First week bag', about: 'For somebody new to the street.', gives: ['revolver', 'rust'], antidotes: 2 },
+  porch: { kind: 'bag', price: 13, name: 'Porch bag', about: 'Close work and quick work.', gives: ['shotgun', 'smg', 'ember'], antidotes: 2 },
+  hunter: { kind: 'bag', price: 20, name: 'Hunter’s bag', about: 'The two that kill brutes.', gives: ['crossbow', 'rifle', 'jade'], antidotes: 3 },
+  painter: { kind: 'bag', price: 22, name: 'Every finish', about: 'All seven that Pi can buy.', gives: ['ember', 'bone', 'midnight', 'rust', 'jade', 'violet', 'marigold'] },
+  armoury: { kind: 'bag', price: 30, name: 'The whole armoury', about: 'All five guns, at once.', gives: ['revolver', 'shotgun', 'smg', 'crossbow', 'rifle'], antidotes: 5 },
+};
+// what stays with you after buying this: the thing itself, or what is in the bag
+export const keeps = (id) => PRODUCTS[id].gives || (['gun', 'finish'].includes(PRODUCTS[id].kind) ? [id] : []);
+// what the same things cost one by one
+export const apart = (id) => keeps(id).reduce((sum, thing) => sum + PRODUCTS[thing].price, 0) + (PRODUCTS[id].antidotes || 0) * PRODUCTS.antidote.price;
 
 export const FREE_FINISHES = {
   steel: { name: 'Steel finish', about: 'The one from the drawer.', streak: 0 },

@@ -1,6 +1,6 @@
 // One night at the door, from midnight to dawn. Runs the fight, the knocks, the quiet hour and both endings.
 import * as THREE from 'three';
-import { GRENADES, HOURS, KINDS, KNOCK_AFTER, QUIET_AFTER, STORY_NAMES, buildNight, buildVisitors, dice, scoreOf } from './rules.js';
+import { GRENADES, GUNS, HOURS, KINDS, KNOCK_AFTER, QUIET_AFTER, STORY_NAMES, buildNight, buildVisitors, dice, scoreOf } from './rules.js';
 import { Body, LOOKS, allFiles, everybody, loadCast, mesh, personFor, picture, watch } from './models.js';
 import { createRoom } from './room.js';
 import { buildGun } from './gun.js';
@@ -11,11 +11,10 @@ import { SUPPLIES, TORCHES, finds, newFacts, newKit, take, twistOf } from './ext
 import { sound } from './sound.js';
 import { createWalk } from './walk.js';
 import { createCall, createFilm } from './film.js';
-import { BEAT_COUNT, beatFor } from './story.js';
+import { BEAT_COUNT, nextFor } from './story.js';
 
 const EYE_HEIGHT = 1.62,
-  RAIL = 1.85,
-  RELOAD_SECONDS = 1.15;
+  RAIL = 1.85;
 // how far you can step to either side of your door, how fast, and how wide a bite is
 const PORCH = 0.72,
   SIDESTEP = 1.9,
@@ -217,6 +216,9 @@ export async function createStage(canvas, hud, progress) {
     frame = 0,
     last = 0,
     paused = false;
+  let gunId = 'pistol',
+    arm = GUNS.pistol,
+    burst = null;
   let kit = newKit(),
     facts = newFacts(),
     chain = 0,
@@ -465,22 +467,28 @@ export async function createStage(canvas, hud, progress) {
     chestAt = new THREE.Vector3(),
     line = new THREE.Line3(),
     close = new THREE.Vector3();
+  // one tap: one round, or a short burst
   function shoot(x, y) {
     if (!armed() || cooldown > 0 || reload >= 0 || health <= 0) return;
-    aim.set((x / innerWidth) * 2 - 1, 1 - (y / innerHeight) * 2);
     if (ammo < 1) return void startReload();
-    ammo--;
-    facts.shots++;
-    cooldown = 0.15;
-    gun.fire();
-    sound.shot();
-    muzzle.intensity = 7;
-    view.shake = Math.max(view.shake, 0.22);
-    // the head follows the hand a little, so a tap near the edge also turns you
-    turn(aim.x * -0.13, aim.y * 0.02);
-    walk.shotHeard();
-    ray.setFromCamera(aim, camera);
-    let best = null;
+    cooldown = arm.gap;
+    burst = null;
+    const head = round(x, y);
+    count(head);
+    if (arm.burst > 1 && ammo > 0) burst = { left: arm.burst - 1, next: 0.075, x, y };
+  }
+  // the rest of a burst climbs a little with each round
+  function keepFiring(step) {
+    if (!burst || (burst.next -= step) > 0) return;
+    if (!armed() || ammo < 1 || reload >= 0 || health <= 0) return void (burst = null);
+    burst.next = 0.075;
+    burst.y -= 5;
+    round(burst.x + (Math.random() - 0.5) * 8, burst.y);
+    if (--burst.left < 1) burst = null;
+  }
+  // everybody the shot could touch, nearest first
+  function inLine(wide) {
+    const found = [];
     for (const z of dead) {
       if (z.down >= 0 || z.calm || (z.free && !walk.sees(z))) continue;
       z.body.root.updateWorldMatrix(true, true);
@@ -494,16 +502,34 @@ export async function createStage(canvas, hud, progress) {
       else {
         line.set(chestAt, spot);
         const reach = ray.ray.distanceSqToSegment(line.start, line.end, close);
-        if (Math.sqrt(reach) < 0.25 * size + forgive) part = 'body';
+        if (Math.sqrt(reach) < 0.25 * size + forgive + away * wide) part = 'body';
       }
-      if (part && (!best || away < best.away)) best = { z, part, away, where: (part === 'head' ? spot : close).clone() };
+      if (part) found.push({ z, part, away, where: (part === 'head' ? spot : close).clone() });
     }
-    if (best) wound(best);
+    return found.sort((a, b) => a.away - b.away);
+  }
+  function round(x, y) {
+    aim.set((x / innerWidth) * 2 - 1, 1 - (y / innerHeight) * 2);
+    ammo--;
+    facts.shots++;
+    gun.fire();
+    sound.shot(gunId);
+    muzzle.intensity = arm.quiet ? 0 : arm.cone ? 11 : 7;
+    view.shake = Math.max(view.shake, { shotgun: 0.6, revolver: 0.45, crossbow: 0.1 }[gunId] || 0.22);
+    // the head follows the hand a little, so a tap near the edge also turns you
+    turn(aim.x * -0.13, aim.y * 0.02);
+    if (!arm.quiet) walk.shotHeard();
+    ray.setFromCamera(aim, camera);
+    const all = inLine(arm.cone || 0);
+    // pellets reach everybody in front of the barrel; a bolt goes through; a bullet stops in the first
+    const hits = arm.cone ? all.filter((h) => h.away < arm.reach * 2) : all.slice(0, arm.through || 1);
+    for (const hit of hits) wound(hit, arm.cone ? clamp(1.25 - hit.away / arm.reach, 0.2, 1) : 1);
+    const best = hits.find((h) => h.part === 'head') || hits[0];
     if (best) facts.hits++;
-    count(best?.part === 'head');
-    hud.shot(x, y, best?.part, best?.z.down >= 0);
+    hud.shot(x, y, best?.part, hits.some((h) => h.z.down >= 0));
     hud.ammo(ammo, false);
     if (ammo < 1) startReload();
+    return best?.part === 'head';
   }
   // headshots one after another: every third fills the magazine
   function count(head) {
@@ -522,8 +548,8 @@ export async function createStage(canvas, hud, progress) {
       hud.chain(chain, full);
     }
   }
-  function wound({ z, part, where, away }) {
-    z.hp -= part === 'head' ? 3 : kit.body;
+  function wound({ z, part, where, away }, power = 1) {
+    z.hp -= (part === 'head' ? arm.head : arm.body * kit.body) * power;
     z.hit = 1;
     z.attack = -1;
     if (z.scream > time) {
@@ -904,8 +930,8 @@ export async function createStage(canvas, hud, progress) {
       grenade: () => new THREE.Mesh(grenadeMesh.geometry, grenadeLook),
       fire() {
         gun.fire();
-        sound.shot();
-        muzzle.intensity = 7;
+        sound.shot(gunId);
+        muzzle.intensity = arm.quiet ? 0 : 7;
       },
       film,
       call(who) {
@@ -933,7 +959,7 @@ export async function createStage(canvas, hud, progress) {
   });
   // from the door to the street and back. story: { state, night, tell } from the screens
   async function goOut(story, bell) {
-    const beat = story && beatFor(story.state(), story.night);
+    const beat = story && nextFor(story.state(), story.night);
     hud.dark(true);
     hud.fighting(false);
     await wait(0.4);
@@ -947,7 +973,7 @@ export async function createStage(canvas, hud, progress) {
     reload = -1;
     hud.ammo(ammo, false);
     hud.fighting(true);
-    const chapter = beat ? beat.chapter : Math.floor((story?.state().beat ?? 0) / BEAT_COUNT) * 2;
+    const chapter = beat?.chapter ?? Math.floor((story?.state().beat ?? 0) / BEAT_COUNT) * 2;
     const ending = await walk.out({ beat, bell, chapter, fallen: run.fallen, told: (choice) => story.tell(choice), hint: story.hint(), keep: story.keep, kept: story.kept, boards: bell > 0 });
     hud.fighting(false);
     if (health <= 0) throw new Stopped('turned');
@@ -1003,8 +1029,9 @@ export async function createStage(canvas, hud, progress) {
   const skip = () => { skipped = true; sound.hush(); };
 
   // a walk of its own, with no night around it and nothing to lose but the walk
-  async function stroll({ story, fallen, finish }) {
+  async function stroll({ story, fallen, finish, gun: carried }) {
     await prepare();
+    await carry(carried);
     tidy();
     run = { result: { hour: 0, survived: false, health: 0, knocks: 0, heads: 0, kills: {} }, roll: Math.random, met: new Map(), fallen: fallen.filter((f) => !f.mine) };
     gun.finish(finish);
@@ -1030,6 +1057,14 @@ export async function createStage(canvas, hud, progress) {
     }
   }
 
+  // the gun for the next night; its model comes down the first time it is carried
+  async function carry(id) {
+    const wanted = GUNS[id] ? id : 'pistol';
+    await gun.carry(wanted);
+    gunId = wanted;
+    arm = GUNS[wanted];
+  }
+
   function tidy() {
     walk.clearUp();
     // somebody may have left in the middle of a scene
@@ -1048,7 +1083,8 @@ export async function createStage(canvas, hud, progress) {
     sleepers = [];
     fingers.clear();
     Object.assign(view, { yaw: 0, pitch: -0.05, toYaw: 0, toPitch: -0.05, shake: 0, sink: 0, roll: 0 });
-    kit = newKit();
+    kit = newKit(arm.rounds);
+    burst = null;
     facts = newFacts();
     chain = slowed = 0;
     ammo = kit.magazine;
@@ -1067,8 +1103,9 @@ export async function createStage(canvas, hud, progress) {
   }
 
   // Plays a whole night. Resolves with what happened, or null if the player left.
-  async function play({ night, seed, fallen, survivors, finish, first, story }) {
+  async function play({ night, seed, fallen, survivors, finish, first, story, gun: carried }) {
     await prepare();
+    await carry(carried);
     tidy();
     const roll = dice(seed + 99);
     const neighbours = [...STORY_NAMES].sort(() => roll() - 0.5);
@@ -1118,7 +1155,7 @@ export async function createStage(canvas, hud, progress) {
         }
         if (hour + 1 === QUIET_AFTER) await quietHour();
         if (OUT_AFTER.includes(hour + 1)) {
-          const next = beatFor(story.state(), story.night);
+          const next = nextFor(story.state(), story.night);
           if ((await offer(next)) === 'yes') result.ending = (await goOut(story, 75)) || result.ending;
           hud.dark(false);
           if (result.ending) hud.black(false);
@@ -1321,8 +1358,9 @@ export async function createStage(canvas, hud, progress) {
   function tick(step) {
     time += step;
     cooldown -= step;
+    keepFiring(step);
     if (mode === 'fight' || mode === 'out') {
-      if (reload >= 0 && (reload += step / (RELOAD_SECONDS * kit.reload)) >= 1) {
+      if (reload >= 0 && (reload += step / (arm.reload * kit.reload)) >= 1) {
         reload = -1;
         ammo = kit.magazine;
         hud.ammo(ammo, false);

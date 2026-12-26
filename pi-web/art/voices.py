@@ -26,6 +26,15 @@ CAST = {
     'Kamala’s note': ('bf_emma', 0.82, False),
     'Dinesh': ('bm_lewis', 0.72, False),
     'Dinesh’s diary': ('bm_lewis', 0.86, False),
+    'Rekha': ('bf_alice', 0.98, False),
+    'Rekha’s ledger': ('bf_alice', 0.88, False),
+    'Bishnu': ('bm_daniel', 0.88, True),
+    'Bishnu’s note': ('bm_daniel', 0.86, False),
+    'Old Tamang': ('bm_fable', 0.82, True),
+    'Dipesh': ('am_fenrir', 1.02, False),
+    'Halden’s clipboard': ('am_michael', 0.9, False),
+    'The clipboard man': ('am_eric', 0.9, False),
+    'Anita’s note': ('bf_lily', 0.86, False),
 }
 RADIO = 'highpass=f=320,lowpass=f=3300,acompressor=threshold=-20dB:ratio=5,'
 
@@ -35,10 +44,19 @@ def main():
     lines = json.loads(subprocess.run(['node', '-e', script], check=True, capture_output=True, text=True).stdout)
     kokoro = Kokoro(os.path.join(FOLDER, 'kokoro-v1.0.onnx'), os.path.join(FOLDER, 'voices-v1.0.bin'))
     os.makedirs(SITE + 'voice', exist_ok=True)
+    # lines that already have a recording keep it; delete said.js to speak everything again
+    script = "import('" + SITE + "js/said.js').then((s) => console.log(JSON.stringify(s.SAID)), () => console.log('{}'))"
+    spoken = json.loads(subprocess.run(['node', '-e', script], check=True, capture_output=True, text=True).stdout)
+    wanted = [f'{who}|{words}' for who, words in lines]
+    said, total = {line: spoken[line] for line in wanted if line in spoken}, 0
     for old in os.listdir(SITE + 'voice'):
-        os.remove(SITE + 'voice/' + old)
-    said, total = {}, 0
-    for number, (who, words) in enumerate(lines):
+        if old[:-4] not in said.values():
+            os.remove(SITE + 'voice/' + old)
+    number = max((int(name) for name in said.values()), default=-1)
+    for who, words in lines:
+        if f'{who}|{words}' in said:
+            continue
+        number += 1
         voice, pace, radio = CAST[who]
         text = words.replace('’', "'").replace('“', '').replace('”', '').replace('Dr ', 'Doctor ')
         sound, rate = kokoro.create(text, voice=voice, speed=pace, lang='en-gb' if voice[0] == 'b' else 'en-us')

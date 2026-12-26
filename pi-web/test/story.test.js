@@ -3,7 +3,7 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
 import { SAID } from '../public/js/said.js';
-import { BEAT_COUNT, CHAPTERS, ENDING_NAMES, PLACES, advance, beatFor, everyLine, finished, newStory, readStory, waiting } from '../public/js/story.js';
+import { BEAT_COUNT, CHAPTERS, ENDING_NAMES, PLACES, TALES, advance, advanceTale, beatFor, everyLine, finished, newStory, nextFor, readStory, taleFor, talesOf, waiting } from '../public/js/story.js';
 import { ARRIVE, LOOT, clear, isFree, slide } from '../public/js/town.js';
 
 // plays the whole story with these answers, one chapter a night
@@ -72,4 +72,26 @@ test('every line of the story has a voice', () => {
     assert.ok(name, words);
     assert.ok(existsSync(join(import.meta.dirname, `../public/voice/${name}.mp3`)), name);
   }
+});
+
+test('one tale a night, only when the main story rests, and all of them can be heard', () => {
+  let story = newStory(), night = 1;
+  assert.equal(taleFor(story, night), null);
+  while (beatFor(story, night)) ({ story } = advance(story, 'yes', night));
+  const heard = [];
+  for (; night <= TALES.length; night++) {
+    while (beatFor(story, night)) ({ story } = advance(story, 'no', night));
+    for (let i = 0; i < 3; i++) {
+      const beat = nextFor(story, night);
+      assert.ok(beat.tale && beat.goal && beat.take && beat.at && beat.call.length && beat.found.length);
+      assert.equal(beat.opens, i === 0);
+      if (i === 0) heard.push(beat.title);
+      ({ story } = advanceTale(story, beat.choice ? 'yes' : null, night));
+    }
+    assert.equal(taleFor(story, night), null, 'the next one waits for tomorrow');
+  }
+  assert.deepEqual(heard, TALES.map((t) => t.name));
+  assert.equal(Object.keys(talesOf(story).chosen).length, TALES.length);
+  assert.deepEqual(readStory(JSON.stringify(story)), story);
+  assert.equal(readStory('{"beat":2,"chosen":{},"tales":{"at":77}}').tales, undefined);
 });

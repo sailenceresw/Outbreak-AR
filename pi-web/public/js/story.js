@@ -115,6 +115,117 @@ const BEATS = [
 ];
 export const BEAT_COUNT = BEATS.length;
 
+// Other people's nights. One a night, once the main story is done for tonight.
+// They lean on nothing you chose in it, so they hold in any order of events.
+export const TALES = [
+  {
+    id: 'ledger', name: 'Rekha’s Ledger',
+    beats: [
+      {
+        place: 'step', who: 'town2', name: 'Rekha', goal: 'Somebody is counting out loud', take: 'Talk to her',
+        call: [['', 'A woman’s voice, across the road, counting under her breath.']],
+        found: [['Rekha', 'Don’t shoot. I’m only open until nine.'], ['', 'She keeps the shop on the corner. She has a ledger under one arm, held like a baby.'], ['Rekha', 'Everybody on this street owes me something. Find my keys and I’ll show you who.']],
+      },
+      {
+        place: 'van', thing: 'key', goal: 'Find Rekha’s keys by the white van', take: 'Take the keys',
+        call: [['', 'She says she dropped them by the van, running. She says it as if running were rude.']],
+        found: [['', 'Shop keys on a red ribbon. There is a price tag on them. It says, not for sale.']],
+      },
+      {
+        place: 'desk', thing: 'diary', goal: 'Rekha left the ledger for you', take: 'Open the ledger',
+        call: [['', 'She has gone. The ledger is on Karki Sir’s table, open, with a stone on it.']],
+        found: [['Rekha’s ledger', 'Bishnu, rice, two kilos. Hari, lamp oil. Karki Sir, chalk, again.'], ['', 'Every debt on the street is crossed out, all with one date. The first night.'], ['', 'Under the last line is your name, and a number. That one she left.']],
+        choice: { id: 'ledger', yes: 'Pay what you owe', no: 'Cross it out', after: { yes: [['', 'You leave the money in the tin. In the morning there is a bag of rice on your step.']], no: [['', 'You draw the line yourself. It is the only crooked one on the page.']] } },
+      },
+    ],
+  },
+  {
+    id: 'bus', name: 'Bus Number Nine',
+    beats: [
+      {
+        place: 'bus', thing: 'note', goal: 'Look in the driver’s seat', take: 'Read the timetable',
+        call: [['', 'The school bus has its inside light on. It was off yesterday.']],
+        found: [['', 'A timetable, with one stop written in by hand.'], ['Bishnu’s note', 'If the road is bad, I take them the long way. Nobody gets off until I count them.']],
+      },
+      {
+        place: 'road', thing: 'sound', goal: 'Something sounded a horn', take: 'Listen',
+        call: [['', 'A horn, far off. Two short, one long.']],
+        found: [['', 'Every child on this street knows that horn. It meant, sit down, we’re going.'], ['', 'The bus behind you has no battery. You checked.']],
+      },
+      {
+        place: 'van', thing: 'radio', goal: 'The horn is coming from the van', take: 'Turn the dial',
+        call: [['', 'There it is again. Two short, one long. Smaller this time, and made of tin.']],
+        found: [['Bishnu', 'Thirteen on. Thirteen sitting. We are going the long way.'], ['', 'It is a recording. It has played at this hour every night since the first.']],
+        choice: { id: 'bus', yes: 'Let it play', no: 'Switch it off', after: { yes: [['', 'You turn it up, so that whoever is out there knows the bus is running.']], no: [['', 'The street gets quieter. You had not noticed that it was helping.']] } },
+      },
+    ],
+  },
+  {
+    id: 'hill', name: 'The Man on the Hill',
+    beats: [
+      {
+        place: 'desk', thing: 'radio', goal: 'A radio is talking to itself', take: 'Answer it',
+        call: [['', 'A voice in Karki Sir’s house. An old man, being polite to nobody.']],
+        found: [['Old Tamang', 'Anybody? This is Tamang, on the hill. I have a radio, a goat, and a very good view.'], ['Old Tamang', 'I can see your street. I can see which windows still have a light.']],
+      },
+      {
+        place: 'step', who: 'town4', name: 'Dipesh', goal: 'Somebody is at the wrong house', take: 'Speak to him',
+        call: [['Old Tamang', 'There is a boy at the wrong house. He does not move the way they do. Go and look.']],
+        found: [['Dipesh', 'I knocked three times. Everywhere. People have stopped opening.'], ['', 'He is breathing. You can see it in the cold.'], ['Dipesh', 'Who told you I was here?']],
+      },
+      {
+        place: 'road', thing: 'sound', goal: 'Tamang is calling again', take: 'Hold up the radio',
+        call: [['Old Tamang', 'Is the boy inside? Good. Good.']],
+        found: [['Old Tamang', 'They are coming up the hill now. It is all right. I have had the view.']],
+        choice: { id: 'hill', yes: 'Tell him to run', no: 'Stay on the line', after: { yes: [['Old Tamang', 'On these knees? Go on, then. Look after the boy.'], ['', 'The radio hisses. A long way off, a goat.']], no: [['Old Tamang', 'Kind of you. Tell me what your street looks like, from the inside.'], ['', 'You tell him about every door, until nobody is listening.']] } },
+      },
+    ],
+  },
+  {
+    id: 'clipboard', name: 'The Clipboard',
+    beats: [
+      {
+        place: 'van', thing: 'note', goal: 'Something is under the wiper of the van', take: 'Take the clipboard',
+        call: [['', 'The van was empty yesterday. Now there is paper on the glass.']],
+        found: [['', 'A clipboard, with a map of your street. Every house has a number, and some have a tick.'], ['Halden’s clipboard', 'House four, three subjects. House six, none left.']],
+      },
+      {
+        place: 'step', thing: 'sound', goal: 'Somebody is knocking on every door', take: 'Speak through the door',
+        call: [['', 'Three knocks. A pause, to write something down. Three knocks, on the next door.']],
+        found: [['The clipboard man', 'You have my list. Good. I couldn’t remember which ones I had done.'], ['', 'You can see only his shoes, under the door. They are not a pair.'], ['The clipboard man', 'I was only meant to knock, and write down who answered.']],
+      },
+      {
+        place: 'desk', thing: 'note', goal: 'Read the last page of the list', take: 'Turn to the end',
+        call: [['', 'He walked off to the next street, still knocking. He left you the last page.']],
+        found: [['', 'It is your own address. The tick is already there.'], ['Halden’s clipboard', 'Subject answers the door. Subject always answers the door.']],
+        choice: { id: 'clipboard', yes: 'Burn the list', no: 'Keep the list', after: { yes: [['', 'It takes three matches. The ink burns green.']], no: [['', 'Somebody will want to know their names one day. You put it under the floor.']] } },
+      },
+    ],
+  },
+  {
+    id: 'marigolds', name: 'Marigolds',
+    beats: [
+      {
+        place: 'bus', thing: 'note', goal: 'There is an envelope on the bus step', take: 'Open the envelope',
+        call: [['', 'An envelope, tied to the bus with garden string. It has no name on it.']],
+        found: [['Anita’s note', 'To whoever is still walking about. The seeds are for you. It has to be somebody.'], ['', 'Marigolds. She has written, plant after the rain, and underlined after.']],
+      },
+      {
+        place: 'road', thing: 'sound', goal: 'Find some earth', take: 'Kneel down',
+        call: [['', 'The road has split, down the middle, where nobody has driven for a week.']],
+        found: [['', 'A crack as wide as your hand, with real earth in it.']],
+        choice: { id: 'marigolds', yes: 'Plant them here', no: 'Keep them for spring', after: { yes: [['', 'You make the holes with a grenade pin. It is the best use you have found for one.']], no: [['', 'You put them in your pocket. They rattle when you run. It helps.']] } },
+      },
+      {
+        place: 'step', thing: 'note', goal: 'Another envelope, on the wrong house', take: 'Read it',
+        call: [['', 'The same garden string, on another door.']],
+        found: [['Anita’s note', 'Thank you. I knew it would be somebody.'], ['', 'It is dated tomorrow.'], ['', 'All along the wall there are flowers in yellow chalk, as high as a child can reach.']],
+      },
+    ],
+  },
+];
+const NO_TALES = { at: 0, beat: 0, night: 0, chosen: {} };
+
 const ENDINGS = {
   everyone: {
     name: 'Everyone Home',
@@ -177,7 +288,7 @@ export const PROLOGUE = [
 // every line anybody says, as [who, words], for the voices
 export function everyLine() {
   const lines = PROLOGUE.map((words) => ['', words]);
-  for (const beat of BEATS) for (const line of [...beat.call, ...beat.found, ...Object.values(beat.choice?.after || {}).flat()]) if (!line.black) lines.push(line.line || line);
+  for (const beat of [...BEATS, ...TALES.flatMap((tale) => tale.beats)]) for (const line of [...beat.call, ...beat.found, ...Object.values(beat.choice?.after || {}).flat()]) if (!line.black) lines.push(line.line || line);
   for (const ending of Object.values(ENDINGS)) lines.push(...ending.lines.map((words) => ['', words]));
   return [...new Map(lines.map((l) => [l.join('|'), l])).values()];
 }
@@ -189,7 +300,11 @@ export function readStory(text) {
   try {
     const s = JSON.parse(text);
     if (!Number.isInteger(s.beat) || s.beat < 0 || s.beat > BEAT_COUNT || typeof s.chosen !== 'object' || !s.chosen) return newStory();
-    return { beat: s.beat, chosen: s.chosen, night: Number(s.night) || 0, endings: Array.isArray(s.endings) ? s.endings.filter((e) => ENDING_NAMES.includes(e)) : [] };
+    const t = s.tales, whole = Number.isInteger(t?.at) && t.at >= 0 && t.at <= TALES.length && Number.isInteger(t.beat) && t.beat >= 0 && t.beat < 3 && t.chosen && typeof t.chosen === 'object';
+    return {
+      beat: s.beat, chosen: s.chosen, night: Number(s.night) || 0, endings: Array.isArray(s.endings) ? s.endings.filter((e) => ENDING_NAMES.includes(e)) : [],
+      ...(whole && { tales: { at: t.at, beat: t.beat, night: Number(t.night) || 0, chosen: t.chosen } }),
+    };
   } catch {
     return newStory();
   }
@@ -208,11 +323,27 @@ export function beatFor(story, night) {
   return { ...beat, opens: story.beat === 0 || BEATS[story.beat - 1].chapter !== beat.chapter, at: PLACES[beat.place], call: pick(beat.call, story.chosen), found: pick(beat.found, story.chosen) };
 }
 
+// where the player is among the other people's nights
+export const talesOf = (story) => story.tales || NO_TALES;
+// the next piece of somebody else's night, or null: they wait until the main story rests, and a new one starts each night
+export function taleFor(story, night) {
+  const { at, beat, night: told } = talesOf(story);
+  if (at >= TALES.length || beatFor(story, night) || (beat === 0 && told === night)) return null;
+  const tale = TALES[at];
+  return { ...tale.beats[beat], tale: tale.id, title: tale.name, opens: beat === 0, at: PLACES[tale.beats[beat].place] };
+}
+export const nextFor = (story, night) => beatFor(story, night) || taleFor(story, night);
+export function advanceTale(story, choice, night) {
+  const { at, beat, chosen } = talesOf(story), now = TALES[at], piece = now.beats[beat];
+  const last = beat + 1 >= now.beats.length;
+  return { story: { ...story, tales: { at: last ? at + 1 : at, beat: last ? 0 : beat + 1, night, chosen: piece.choice ? { ...chosen, [piece.choice.id]: choice === 'yes' ? 'yes' : 'no' } : chosen } }, ending: null };
+}
+
 // after a beat: remembers the choice and moves on. Returns the new story, with an ending if that was the last one.
 export function advance(story, choice, night) {
   const beat = BEATS[story.beat], chosen = { ...story.chosen };
   if (beat.choice) chosen[beat.choice.id] = choice === 'yes' ? 'yes' : 'no';
-  const next = { beat: story.beat + 1, chosen, night, endings: story.endings };
+  const next = { beat: story.beat + 1, chosen, night, endings: story.endings, ...(story.tales && { tales: story.tales }) };
   if (!finished(next)) return { story: next, ending: null };
   const ending = endingOf(chosen);
   next.endings = [...new Set([...story.endings, ending.name])];

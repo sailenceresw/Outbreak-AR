@@ -1,8 +1,8 @@
 // Everything the game asks of its server, kept apart from any web framework so tests can call it directly.
 // The browser is never trusted: who you are comes from Pi, prices come from here, and scores are worked out again.
 import {
-  ANTIDOTE_EVERY, FREE_FINISHES, LAST_WORDS, PRODUCTS,
-  nextNightAt, nightNumber, scoreOf, whyImpossible,
+  ANTIDOTE_EVERY, FREE_FINISHES, GUNS, LAST_WORDS, PRODUCTS,
+  keeps, nextNightAt, nightNumber, scoreOf, whyImpossible,
 } from '../public/js/rules.js';
 
 const SESSION_MS = 12 * 3600e3;
@@ -23,12 +23,16 @@ export function createApp({ store, pi, secret, now = Date.now, validationKey = '
   const fresh = (uid, name) => ({
     uid, rev: 0, name, hidden: true, asked: false, streak: 0, best: 0, nights: 0, last: 0,
     night: 0, starts: 0, tries: 0, fallenId: null, savedBy: null,
-    antidotes: 1, cured: 0, finish: 'steel', owned: [], paid: [], ads: [], adNight: 0,
+    antidotes: 1, agains: 0, pass: 0, cured: 0, gun: 'pistol', finish: 'steel', owned: [], paid: [], ads: [], adNight: 0,
   });
 
   // a new night gives everyone one try that counts
   function rollOver(player, night) {
-    if (player.night !== night) Object.assign(player, { night, starts: 0, tries: 1, fallenId: null, savedBy: null });
+    if (player.night !== night) {
+      Object.assign(player, { night, starts: 0, tries: 1, fallenId: null, savedBy: null, againNight: 0 });
+      // the night watch brings an antidote for every night its owner turns up
+      if ((player.pass || 0) >= night) player.antidotes++;
+    }
     if (player.last < night - 1) player.streak = 0;
     return player;
   }
@@ -45,13 +49,22 @@ export function createApp({ store, pi, secret, now = Date.now, validationKey = '
     throw new Refused(409, 'Busy. Try again.');
   }
 
+  // bought, or earned by surviving
+  const guns = (player) => Object.keys(GUNS).filter((id) => player.nights >= GUNS[id].dawns || player.owned.includes(id));
+  const finishes = (player) => [...Object.keys(FREE_FINISHES).filter((id) => player.best >= FREE_FINISHES[id].streak), ...player.owned.filter((id) => PRODUCTS[id]?.kind === 'finish')];
+  const has = (player, id) => guns(player).includes(id) || finishes(player).includes(id);
+
   const shownName = (player) => (player.hidden ? 'A pioneer' : player.name);
+
+  // tonight is already counted, they are still standing, and this is the first extra try tonight
+  const canPlayAgain = (player) => player.tries < 1 && !player.fallenId && player.againNight !== player.night;
 
   const publicSelf = (player) => ({
     name: player.name, hidden: player.hidden, asked: Boolean(player.asked), streak: player.streak, best: player.best, nights: player.nights,
     counts: player.tries > 0 && player.starts < STARTS_PER_NIGHT, fallen: Boolean(player.fallenId),
     savedBy: player.savedBy, antidotes: player.antidotes, cured: player.cured, finish: player.finish,
-    owned: [...Object.keys(FREE_FINISHES).filter((id) => player.best >= FREE_FINISHES[id].streak), ...player.owned],
+    owned: finishes(player), guns: guns(player), gun: guns(player).includes(player.gun) ? player.gun : 'pistol',
+    agains: player.agains || 0, again: canPlayAgain(player), watch: Math.max(0, (player.pass || 0) - player.night + 1),
     adReady: player.adNight !== player.night,
   });
 
@@ -109,7 +122,9 @@ export function createApp({ store, pi, secret, now = Date.now, validationKey = '
     const payment = await pi.getPayment(paymentId);
     const product = checkPayment(payment, uid);
     const player = await change(uid, () => {});
-    if (product.finish && player.owned.includes(product.id)) throw new Refused(409, 'You already own this.');
+    // nobody pays for a bag with nothing new in it
+    const kept = keeps(product.id);
+    if (kept.length && !product.nights && kept.every((id) => has(player, id))) throw new Refused(409, 'You already own this.');
     await store.savePayment({ id: paymentId, uid, product: product.id, amount: product.price, status: 'approved', txid: null });
     if (!payment.status?.developer_approved) await pi.approve(paymentId);
     return { ok: true };
@@ -128,10 +143,19 @@ export function createApp({ store, pi, secret, now = Date.now, validationKey = '
     const first = await change(uid, (player) => {
       if (player.paid.includes(paymentId)) return false;
       player.paid.push(paymentId);
-      if (product.finish) {
-        if (!player.owned.includes(product.id)) player.owned.push(product.id);
-        player.finish = product.id;
-      } else player.antidotes++;
+      for (const id of keeps(product.id)) {
+        if (!player.owned.includes(id)) player.owned.push(id);
+        // straight into the hand, so the player sees what they bought
+        if (GUNS[id]) player.gun = id;
+        else player.finish = id;
+      }
+      player.antidotes += product.antidotes || 0;
+      player.agains = (player.agains || 0) + (product.agains || 0);
+      if (product.nights) {
+        // bought again before it ends, the nights add up; tonight's antidote comes with it
+        if ((player.pass || 0) < player.night) { player.pass = player.night - 1; player.antidotes++; }
+        player.pass += product.nights;
+      }
       return true;
     });
     await store.savePayment({ id: paymentId, uid, product: product.id, amount: product.price, status: 'delivered', txid: payment.transaction?.txid || txid || null });
@@ -210,6 +234,16 @@ export function createApp({ store, pi, secret, now = Date.now, validationKey = '
       return { score, gifts, tonight: await tonight(uid) };
     },
 
+    // a night kept in the bag: tonight can be counted once more, and the best run stands
+    'POST again': async ({ uid }) => {
+      await change(signedIn(uid), (player) => {
+        if (!canPlayAgain(player)) throw new Refused(409, 'Not tonight.');
+        if (!player.agains) throw new Refused(402, 'You have no extra night.');
+        Object.assign(player, { agains: player.agains - 1, againNight: player.night, tries: 1, starts: 0 });
+      });
+      return { tonight: await tonight(uid) };
+    },
+
     'POST cure': async ({ uid, body }) => ({ ...(await cure(signedIn(uid), body.id)), tonight: await tonight(uid) }),
     'POST pay/approve': ({ uid, body }) => approve(signedIn(uid), idOf(body.paymentId)),
     'POST pay/complete': async ({ uid, body }) => ({
@@ -237,8 +271,12 @@ export function createApp({ store, pi, secret, now = Date.now, validationKey = '
         // nobody's Pi name is shown to other players until they have said yes
         if (typeof body.hidden === 'boolean') Object.assign(p, { hidden: body.hidden, asked: true });
         if (body.finish !== undefined) {
-          if (!publicSelf(p).owned.includes(body.finish)) throw new Refused(403, 'You do not own this.');
+          if (!finishes(p).includes(body.finish)) throw new Refused(403, 'You do not own this.');
           p.finish = body.finish;
+        }
+        if (body.gun !== undefined) {
+          if (!guns(p).includes(body.gun)) throw new Refused(403, 'You do not own this.');
+          p.gun = body.gun;
         }
       });
       if (typeof body.hidden === 'boolean') await store.rename(uid, shownName(player));

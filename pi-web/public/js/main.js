@@ -1,12 +1,12 @@
 // Screens and buttons. The night itself is in night.js.
-import { FREE_FINISHES, HOURS, LAST_WORDS, PRODUCTS, buildNight, nextNightAt, nightNumber } from './rules.js';
-import { FINISHES } from './gun.js';
+import { HOURS, LAST_WORDS, PRODUCTS, buildNight, nextNightAt, nightNumber } from './rules.js';
 import { createStage } from './night.js';
 import { net } from './net.js';
+import { createShop } from './shop.js';
 import { sound } from './sound.js';
 import { ENDING_SHOTS, OPENING } from './scenes.js';
 import { KEEPSAKES, MEDALS, TORCHES, addKeepsake, addNight, goalsFor, readRecord, twistOf } from './extras.js';
-import { CHAPTERS, ENDING_NAMES, PROLOGUE, advance, beatFor, finished, newStory, readStory, waiting } from './story.js';
+import { CHAPTERS, ENDING_NAMES, PROLOGUE, TALES, advance, advanceTale, beatFor, finished, newStory, nextFor, readStory, taleFor, talesOf, waiting } from './story.js';
 
 const $ = (id) => document.getElementById(id);
 const HOUR_NAMES = ['12 AM', '1 AM', '2 AM', '3 AM', '4 AM', '5 AM'];
@@ -66,6 +66,7 @@ const hud = {
   rounds(magazine) {
     $('rounds').replaceChildren(...Array.from({ length: magazine }, () => el('i')));
     $('rounds').classList.toggle('long', magazine > 12);
+    $('rounds').classList.toggle('many', magazine > 20);
     this.ammo(magazine, false);
   },
   // everything a find may have changed
@@ -181,11 +182,11 @@ const hud = {
     $('stick').style.top = `${y}px`;
     $('stick').firstElementChild.style.transform = `translate(${dx}px, ${dy}px)`;
   },
-  // the name of a chapter, alone on black
-  card(chapter) {
-    const show = chapter !== null;
+  // the number of a chapter, or the name of a tale, alone on black
+  card(title) {
+    const show = title !== null, chapter = typeof title === 'number';
     document.body.classList.toggle('card', show);
-    if (show) $('card').replaceChildren(el('span', {}, `Chapter ${chapter + 1}`), CHAPTERS[chapter]);
+    if (show) $('card').replaceChildren(el('span', {}, chapter ? `Chapter ${title + 1}` : 'Somebody else’s night'), chapter ? CHAPTERS[title] : title);
   },
   // a black screen that still lets words and choices through
   black(on) { document.body.classList.toggle('black', on); },
@@ -262,14 +263,15 @@ const teller = (night) => ({
   },
   tell(choice) {
     // in the preview there is no waiting for tomorrow
-    const { story: next, ending } = advance(story, choice, window.outbreakCall ? -1 : night);
+    const { story: next, ending } = (beatFor(story, night) ? advance : advanceTale)(story, choice, window.outbreakCall ? -1 : night);
     keepStory(next);
     return ending;
   },
 });
-const chapterLine = () => (finished(story) ? 'Explore the street and search the houses.'
+const chapterLine = () => (taleFor(story, tonight.night)?.title
+  || (finished(story) ? (talesOf(story).at < TALES.length ? 'Search the houses. Another story starts tomorrow.' : 'Explore the street and search the houses.')
   : waiting(story, tonight.night) ? `Explore and search the houses. Chapter ${beatChapter() + 1} is tomorrow.`
-    : `Chapter ${beatChapter() + 1}: ${CHAPTERS[beatChapter()]}`);
+    : `Chapter ${beatChapter() + 1}: ${CHAPTERS[beatChapter()]}`));
 const beatChapter = () => beatFor({ ...story, night: -1 }, 0)?.chapter ?? CHAPTERS.length;
 
 async function wander(button) {
@@ -279,7 +281,7 @@ async function wander(button) {
   document.body.classList.remove('home');
   $('screen').replaceChildren();
   document.body.classList.add('stroll');
-  const ended = await stage.stroll({ story: teller(tonight.night), fallen: tonight.fallen, finish: tonight.me?.finish || 'steel' });
+  const ended = await stage.stroll({ story: teller(tonight.night), fallen: tonight.fallen, finish: tonight.me?.finish || 'steel', gun: shop.gunFor(false) });
   playing = false;
   document.body.classList.remove('stroll');
   if (ended?.fell) toast('They got you. You wake at your own door.');
@@ -314,7 +316,14 @@ function showStory() {
     el('ul', {}, CHAPTERS.map((name, i) => el('li', { className: i === at ? 'me' : '' },
       el('div', {}, el('b', {}, i <= at ? `${i + 1}. ${name}` : `${i + 1}. Not yet`), el('span', {}, i < at ? 'Told' : i === at ? (waiting(story, tonight.night) ? 'Tomorrow night' : 'Tonight') : ''))))),
     el('p', { className: 'quiet', style: 'margin-top:16px' }, story.endings.length ? `Endings found: ${story.endings.join(', ')}. There are ${ENDING_NAMES.length}.` : `There are ${ENDING_NAMES.length} endings. What you choose decides who is at the door. The story is kept on this phone.`),
-    finished(story) && foot(el('button', { className: 'slab', onclick: () => { keepStory({ ...newStory(), endings: story.endings }); showStory(); } }, 'Tell it again')));
+    el('h2', { style: 'margin-top:26px' }, 'Other people’s nights'),
+    el('p', {}, 'When your own story rests, somebody else on the street has one. A new one starts each night.'),
+    el('ul', {}, TALES.map((tale, i) => {
+      const { at: now, beat } = talesOf(story);
+      const state = i < now ? 'Heard' : i > now ? '' : beat ? 'Half told' : taleFor(story, tonight.night) ? 'Tonight' : 'Next';
+      return el('li', { className: i === now ? 'me' : '' }, el('div', {}, el('b', {}, i <= now ? tale.name : 'Not yet'), el('span', {}, state)));
+    })),
+    finished(story) && foot(el('button', { className: 'slab', onclick: () => { keepStory({ ...newStory(), endings: story.endings, ...(story.tales && { tales: story.tales }) }); showStory(); } }, 'Tell it again')));
 }
 
 function home() {
@@ -336,7 +345,7 @@ function home() {
         : me.counts ? (me.streak ? `${me.streak} ${me.streak === 1 ? 'night' : 'nights'} survived in a row.` : 'Your streak starts tonight.')
           : `Tonight is done. ${me.streak} in a row.`;
   const toll = fallen ? `${people(fallen)} ${fallen === 1 ? 'is' : 'are'} out there. ${cured ? `${cured} brought back.` : 'Nobody has been brought back yet.'}` : 'Nobody has fallen yet tonight.';
-  const storyFirst = Boolean(beatFor(story, window.outbreakCall ? -2 : tonight.night));
+  const storyFirst = Boolean(nextFor(story, window.outbreakCall ? -2 : tonight.night));
   const inOrder = (walkButton) => (storyFirst && !stage.room.on ? [walkButton('slab'), nightButton('slab dim')] : [nightButton('slab'), walkButton('slab dim')]);
   const nightButton = (look) => el('button', { className: look, id: 'play', onclick: (e) => begin(e.currentTarget) }, stage.room.on ? 'Fight in my room' : me?.counts ? 'Hold the door' : 'Practise the night', el('small', {}, stage.room.on ? 'Through your camera. ' + status : status));
   $('screen').replaceChildren(el('div', { id: 'title' },
@@ -354,7 +363,7 @@ function home() {
         el('button', { onclick: showStory }, el('u', {}, 'Story')),
         el('button', { onclick: showFallen }, el('u', {}, 'Fallen')),
         el('button', { onclick: showBoard }, el('u', {}, 'Board')),
-        el('button', { onclick: showGun }, el('u', {}, 'Gun')),
+        el('button', { onclick: () => shop.show() }, el('u', {}, 'Shop')),
         el('button', { onclick: showMore }, el('u', {}, 'More'))))));
 }
 
@@ -418,7 +427,7 @@ async function signIn(button) {
 
 function piIsSilent() {
   sheet(back(), el('h2', { className: 'unanswered' }, 'Pi has not answered.'),
-    el('p', {}, 'Sign-in only works in the Pi Browser app. If a Pi window is open, answer it there. Otherwise open this address in Pi Browser:'),
+    el('p', {}, 'If a Pi window is open, answer it there. If there is none, close the game and open it inside Pi Browser from its own page: Develop, then the name of the app. Pi may stay silent when the address is typed in.'),
     el('p', {}, location.host),
     el('p', { className: 'quiet' }, 'Already in Pi Browser? Take a picture of these lines and send it to us.'),
     ...net.report().map((line) => el('p', { className: 'quiet', style: 'margin:4px 0;overflow-wrap:anywhere' }, line)));
@@ -480,7 +489,7 @@ async function begin(button) {
   try { light = await navigator.wakeLock?.request('screen'); } catch { /* the phone may say no */ }
   const first = !remembered.get('played');
   const ended = await stage.play({
-    night: start.night, seed: start.seed, first, finish: tonight.me?.finish || 'steel', fallen: tonight.fallen,
+    night: start.night, seed: start.seed, first, finish: tonight.me?.finish || 'steel', gun: shop.gunFor(Boolean(start.run)), fallen: tonight.fallen,
     story: teller(start.night),
     survivors: tonight.board.filter((row) => row.survived && !row.mine && row.name !== 'A pioneer').map((row) => row.name),
   });
@@ -556,6 +565,7 @@ function results(ended, counted) {
     waiting.length > 0 && el('div', {}, el('h2', { style: 'font-size:25px;margin-top:10px' }, 'You met them tonight'), fallenList(waiting.slice(0, 5), () => results(ended, counted))),
     foot(
       el('button', { className: 'slab', onclick: () => share(message) }, 'Tell someone'),
+      counted && me?.again && el('button', { className: 'slab dim', onclick: () => shop.show('help') }, 'Try tonight again', el('small', {}, 'Your best run stands')),
       el('button', { className: 'slab dim', onclick: enter }, 'Back to the door')));
 }
 async function share(text) {
@@ -568,14 +578,13 @@ function enter() {
 }
 
 // ---------- the fallen, and bringing them back ----------
-const price = (product) => `${PRODUCTS[product].price} π`;
 
 function fallenList(list, after) {
   return el('ul', {}, list.map((person) => {
     const row = tonight.fallen.find((f) => f.id === person.id) || person;
     return el('li', { className: row.mine ? 'me' : '' },
       el('div', {}, el('b', {}, row.mine ? `${row.name} (you)` : row.name), el('span', {}, `${HOUR_NAMES[row.hour]}. ${row.words}`)),
-      el('button', { className: 'slab small', onclick: (e) => cure(row, e.currentTarget, after) }, tonight.me?.antidotes ? 'Cure' : `Cure, ${price('antidote')}`));
+      el('button', { className: 'slab small', onclick: (e) => cure(row, e.currentTarget, after) }, tonight.me?.antidotes ? 'Cure' : `Cure, ${shop.price('antidote')}`));
   }));
 }
 
@@ -626,30 +635,13 @@ async function showBoard() {
       : el('p', {}, 'Nobody has finished tonight. Be the first name here.'));
 }
 
-function showGun() {
-  const me = tonight.me, all = { ...FREE_FINISHES, ...Object.fromEntries(Object.entries(PRODUCTS).filter(([, p]) => p.finish)) };
-  sheet(back(),
-    el('h2', {}, 'Your gun'),
-    el('p', {}, 'Finishes change how it looks and nothing else. Every pistol hits the same.'),
-    el('ul', {}, Object.entries(all).map(([id, f]) => {
-      const look = FINISHES[id], owned = me ? me.owned.includes(id) : id === 'steel', worn = me ? me.finish === id : id === 'steel';
-      const swatch = el('i', { className: 'finish' });
-      swatch.style.background = `linear-gradient(115deg, ${look.body} 30%, #fff8 44%, ${look.body} 54%, ${look.glow || look.grip} 82%)`;
-      const action = worn ? el('span', {}, 'In hand')
-        : owned ? el('button', { className: 'slab small dim', onclick: async (e) => { const a = await attempt(e.currentTarget, () => net.settings({ finish: id })); if (a) { tonight = a.tonight; showGun(); } } }, 'Use')
-          : f.price ? el('button', { className: 'slab small', onclick: (e) => buyFinish(id, e.currentTarget) }, price(id))
-            : el('span', {}, `Best: ${me?.best || 0} of ${f.streak}`);
-      return el('li', {}, swatch, el('div', {}, el('b', {}, f.name), el('span', {}, f.about)), action);
-    })));
-}
-async function buyFinish(id, button) {
-  if (!net.signedIn) return void toast('Sign in with Pi first.');
-  const answer = await attempt(button, () => net.buy(id, PRODUCTS[id]));
-  if (!answer) return;
-  tonight = answer.tonight;
-  toast(`${PRODUCTS[id].name} is yours.`);
-  showGun();
-}
+const shop = createShop({
+  el, sheet, back, attempt, toast, net, remembered,
+  me: () => tonight.me,
+  took: (answer) => { tonight = answer.tonight; },
+  again: () => home(),
+  bought: () => sound.pickup(),
+});
 
 function toggle(label, on, change) {
   const b = el('button', { className: 'switch', role: 'switch', 'aria-checked': on }, el('span', {}, label), el('i'));

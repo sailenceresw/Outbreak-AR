@@ -419,7 +419,7 @@ export function createWalk({ scene, camera, view, hud, night }) {
       night.film.begin(chapterShot(beat.at));
       hud.scene(true);
       hud.dark(false);
-      hud.card(beat.chapter);
+      hud.card(beat.tale ? beat.title : beat.chapter);
       sound.bell();
       await night.until(() => night.film.over);
       night.film.end();
@@ -455,12 +455,12 @@ export function createWalk({ scene, camera, view, hud, night }) {
 
   function meet(beat, at) {
     const body = new Body(beat.who);
-    body.play(beat.who === 'dinesh' ? 'still' : 'nervousF', { rate: beat.who === 'dinesh' ? 0.3 : 1 });
+    body.play({ dinesh: 'still', town4: 'nervous' }[beat.who] || 'nervousF', { rate: beat.who === 'dinesh' ? 0.3 : 1 });
     body.root.position.set(at.x, ground(at), at.z);
     body.root.rotation.y = Math.atan2(-at.x, -2 - at.z);
     scene.add(body.root);
     on.person = body;
-    on.name = beat.who === 'dinesh' ? 'Dinesh' : 'Kamala';
+    on.name = beat.name || (beat.who === 'dinesh' ? 'Dinesh' : 'Kamala');
   }
 
   async function say(lines) {

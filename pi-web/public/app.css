@@ -88,6 +88,8 @@ body.home.inroom #title .under { box-shadow: 0 0 60px 40px rgba(8,5,4,.78); back
 
 #rounds.long { gap: 2px; }
 #rounds.long i { width: 4px; }
+#rounds.many { gap: 1px; }
+#rounds.many i { width: 2px; }
 #boards { position: absolute; left: 0; bottom: 34px; font-size: 19px; text-shadow: 0 1px 6px #000; }
 #chain { position: absolute; inset: calc(var(--high) + 46px) 16px auto; margin: 0; font-size: 20px; line-height: 1.2; transform-origin: left; opacity: 0; text-shadow: 0 0 10px #000, 0 1px 4px #000; }
 #chain b { display: block; font: 600 27px/1.1 Oswald, sans-serif; color: var(--ember); }
@@ -199,6 +201,16 @@ li .n { font: 600 21px Oswald, sans-serif; font-variant-numeric: tabular-nums; }
 .medal b { display: block; font: 600 19px Oswald, sans-serif; }
 .twist { margin: -8px 0 6px; }
 .finish { width: 62px; height: 40px; flex: none; clip-path: var(--chip); }
+.shop .arm { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; padding: 14px 0; }
+.arm img { grid-column: 1 / -1; width: 100%; height: auto; max-height: 150px; object-fit: contain; }
+.arm .deal { display: grid; gap: 6px; justify-items: center; align-self: start; flex: none; }
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 8px 0 4px; font-size: 17px; }
+.stats i { display: block; height: 5px; margin-top: 3px; background: rgba(220,209,191,.16); }
+.stats i b { display: block; height: 100%; background: var(--ember); }
+.shop li div > span { display: block; }
+.shop .inside { color: var(--bone); margin: 3px 0; }
+.shop .earn { color: var(--ember); }
+.shop .plain { min-height: 44px; padding: 0; font-size: 19px; }
 .switch { display: flex; align-items: center; width: 100%; min-height: 54px; text-align: left; font-size: 21px; gap: 12px; border-top: 1px solid rgba(220,209,191,.14); }
 .switch span { flex: 1; }
 .switch i { width: 52px; height: 28px; background: #3a2a22; clip-path: var(--chip); }

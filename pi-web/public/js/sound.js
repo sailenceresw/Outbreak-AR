@@ -29,6 +29,8 @@ function unmute() {
   clip.play().catch(() => { unmuted = false; });
 }
 
+// how deep, how long and how loud each gun is, next to the pistol
+const VOICE_OF = { pistol: [1, 1, 1], revolver: [0.72, 1.5, 1], shotgun: [0.55, 1.9, 1], smg: [1.25, 0.6, 0.6], rifle: [0.9, 0.9, 0.85] };
 export const sound = {
   // browsers only allow sound after a touch
   wake() {
@@ -134,12 +136,21 @@ export const sound = {
     if (out) out.gain.setTargetAtTime(on ? 0 : LOUD, audio.currentTime, 0.05);
   },
 
-  shot() {
-    burst({ length: 0.32, volume: 1, type: 'lowpass', from: 5200, to: 240 });
-    burst({ length: 0.05, volume: 0.7, type: 'highpass', from: 2400, to: 2400 });
-    tone({ from: 190, to: 42, length: 0.16, volume: 0.9 });
+  shot(gun = 'pistol') {
+    // a crossbow only snaps, hums and hisses away
+    if (gun === 'crossbow') {
+      click(1500, 0.6);
+      tone({ from: 150, to: 70, length: 0.22, volume: 0.5 });
+      return void burst({ at: 0.02, length: 0.24, volume: 0.22, type: 'bandpass', from: 4200, to: 1300 });
+    }
+    const [deep, long, loud] = VOICE_OF[gun] || VOICE_OF.pistol;
+    burst({ length: 0.32 * long, volume: loud, type: 'lowpass', from: 5200 * deep, to: 240 * deep });
+    burst({ length: 0.05, volume: 0.7 * loud, type: 'highpass', from: 2400, to: 2400 });
+    tone({ from: 190 * deep, to: 42 * deep, length: 0.16 * long, volume: 0.9 * loud });
     // the street answers
-    burst({ at: 0.16, length: 0.9, volume: 0.1, type: 'bandpass', from: 900, to: 300 });
+    burst({ at: 0.16, length: 0.9 * long, volume: 0.1 * loud, type: 'bandpass', from: 900 * deep, to: 300 });
+    // and the pump
+    if (gun === 'shotgun') { click(620, 0.5, 0.34); click(900, 0.55, 0.52); }
   },
   dry() { click(2200, 0.25); },
   reload() { click(900, 0.4, 0.12); click(700, 0.5, 0.62); click(1500, 0.6, 0.95); click(1100, 0.5, 1.03); },

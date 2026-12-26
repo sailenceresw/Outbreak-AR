@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createApp } from '../server/app.js';
 import { memoryStore } from '../server/store-memory.js';
-import { DAY_MS, NIGHT_ONE, buildNight } from '../public/js/rules.js';
+import { DAY_MS, GUNS, NIGHT_ONE, PRODUCTS, apart, buildNight, keeps } from '../public/js/rules.js';
 
 // a small world: a clock we can move, and a Pi that remembers payments
 function world() {
@@ -245,4 +245,77 @@ test('nobody is shown another player\'s Pi id', async () => {
   await w.night(await w.join('ana'), { lives: false });
   const answer = (await w.call('GET', 'tonight')).json;
   assert.ok(answer.fallen.every((row) => !('uid' in row)) && answer.board.every((row) => !('uid' in row)));
+});
+
+const buy = async (w, token, uid, id, product) => {
+  w.pay(id, uid, product, PRODUCTS[product].price);
+  const yes = await w.call('POST', 'pay/approve', { paymentId: id }, token);
+  return yes.status === 200 ? w.call('POST', 'pay/complete', { paymentId: id, txid: `tx-${id}` }, token) : yes;
+};
+
+test('guns are bought or earned, and only then carried', async () => {
+  const w = world();
+  let ana = await w.join('ana');
+  assert.deepEqual((await w.me(ana)).guns, ['pistol']);
+  assert.equal((await w.call('POST', 'settings', { gun: 'rifle' }, ana)).status, 403);
+  assert.equal((await w.call('POST', 'settings', { gun: 'constructor' }, ana)).status, 403);
+  assert.equal((await buy(w, ana, 'ana', 'p1', 'rifle')).json.tonight.me.gun, 'rifle');
+  assert.equal((await buy(w, ana, 'ana', 'p2', 'rifle')).status, 409);
+  for (let i = 0; i < GUNS.revolver.dawns; i++) {
+    await w.night(ana);
+    w.wait(DAY_MS);
+    ana = await w.join('ana');
+  }
+  assert.deepEqual((await w.me(ana)).guns, ['pistol', 'revolver', 'rifle']);
+  assert.equal((await w.call('POST', 'settings', { gun: 'revolver' }, ana)).json.tonight.me.gun, 'revolver');
+});
+
+test('a bag gives everything in it once, and is refused when nothing in it is new', async () => {
+  const w = world();
+  const ana = await w.join('ana');
+  const { me } = (await buy(w, ana, 'ana', 'p1', 'porch')).json.tonight;
+  assert.deepEqual([me.guns, me.owned, me.antidotes], [['pistol', 'shotgun', 'smg'], ['steel', 'ember'], 3]);
+  await w.call('POST', 'pay/complete', { paymentId: 'p1', txid: 'tx-p1' }, ana);
+  assert.equal((await w.me(ana)).antidotes, 3);
+  assert.equal((await buy(w, ana, 'ana', 'p2', 'porch')).status, 409);
+  assert.equal((await buy(w, ana, 'ana', 'p3', 'antidotes5')).json.tonight.me.antidotes, 8);
+});
+
+test('every bag is cheaper than its parts, and holds only things on sale', () => {
+  for (const [id, p] of Object.entries(PRODUCTS)) {
+    for (const thing of keeps(id)) assert.ok(PRODUCTS[thing], thing);
+    if (p.kind === 'bag') assert.ok(p.price < apart(id), id);
+  }
+});
+
+test('the night watch brings one antidote a night, adds up, and ends', async () => {
+  const w = world();
+  let ana = await w.join('ana');
+  const first = (await buy(w, ana, 'ana', 'p1', 'pass')).json.tonight.me;
+  assert.deepEqual([first.antidotes, first.watch, first.finish], [2, 30, 'marigold']);
+  w.wait(DAY_MS);
+  ana = await w.join('ana');
+  assert.equal((await w.me(ana)).antidotes, 3);
+  assert.equal((await w.me(ana)).antidotes, 3, 'looking twice brings nothing');
+  assert.equal((await buy(w, ana, 'ana', 'p2', 'pass')).json.tonight.me.watch, 59);
+  w.wait(DAY_MS * 60);
+  ana = await w.join('ana');
+  const after = await w.me(ana);
+  assert.deepEqual([after.watch, after.antidotes], [0, 3]);
+});
+
+test('one more night counts once a night, for those still standing', async () => {
+  const w = world();
+  const ana = await w.join('ana');
+  await buy(w, ana, 'ana', 'p1', 'again');
+  assert.equal((await w.call('POST', 'again', {}, ana)).status, 409, 'tonight is still to play');
+  await w.night(ana);
+  assert.equal((await w.call('POST', 'again', {}, ana)).json.tonight.me.counts, true);
+  assert.equal((await w.night(ana)).status, 200);
+  assert.deepEqual([(await w.me(ana)).nights, (await w.me(ana)).agains], [1, 0], 'one dawn a night');
+  await buy(w, ana, 'ana', 'p2', 'again');
+  assert.equal((await w.call('POST', 'again', {}, ana)).status, 409);
+  const ben = await w.join('ben');
+  await w.night(ben);
+  assert.equal((await w.call('POST', 'again', {}, ben)).status, 402);
 });

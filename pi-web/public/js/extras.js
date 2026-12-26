@@ -7,14 +7,14 @@ export const SUPPLIES = {
   dressing: { name: 'Field dressing', about: '40 health back', again: true, use: (kit) => { kit.heal += 40; } },
   grenades: { name: 'Two grenades', about: 'For when they bunch up', again: true, use: (kit) => { kit.grenades += 2; } },
   boards: { name: 'Boards and nails', about: 'The door takes the next three bites for you', again: true, use: (kit) => { kit.boards += 3; } },
-  magazine: { name: 'Long magazine', about: '18 rounds instead of 12', use: (kit) => { kit.magazine = 18; } },
+  magazine: { name: 'Long magazine', about: 'Half as many rounds again', use: (kit) => { kit.magazine = Math.ceil(kit.magazine * 1.5); } },
   hands: { name: 'Quick hands', about: 'Reload in half the time', use: (kit) => { kit.reload *= 0.5; } },
   hollow: { name: 'Hollow points', about: 'Body shots hit twice as hard', use: (kit) => { kit.body = 2; } },
   wire: { name: 'Barbed wire', about: 'They come a fifth slower until dawn', use: (kit) => { kit.pace *= 0.8; } },
   nerve: { name: 'Steady nerve', about: 'Every headshot gives 3 health back', use: (kit) => { kit.mend = 3; } },
 };
 
-export const newKit = () => ({ magazine: 12, reload: 1, body: 1, pace: 1, mend: 0, boards: 0, heal: 0, grenades: 0, dark: false, early: false, taken: [] });
+export const newKit = (rounds = 12) => ({ magazine: rounds, reload: 1, body: 1, pace: 1, mend: 0, boards: 0, heal: 0, grenades: 0, dark: false, early: false, taken: [] });
 
 // Everybody is shown the same finds in the same order; only what you already carry, or can't use, is passed over.
 export function finds(night, hour, taken, healthy) {

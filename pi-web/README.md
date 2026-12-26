@@ -34,7 +34,10 @@ The names in these pictures are made up, and the room is a stand-in for a phone 
 | Pi feature | Where |
 | --- | --- |
 | Pi sign-in | The username over your head, on the board and at other players' doors. The server checks it with Pi |
-| Pi payments | An antidote (1 π) that brings another player back, and pistol finishes (5 π) that change looks only |
+| Guns | Five, from 4 to 12 π. Each can also be earned by surviving nights, and practice lets anybody try them |
+| Bags | Five sets of guns, finishes and antidotes, each cheaper than its parts |
+| Finishes | Seven, from 3 to 7 π, looks only |
+| Help | An antidote (1 π), five of them (4 π), one more counted try at tonight (1 π), and the 30-night watch (12 π), which never renews by itself |
 | Pi ad network | One antidote a night for a rewarded advert, checked with Pi before it is given. Hidden until Pi approves the app for adverts |
 | Pi share sheet | Asking friends to bring you back before dawn |
 | PiNet | `/pinet/meta` and page tags supply the title, text and picture |
@@ -62,6 +65,7 @@ Node 22 or newer, with nothing to install. `npx --yes esbuild --version && node 
 | `public/js/world.js`, `gun.js`, `room.js`, `sound.js` | Street and sky, pistol and hands, camera mode, and sound made in code |
 | `public/voice/`, `said.js` | The story's voices and which line each one says |
 | `art/` | The Blender scripts that make everything in `public/models` |
+| `public/js/shop.js` | The shop's four shelves |
 | `public/js/net.js` | Pi sign-in, payments, adverts and sharing |
 | `server/app.js` | Every rule that matters: who you are, prices, delivery, streaks, cures |
 | `server/store-supabase.js`, `db/schema.sql` | Storage. Players' browsers have no access to the tables |
@@ -99,7 +103,7 @@ Final submissions close on 5 January 2027 at 11:59 PM Pacific (6 January, 07:59 
 | Rule | How the game meets it |
 | --- | --- |
 | Pi sign-in only | There is no other login |
-| Pi payments only | Two things are for sale, both in Pi. No tokens, cash, wagers or payouts |
+| Pi payments only | Everything for sale is priced in Pi. No tokens, cash, wagers or payouts |
 | Only the data the game needs | Pi username and app id. No name, email or phone |
 | Names are not shared without consent | Players are "A pioneer" to others until they say yes |
 | No sending players elsewhere | Every link stays inside the game |

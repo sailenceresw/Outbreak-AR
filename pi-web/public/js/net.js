@@ -46,6 +46,7 @@ export const net = {
   startRun: () => ask('POST', 'run/start', {}),
   finishRun: (run, result, words) => ask('POST', 'run/finish', { run, result, words }),
   cure: (id) => ask('POST', 'cure', { id }),
+  again: () => ask('POST', 'again', {}),
   settings: (change) => ask('POST', 'settings', change),
   forget: async () => { await ask('POST', 'forget', {}); token = null; },
 

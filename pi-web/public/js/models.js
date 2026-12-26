@@ -157,7 +157,8 @@ const load = (who) => once(`who:${who}`, async () => {
   ready[who] = { ...c, geometry, heading, material, scale: c.tall / top, aligned: {} };
 });
 export const loadCast = (names) => Promise.all([loadMotion(), ...names.map(load)]);
-export const allFiles = Object.keys(SIZES);
+// the bought and earned guns wait until somebody carries one
+export const allFiles = Object.keys(SIZES).filter((name) => !name.startsWith('arm-'));
 export const everybody = Object.keys(CAST);
 
 const q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), q3 = new THREE.Quaternion(), v1 = new THREE.Vector3(), v2 = new THREE.Vector3();
