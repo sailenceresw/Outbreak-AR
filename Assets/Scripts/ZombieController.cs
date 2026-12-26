@@ -40,7 +40,8 @@ public partial class ZombieController : MonoBehaviour
     // meters per second for a basic walker, other types scale from this
     public float zombieSpeed = 0.6f;
     public float zombieHealth = 100f;
-    public float attackRange = 0.9f;
+    // far enough back that a phone held sideways shows a body and not only a chest; it lunges in to strike
+    public float attackRange = 1.45f;
     public float damagePerSecond = 10f;
     public float knockbackDistance = 0.15f;
     // portion of the collider height (from the top) that counts as the head
@@ -78,6 +79,17 @@ public partial class ZombieController : MonoBehaviour
     // which way the hit turned the body, -1 to 1
     float flinchTwist;
     Quaternion modelRestRotation = Quaternion.identity;
+    Vector3 modelRestPosition;
+    // how far into a lunge it is, 0 to 1, and when this run of strikes began
+    float lunge;
+    float strikesFrom;
+    // metres a second it really covers now, and what its walk cycle was made for
+    float pace;
+    float usualPace = 0.6f;
+    // the way round a table it settled on, in degrees off its course
+    float detour;
+    float nextDetourCheck;
+    static readonly float[] Detours = { 0f, 35f, -35f, 70f, -70f, 105f, -105f };
     int woundCount;
     const int MaxWounds = 6;
     MaterialPropertyBlock propertyBlock;
@@ -156,7 +168,9 @@ public partial class ZombieController : MonoBehaviour
         SkinnedMeshRenderer skin = GetComponentInChildren<SkinnedMeshRenderer>();
         bones = skin != null ? skin.bones : null;
         head = FindHead();
-        if (animator != null) modelRestRotation = animator.transform.localRotation;
+        if (animator == null) return;
+        modelRestRotation = animator.transform.localRotation;
+        modelRestPosition = animator.transform.localPosition;
     }
 
     Transform FindHead()
@@ -194,6 +208,13 @@ public partial class ZombieController : MonoBehaviour
             flinch = Mathf.MoveTowards(flinch, 0f, Time.deltaTime * 60f);
             animator.transform.localRotation = modelRestRotation * Quaternion.Euler(-flinch, flinch * flinchTwist, 0f);
         }
+
+        // the body throws itself forward to strike and falls back; the zombie itself stays where it stands
+        bool striking = attackReadyTime >= 0f && Time.time >= attackReadyTime && !isDead && !isCelebrating && !IsBeingCaptured;
+        float reach = striking ? ZombieGait.Lunge(Time.time - strikesFrom) : 0f;
+        if (animator == null || (reach <= 0f && lunge <= 0f)) return;
+        lunge = striking ? reach : Mathf.MoveTowards(lunge, 0f, Time.deltaTime * 4f);
+        animator.transform.localPosition = modelRestPosition + (Vector3.forward * (lunge * ZombieGait.LungeReach));
     }
 
     // leave a blood mark on the body part that was hit
@@ -263,7 +284,7 @@ public partial class ZombieController : MonoBehaviour
                 MaxHealth = 350f;
                 damagePerSecond = 22f;
                 knockbackDistance = 0.03f;
-                attackRange = 1.1f;
+                attackRange = 1.7f;
                 ScoreValue = 300;
                 // bruised, darker flesh for the heavy brutes
                 baseTint = new Color(0.72f, 0.62f, 0.58f, 1f);
@@ -276,7 +297,7 @@ public partial class ZombieController : MonoBehaviour
                 speedFactor = 1.15f;
                 MaxHealth = 70f;
                 damagePerSecond = 9f;
-                attackRange = 0.8f;
+                attackRange = 1.15f;
                 ScoreValue = 175;
                 stepInterval = 0.25f;
                 stepPitch = 1.25f;
@@ -350,7 +371,7 @@ public partial class ZombieController : MonoBehaviour
                 MaxHealth = finalBoss ? 1800f : 900f;
                 damagePerSecond = finalBoss ? 35f : 25f;
                 knockbackDistance = 0f;
-                attackRange = dinesh ? 1.35f : finalBoss ? 1.6f : 1.35f;
+                attackRange = dinesh ? 2f : finalBoss ? 2.3f : 2f;
                 ScoreValue = finalBoss ? 5000 : 2000;
                 riseDuration = 2.5f;
                 // his own pictures are already grey and bloodied
@@ -369,6 +390,7 @@ public partial class ZombieController : MonoBehaviour
             baseTint = Color.Lerp(Color.white, baseTint.Value, 0.35f);
         }
 
+        usualPace = zombieSpeed * speedFactor;
         zombieSpeed *= speedFactor * speedMultiplier;
         if (!IsBoss) damagePerSecond *= ClawDamageScale;
         zombieHealth = MaxHealth;
@@ -829,6 +851,7 @@ public partial class ZombieController : MonoBehaviour
 
         Vector3 flatOffset = target - position;
         float distance = flatOffset.magnitude;
+        position += KeepApart(position) * timeScale * Time.deltaTime;
 
         if (Time.time < stunnedUntil)
         {
@@ -848,8 +871,15 @@ public partial class ZombieController : MonoBehaviour
             return;
         }
 
-        if (distance <= attackRange)
+        // once it's striking, a nudge from the others doesn't make it start again; only a bullet does
+        if (distance <= attackRange + (attackReadyTime >= 0f ? 0.3f : 0f))
         {
+            if (!IsBoss && Type != ZombieType.Brute && Time.time < staggerUntil)
+            {
+                attackReadyTime = -1f;
+                transform.position = position;
+                return;
+            }
             // The first time it gets to the player it stops, head low, and its breath goes quiet. The whole story
             // turns on why. It costs the zombie a moment and gives the player one.
             if (!lured && !hasPaused && !IsBoss && !IsEnraged && Time.time >= rageUntil)
@@ -879,13 +909,14 @@ public partial class ZombieController : MonoBehaviour
             // a roar and a beat before the first claw lands, so the player can react
             if (attackReadyTime < 0f)
             {
-                attackReadyTime = Time.time + (IsBoss ? 0.35f : 0.5f);
+                attackReadyTime = strikesFrom = Time.time + (IsBoss ? 0.35f : 0.5f);
+                pace = 0f;
                 Groan(IsBoss ? 0.45f : Random.Range(1.1f, 1.25f));
             }
 
             if (Time.time >= attackReadyTime && GameControllerScript.Instance != null)
             {
-                GameControllerScript.Instance.DamagePlayer(damagePerSecond * timeScale * Time.deltaTime);
+                GameControllerScript.Instance.DamagePlayer(damagePerSecond * ZombieGait.ClawDamage(Time.time - strikesFrom) * timeScale * Time.deltaTime);
             }
 
             if (zombieAudioSource != null && !zombieAudioSource.isPlaying)
@@ -901,7 +932,10 @@ public partial class ZombieController : MonoBehaviour
                 PlayAnim(moveState);
                 bool raging = IsEnraged || Time.time < rageUntil;
                 float speed = zombieSpeed * timeScale * (raging ? 1.6f : 1f) * BarbedWire.SpeedAt(position);
-                position += ApproachDirection(flatOffset, distance) * speed * Time.deltaTime;
+                // it gets going over a step or two instead of starting at full speed
+                pace = Mathf.MoveTowards(pace, speed, Mathf.Max(speed, usualPace) * 2.5f * Time.deltaTime);
+                position += AroundTables(position, ApproachDirection(flatOffset, distance)) * pace * Lurch() * Time.deltaTime;
+                if (animator != null) animator.speed = baseAnimSpeed * ZombieGait.LegSpeed(pace, usualPace);
                 UpdateFootsteps(timeScale);
             }
         }
@@ -919,6 +953,58 @@ public partial class ZombieController : MonoBehaviour
         float sideways = flankAngle * Mathf.Clamp01((distance - 1.5f) / 3f);
         if (Type == ZombieType.Runner) sideways += Mathf.Sin(Time.time * 3f + weavePhase) * 25f;
         return Quaternion.Euler(0f, sideways, 0f) * direct;
+    }
+
+    // the slow ones push off each foot and drag the other; the fast ones run too evenly to show it
+    float Lurch()
+    {
+        if (animator == null || Type == ZombieType.Runner || Type == ZombieType.Crawler) return 1f;
+        return ZombieGait.Lurch(animator.GetCurrentAnimatorStateInfo(0).normalizedTime % 1f, 0.3f);
+    }
+
+    // a group spreads out instead of standing inside each other
+    Vector3 KeepApart(Vector3 position)
+    {
+        const float room = 0.7f, push = 1.6f;
+        GameControllerScript game = GameControllerScript.Instance;
+        if (IsBoss || game == null) return Vector3.zero;
+        Vector3 away = Vector3.zero;
+        foreach (ZombieController other in game.Spawner.Alive)
+        {
+            if (other == null || other == this || other.isDead) continue;
+            Vector3 gap = position - other.transform.position;
+            gap.y = 0f;
+            float distance = gap.magnitude;
+            if (distance >= room) continue;
+            // two on the very same spot part to the sides they came from
+            away += distance > 0.01f ? gap / distance * (room - distance) : transform.right * Mathf.Sign(flankAngle) * room;
+        }
+        return Vector3.ClampMagnitude(away * push, 0.6f);
+    }
+
+    // the first way round that's clear half a step ahead; straight on when none is, so it can't get stuck
+    Vector3 AroundTables(Vector3 position, Vector3 direction)
+    {
+        if (IsBoss) return direction;
+        if (Time.time >= nextDetourCheck)
+        {
+            nextDetourCheck = Time.time + 0.2f;
+            float settled = detour;
+            detour = 0f;
+            // already in among the furniture: walk out of it the short way
+            if (!ARWorld.IsBlocked(position) && ARWorld.IsBlocked(position + (direction * 0.5f)))
+            {
+                // the side it chose last time first, or it would dither at the corner
+                if (settled != 0f && !ARWorld.IsBlocked(position + (Quaternion.Euler(0f, settled, 0f) * direction * 0.5f))) detour = settled;
+                else foreach (float angle in Detours)
+                {
+                    if (ARWorld.IsBlocked(position + (Quaternion.Euler(0f, angle, 0f) * direction * 0.5f))) continue;
+                    detour = angle;
+                    break;
+                }
+            }
+        }
+        return detour == 0f ? direction : Quaternion.Euler(0f, detour, 0f) * direction;
     }
 
     void UpdateFootsteps(float timeScale)
@@ -952,7 +1038,10 @@ public partial class ZombieController : MonoBehaviour
     {
         Vector3 flat = point - transform.position;
         flat.y = 0f;
-        if (flat.sqrMagnitude > 0.0001f) transform.rotation = Quaternion.LookRotation(flat);
+        if (flat.sqrMagnitude <= 0.0001f) return;
+        // it swings round to face the player, the heavy ones slowly; a quick player can get beside them
+        float rate = ZombieGait.TurnRate(IsBoss, Type == ZombieType.Brute || Type == ZombieType.Bloater, Type == ZombieType.Runner);
+        transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(flat), rate * Time.deltaTime);
     }
 
     static Vector3 FloorPosition(Vector3 position)

@@ -36,8 +36,8 @@ public class PowerUpPickup : MonoBehaviour
         }
     }
 
-    // the orbs hover at knee height over the floor, glowing, so they read as power, not as things lying around
-    public const float Hover = 0.45f;
+    // the orbs rest just clear of the floor, rolling a little, so they belong to the room instead of hanging in it
+    public const float Hover = 0.14f;
 
     public static PowerUpPickup Spawn(PowerUpType type, Vector3 position)
     {
@@ -74,7 +74,7 @@ public class PowerUpPickup : MonoBehaviour
     {
         float age = Time.time - spawnTime;
         basePosition.y = Mathf.MoveTowards(basePosition.y, ARWorld.FloorY + Hover, 2.5f * Time.deltaTime);
-        transform.position = basePosition + Vector3.up * (Mathf.Sin(age * 3f) * 0.06f);
+        transform.position = basePosition + (Vector3.up * (Mathf.Sin(age * 3f) * 0.015f));
         transform.Rotate(0f, 90f * Time.deltaTime, 0f, Space.World);
 
         // blink during the last few seconds so the player knows it's about to vanish

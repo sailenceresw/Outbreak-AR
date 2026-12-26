@@ -101,7 +101,8 @@ Chapter 1 runs in `Level1.unity` and chapters 2-6 in `Level2.unity`. Levels foll
 
 **Augmented reality**
 - Depth occlusion: on phones with ARCore Depth (confirmed on a Redmi Note 10 Pro), zombies are hidden behind real furniture and walls.
-- Zombies rise from the floor plane ARCore detects, with a warning first (blood seeps up and a groan comes from the spot). Later levels spawn them out of view so they walk in.
+- Zombies rise from the floor plane ARCore detects, with a warning first (blood seeps up and a groan comes from the spot). Later levels spawn them just out of view, a group at a time from one side, and always ahead of where you stood when the fight began. Settings > ALL AROUND brings them from every side of the room.
+- Until ARCore finds the floor its height is guessed from the phone's depth readings and held still, so nothing floats up and down with your hands. Someone walking through the room isn't taken for a wall.
 - ARCore light estimation drives the scene lighting, and a shadow-catcher floor receives the zombies' shadows.
 - 3D positional sound: groans and footsteps come from the direction of each zombie.
 
@@ -118,7 +119,7 @@ Chapter 1 runs in `Level1.unity` and chapters 2-6 in `Level2.unity`. Levels foll
 - Zombies wander until they notice you: by sight, up close, when shot, or from noise (a pistol carries less than a shotgun or a grenade). Only a few come at a time.
 - Walkers, fast Runners, low Crawlers, acid-spitting Spitters, armoured Brutes and bosses that summon reinforcements and enrage at half health.
 - Later kinds: Riot police whose vests soak body shots until they break (aim for the head, or use explosives), Bloaters that burst and hurt everything close when they die, and Screamers that call the horde unless you shoot them mid-scream. A banner names each one the first time it appears.
-- Zombies curve in from the sides, stagger and react when shot, and roar before their first attack lands.
+- Zombies curve in from the sides, walk round tables, keep apart, stagger when shot, and roar before their first attack. They stop a step and a half away and lunge in to strike; a hit throws a small one off its strike.
 
 **Combat**
 - Nine guns: PT-9 Pistol, Magnum Revolver, Pump Shotgun, Vector SMG, Hunter's Crossbow, Assault Rifle, M14 Marksman Rifle, Auto Shotgun and Longshot Sniper. Hold FIRE on automatic weapons; the DMR, crossbow and sniper pierce. The crossbow is silent, so it barely draws the horde. Carry a sidearm and a heavy gun and tap the other gun, over the health bar, to switch.

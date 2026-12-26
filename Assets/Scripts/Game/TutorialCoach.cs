@@ -58,7 +58,7 @@ public class TutorialCoach : GameSystem
         // the first kill brings the opening scene
         while (Flow.FirstTaste || !Flow.IsPlaying) yield return null;
         yield return Tip("This is your home.\nYou're not a soldier. You just have to live through tonight.", null, null, 4f);
-        yield return Tip("They come from every side.\nThe <color=#FF5040>red arrows</color> point at zombies you can't see.", null,
+        yield return Tip("They come from one side, then another.\nThe <color=#FF5040>red arrows</color> point at zombies you can't see.", null,
             null, 4.5f);
 
         if (Inventory.Count(ItemId.Trap) > 0)
