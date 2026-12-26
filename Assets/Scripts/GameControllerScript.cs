@@ -91,6 +91,7 @@ public class GameControllerScript : MonoBehaviour
     public InfectionSystem Infection { get; private set; }
     public ThrillSystem Thrill { get; private set; }
     public LivingStory Living { get; private set; }
+    public SearchSystem Search { get; private set; }
     public NightOne Night { get; private set; }
 
     public GameState State => Flow.State;
@@ -126,10 +127,11 @@ public class GameControllerScript : MonoBehaviour
         Thrill = gameObject.AddComponent<ThrillSystem>();
         Living = gameObject.AddComponent<LivingStory>();
         Night = gameObject.AddComponent<NightOne>();
+        Search = gameObject.AddComponent<SearchSystem>();
 
         // bound in this order, which is also the order their event handlers run in
         // (a kill updates the score and combo before any power-up drops)
-        foreach (GameSystem system in new GameSystem[] { Scenes, Progression, Flow, Spawner, Pickups, Player, Weapons, Capture, Gadgets, UI, Coach, Hunt, Story, Infection, Thrill, Living, Night })
+        foreach (GameSystem system in new GameSystem[] { Scenes, Progression, Flow, Spawner, Pickups, Player, Weapons, Capture, Gadgets, UI, Coach, Hunt, Story, Infection, Thrill, Living, Night, Search })
         {
             system.Bind(this);
         }
@@ -166,6 +168,10 @@ public class GameControllerScript : MonoBehaviour
         // the scanned floor, walls and tables become part of the outbreak
         RoomScan.Attach(MainCamera);
         RoomWorld.Attach(MainCamera);
+        // and so do the real things in it
+        ThingSpotter spotter = ThingSpotter.Attach(MainCamera);
+        RotStains.Attach(MainCamera, spotter);
+        Search.Listen(spotter);
         UI.FinishSetup(skipGreeting);
         IdleGuard.Attach(this);
         AutoQuality.Attach(this);
@@ -207,6 +213,7 @@ public class GameControllerScript : MonoBehaviour
             Thrill.Tick();
             Spawner.Tick();
             Pickups.Tick();
+            Search.Tick();
             Weapons.TickReserveAmmo();
             Weapons.TickReload();
             Hunt.Tick();

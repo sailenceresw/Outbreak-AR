@@ -140,6 +140,22 @@ public class ARWorld : MonoBehaviour
         return false;
     }
 
+    // the middle of every table, bed or other raised surface, with half its width in w
+    public static void RaisedSurfaces(List<Vector4> found)
+    {
+        found.Clear();
+        if (Instance == null || Instance.planes == null || !Instance.hasFloor) return;
+        foreach (ARPlane plane in Instance.planes.trackables)
+        {
+            if (plane.alignment != PlaneAlignment.HorizontalUp || plane.subsumedBy != null) continue;
+            if (plane.trackingState != TrackingState.Tracking) continue;
+            float height = plane.center.y - Instance.floorY;
+            if (height < 0.25f || height > 1.5f || plane.size.x * plane.size.y < 0.12f) continue;
+            Vector3 centre = plane.center;
+            found.Add(new Vector4(centre.x, centre.y, centre.z, Mathf.Max(plane.size.x, plane.size.y) * 0.5f));
+        }
+    }
+
     // even-odd test against a plane's boundary, which ARCore gives in the plane's own XZ space
     static bool InsidePolygon(Vector2 point, Unity.Collections.NativeArray<Vector2> polygon)
     {

@@ -2,8 +2,8 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
-// Before the first scan each time the game is opened: look round the real room, because soon it won't look like one.
-// It waits for a tap, and the scan waits for it.
+// Before the first scan each time the game is opened: look round the real room, because soon it won't look like one,
+// and know that the phone may get warm. Everyone has to accept it: the scan waits, and there is no way round it.
 public class SafetyNote : MonoBehaviour
 {
     // over the scan screen and the fight's buttons, under story scenes and pop-ups
@@ -42,15 +42,17 @@ public class SafetyNote : MonoBehaviour
         TMP_Text body = UIKit.Text(shade, template,
             "Your room is about to turn. Real furniture, stairs and people will be harder to see.\n\n" +
             "Clear the floor. Stay off roads and stairs, and away from water.\n" +
-            "Look up from the phone before you walk. Keep children and pets clear.",
-            32f, TextAlignmentOptions.Center, new Vector2(0.1f, 0.34f), new Vector2(0.9f, 0.73f));
+            "Look up from the phone before you walk. Keep children and pets clear.\n\n" +
+            "<color=#FFB540>The game reads your room with the camera and its own AI, so your phone may get a little warm.\n" +
+            "It eases off by itself if it does. No pictures leave your phone.</color>",
+            30f, TextAlignmentOptions.Center, new Vector2(0.08f, 0.3f), new Vector2(0.92f, 0.75f));
         UIKit.AutoSize(body, 20f);
 
-        Button ready = UIStyle.NewButton(shade, template, "MY SPACE IS CLEAR", UIStyle.Toxic, 32f, () => Destroy(gameObject));
+        Button ready = UIStyle.NewButton(shade, template, "I UNDERSTAND. MY SPACE IS CLEAR", UIStyle.Toxic, 32f, () => Destroy(gameObject));
         RectTransform rect = (RectTransform)ready.transform;
-        rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.2f);
+        rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.17f);
         rect.pivot = new Vector2(0.5f, 0.5f);
-        rect.sizeDelta = new Vector2(460f, 96f);
+        rect.sizeDelta = new Vector2(720f, 96f);
         rect.anchoredPosition = Vector2.zero;
     }
 }

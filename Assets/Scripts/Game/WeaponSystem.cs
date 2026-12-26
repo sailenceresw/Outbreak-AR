@@ -65,6 +65,8 @@ public class WeaponSystem : GameSystem
     bool triggerHeld;
     float nextFireTime;
     float nextGrenadeTime;
+    float lastShotTime = -100f;
+    public bool JustFired => Time.time - lastShotTime < 0.15f;
     float nextReserveRoundTime;
 
     // ammo when the level began, restored on a retry
@@ -258,6 +260,14 @@ public class WeaponSystem : GameSystem
         ShowMessage(message);
     }
 
+    public void AddGrenade()
+    {
+        if (GrenadeCount < Game.maxGrenades) GrenadeCount++;
+        GameAudio.Play(GameAudio.Pickup, 0.7f, 0.9f);
+        MissionSystem.Report(MissionType.CollectPickups);
+        ShowMessage("+1 GRENADE  (" + GrenadeCount + ")", 1.8f);
+    }
+
     // below the cap, a reserve round trickles in so the player is never defenceless
     public void TickReserveAmmo()
     {
@@ -379,6 +389,7 @@ public class WeaponSystem : GameSystem
                 cameraTransform.right, cameraTransform.up, weapon.id == WeaponId.Shotgun || weapon.id == WeaponId.AutoShotgun);
         }
 
+        lastShotTime = Time.time;
         bool hitZombie = FireWeapon(weapon, muzzle, ray);
         // after the flash and the tracers, which start where the barrel was when the shot left it
         motion.Kick(weapon.recoilAngle, Random.Range(-1f, 1f));

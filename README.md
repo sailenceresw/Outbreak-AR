@@ -106,6 +106,9 @@ Chapter 1 runs in `Level1.unity` and chapters 2-6 in `Level2.unity`. Levels foll
 - 3D positional sound: groans and footsteps come from the direction of each zombie.
 
 - The outbreak creeps out from your feet as you scan and walk: dark veins first, then the floor, the tables, and the walls from the bottom up. It follows you from room to room. Before the first scan of each session a note asks you to clear the floor and stay off roads and stairs.
+- Real things turn too. The game's own small model (0.9 million parameters, 3.7 MB, `Tools~/Spotter`) recognises cars, sofas, beds, tables, screens, fridges and plants on the phone, and they rust, crack or go black with blood. It looks only at new views, twice a second at most, and stops while Android reports the phone is hot. No pictures leave the phone.
+- Your room is the level: things that glow can be searched for ammo, bandages and salvage while the dead close in. Now and then something is already in there.
+- Bandages heal while you stand still. Med kits no longer appear out of nowhere.
 - The scanned room turns into ruins: cracked, bloody concrete on the floor, broken brick on the walls and rusted metal on tables, with real furniture still in front. ARCore only finds large flat surfaces, so anything else stays as the camera sees it. Settings > MY ROOM switches it off.
 
 **Story**
@@ -229,4 +232,5 @@ GitHub Actions runs these on every pull request (`.github/workflows/logic-tests.
 - Fonts: [Oswald](https://github.com/googlefonts/OswaldFont) and [Barlow Condensed](https://github.com/jpt/barlow), SIL Open Font License 1.1. The licence is in `Assets/Resources/Fonts/OFL.txt`.
 - Icons: [game-icons.net](https://game-icons.net) by Lorc, Delapouite, Skoll, sbed, Guard13007 and Zeromancer, licensed [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Per-icon credits are in `Assets/Resources/Icons/CREDITS.txt`.
 - Map tiles: © Esri, HERE, Garmin; map data © OpenStreetMap contributors.
+- Object model: made from [YOLOX-Nano](https://github.com/Megvii-BaseDetection/YOLOX) by Megvii, [Apache License 2.0](https://github.com/Megvii-BaseDetection/YOLOX/blob/main/LICENSE). `Tools~/Spotter` keeps the kinds the game needs and reshapes it for a phone held sideways.
 - The original zombie pack, the PT-9M pistol, the music and the gunshot sound are third-party assets owned by their respective creators.

@@ -1,0 +1,24 @@
+{
+    "name": "Outbreak.Kits.Spotter",
+    "references": [
+        "Outbreak.Kits",
+        "Unity.InferenceEngine"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": false,
+    "defineConstraints": [
+        "OUTBREAK_SPOTTER"
+    ],
+    "versionDefines": [
+        {
+            "name": "com.unity.ai.inference",
+            "expression": "2.2.0",
+            "define": "OUTBREAK_SPOTTER"
+        }
+    ],
+    "noEngineReferences": false
+}
