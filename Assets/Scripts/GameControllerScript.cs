@@ -92,6 +92,7 @@ public class GameControllerScript : MonoBehaviour
     public ThrillSystem Thrill { get; private set; }
     public LivingStory Living { get; private set; }
     public SearchSystem Search { get; private set; }
+    public PartnerSystem Partner { get; private set; }
     public NightOne Night { get; private set; }
 
     public GameState State => Flow.State;
@@ -128,10 +129,11 @@ public class GameControllerScript : MonoBehaviour
         Living = gameObject.AddComponent<LivingStory>();
         Night = gameObject.AddComponent<NightOne>();
         Search = gameObject.AddComponent<SearchSystem>();
+        Partner = gameObject.AddComponent<PartnerSystem>();
 
         // bound in this order, which is also the order their event handlers run in
         // (a kill updates the score and combo before any power-up drops)
-        foreach (GameSystem system in new GameSystem[] { Scenes, Progression, Flow, Spawner, Pickups, Player, Weapons, Capture, Gadgets, UI, Coach, Hunt, Story, Infection, Thrill, Living, Night, Search })
+        foreach (GameSystem system in new GameSystem[] { Scenes, Progression, Flow, Spawner, Pickups, Player, Weapons, Capture, Gadgets, UI, Coach, Hunt, Story, Infection, Thrill, Living, Night, Search, Partner })
         {
             system.Bind(this);
         }
@@ -214,6 +216,7 @@ public class GameControllerScript : MonoBehaviour
             Spawner.Tick();
             Pickups.Tick();
             Search.Tick();
+            Partner.Tick();
             Weapons.TickReserveAmmo();
             Weapons.TickReload();
             Hunt.Tick();
