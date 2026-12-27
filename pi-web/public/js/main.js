@@ -1,5 +1,5 @@
 // Screens and buttons. The night itself is in night.js.
-import { HOURS, LAST_WORDS, PRODUCTS, buildNight, nextNightAt, nightNumber } from './rules.js';
+import { FACES, HOURS, LAST_WORDS, SURVIVORS, PRODUCTS, buildNight, nextNightAt, nightNumber } from './rules.js';
 import { createStage } from './night.js';
 import { net } from './net.js';
 import { ENDS, END_COUNT, WAKING, readEnds } from './afterwards.js';
@@ -292,6 +292,12 @@ const chapterLine = () => (taleFor(story, tonight.night)?.title
     : `Chapter ${beatChapter() + 1}: ${CHAPTERS[beatChapter()]}`));
 const beatChapter = () => beatFor({ ...story, night: -1 }, 0)?.chapter ?? CHAPTERS.length;
 
+// who steps out of the door, and from where you see them
+const going = (counts) => {
+  const out = shop.outfit(counts);
+  $('view').setAttribute('aria-pressed', out.behind);
+  return out;
+};
 async function wander(button) {
   if (playing || starting) return;
   if (!(await setOut(button))) return;
@@ -302,7 +308,7 @@ async function wander(button) {
   document.body.classList.remove('home');
   $('screen').replaceChildren();
   document.body.classList.add('stroll');
-  const ended = await stage.stroll({ story: teller(tonight.night), fallen: tonight.fallen, finish: tonight.me?.finish || 'steel', gun: shop.gunFor(false) });
+  const ended = await stage.stroll({ story: teller(tonight.night), ...going(false), fallen: tonight.fallen, finish: tonight.me?.finish || 'steel', gun: shop.gunFor(false) });
   playing = false;
   document.body.classList.remove('stroll');
   if (ended?.fell) toast('They got you. You wake at your own door.');
@@ -328,7 +334,7 @@ async function walkOn(button) {
   }
   $('screen').hidden = false;
   document.body.classList.remove('home');
-  const ended = await stage.turned({ night: tonight.night, look: tonight.night + ends.length, names: tonight.fallen.filter((f) => !f.mine && f.name !== 'A pioneer').map((f) => f.name) });
+  const ended = await stage.turned({ who: shop.outfit(false).who, night: tonight.night, look: tonight.night + ends.length, names: tonight.fallen.filter((f) => !f.mine && f.name !== 'A pioneer').map((f) => f.name) });
   playing = false;
   if (!ended) return void enter();
   ends = readEnds(JSON.stringify([...ends, ended.end]));
@@ -416,6 +422,7 @@ function home() {
       el('strong', { className: 'night' }, `Night ${tonight.night}. ${WEATHER_NAMES[buildNight(tonight.night).weather]}.`),
       el('p', { className: 'toll' }, toll),
       el('button', { className: 'plain twist', onclick: showGoals }, el('u', {}, `${twistOf(tonight.night).name}. Goals ${goalsFor(tonight.night).filter(metOn(tonight.night)).length} of 3`)),
+      el('button', { className: 'plain self', onclick: () => shop.show('people') }, shop.face(me?.face || 'face-neighbour', me?.frame), el('u', {}, `${SURVIVORS[me?.who || 'neighbour'].name}${me?.dog ? ' and Sheru' : ''}`)),
       el('div', { className: 'where' }, [['The street', false], ['My room', true]].map(([label, inRoom]) => el('button', { 'aria-pressed': stage.room.on === inRoom, onclick: (e) => choosePlace(inRoom, e.currentTarget) }, label))),
       // whichever has something new tonight comes first
       ...inOrder((look) => el('button', { className: look, id: 'walk', onclick: (e) => wander(e.currentTarget) }, storyFirst ? (story.beat ? 'Go on with the story' : 'Begin the story') : 'Walk the street', el('small', {}, stage.room.on ? 'This part is out on the 3D street' : chapterLine()))),
@@ -552,7 +559,7 @@ async function begin(button) {
   const first = !remembered.get('played');
   const ended = await stage.play({
     night: start.night, seed: start.seed, first, finish: tonight.me?.finish || 'steel', gun: shop.gunFor(Boolean(start.run)), fallen: tonight.fallen,
-    story: teller(start.night),
+    story: teller(start.night), ...going(Boolean(start.run)),
     survivors: tonight.board.filter((row) => row.survived && !row.mine && row.name !== 'A pioneer').map((row) => row.name),
   });
   light?.release();
@@ -643,10 +650,12 @@ function enter() {
 
 // ---------- the fallen, and bringing them back ----------
 
+// those who fell are shown as they are now
+const turnedFace = (id) => (id in FACES && `${id}-dead` in FACES ? `${id}-dead` : id);
 function fallenList(list, after) {
   return el('ul', {}, list.map((person) => {
     const row = tonight.fallen.find((f) => f.id === person.id) || person;
-    return el('li', { className: row.mine ? 'me' : '' },
+    return el('li', { className: row.mine ? 'me' : '' }, shop.face(row.face ? turnedFace(row.face) : 'face-neighbour-dead', row.frame),
       el('div', {}, el('b', {}, row.mine ? `${row.name} (you)` : row.name), el('span', {}, `${HOUR_NAMES[row.hour]}. ${row.words}`)),
       el('button', { className: 'slab small', onclick: (e) => cure(row, e.currentTarget, after) }, tonight.me?.antidotes ? 'Cure' : `Cure, ${shop.price('antidote')}`));
   }));
@@ -693,7 +702,7 @@ async function showBoard() {
     el('h2', {}, `Night ${tonight.night}`),
     el('p', { className: 'quiet' }, 'Everybody faces the same dead tonight. Your best counted run stands here until midnight UTC.'),
     tonight.board.length ? el('ul', {}, tonight.board.map((row, i) => el('li', { className: row.mine ? 'me' : '' },
-      el('span', { className: 'n' }, String(i + 1)),
+      el('span', { className: 'n' }, String(i + 1)), shop.face(row.face, row.frame),
       el('div', {}, el('b', {}, row.name), el('span', {}, row.survived ? 'Saw the dawn' : `Fell at ${HOUR_NAMES[row.hour]}`)),
       el('span', { className: 'n' }, String(row.score)))))
       : el('p', {}, 'Nobody has finished tonight. Be the first name here.'));
@@ -704,6 +713,8 @@ const shop = createShop({
   me: () => tonight.me,
   took: (answer) => { tonight = answer.tonight; },
   again: () => home(),
+  dressing: (what) => stage.dressing(what),
+  spin: (by) => stage.spin(by),
   bought: () => sound.pickup(),
 });
 
@@ -739,7 +750,7 @@ function showMore() {
 }
 function confirmForget() {
   sheet(back(showMore), el('h2', {}, 'Delete everything?'),
-    el('p', {}, 'Your streak, scores, antidotes and bought finishes are erased and cannot come back. Records of Pi payments are kept, because they are also on the Pi blockchain.'),
+    el('p', {}, 'Your streak, scores, antidotes and everything you bought are erased and cannot come back. Records of Pi payments are kept, because they are also on the Pi blockchain.'),
     foot(
       el('button', { className: 'slab', onclick: async (e) => {
         const done = await attempt(e.currentTarget, async () => { await net.forget(); await refresh(); return true; });
@@ -762,6 +773,12 @@ function pause() {
 for (const kind of ['pointerup', 'touchend', 'click']) addEventListener(kind, () => { if (!document.hidden && $('sheet').querySelector('.paused') === null) { sound.wake(); if (document.body.classList.contains('home')) sound.music(true); } }, { capture: true, passive: true });
 $('film').lastElementChild.addEventListener('click', () => stage.skip());
 $('pause').addEventListener('click', pause);
+$('view').addEventListener('click', () => {
+  const behind = $('view').getAttribute('aria-pressed') !== 'true';
+  $('view').setAttribute('aria-pressed', behind);
+  remembered.set('behind', behind ? '1' : '0');
+  stage.behind(behind);
+});
 $('act').addEventListener('click', () => hud.press());
 $('reload').addEventListener('click', () => stage.startReload());
 $('grenade').addEventListener('click', () => stage.throwGrenade());

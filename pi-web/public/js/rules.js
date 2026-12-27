@@ -30,6 +30,43 @@ export const GUNS = {
   rifle: { name: 'Assault rifle', about: 'Two hard rounds a tap. Made for brutes. Slow to fill.', dawns: 14, rounds: 24, spare: 44, box: 24, reload: 2.1, gap: 0.42, head: 3, body: 1.5, burst: 2 },
 };
 
+// Who you are tonight. Each is better at one thing and worse at another, so the board stays fair, and like the guns
+// all of them can be earned. bites: how much of a bite gets through; hush: how far your steps carry; pace: on foot and
+// aside; reload: how long it takes; spare: rounds carried; strike: a blow with an empty gun; heal: back after each hour
+export const SURVIVORS = {
+  neighbour: { name: 'The neighbour', about: 'Number 7. Has never done this before.', dawns: 0, good: 'No strengths', bad: 'no weaknesses' },
+  gardener: { name: 'The gardener', about: 'Knows every gate on the street, and which ones creak.', dawns: 3, good: 'The dead hear him later', bad: 'one grenade fewer', hush: 0.6, grenades: -1 },
+  lumber: { name: 'The woodcutter', about: 'An empty gun is still something to swing.', dawns: 5, good: 'Quick on his feet, and hits three times as hard with an empty gun', bad: 'bites cut deeper', pace: 1.2, strike: 3, bites: 1.2 },
+  builder: { name: 'The builder', about: 'Nailed your door shut twice already.', dawns: 8, good: 'Starts each night with two boards up', bad: 'reloads slower', boards: 2, reload: 1.15 },
+  medic: { name: 'The paramedic', about: 'Her shift ended three days ago.', dawns: 10, good: 'Gets 12 health back after each hour', bad: 'carries a quarter fewer rounds', heal: 12, spare: 0.75 },
+  riot: { name: 'The riot officer', about: 'Came to keep people indoors. Stayed.', dawns: 12, good: 'Reloads faster and carries a quarter more rounds', bad: 'slow on their feet', reload: 0.82, spare: 1.25, pace: 0.8 },
+  fire: { name: 'The firefighter', about: 'Teeth do not go through this coat easily.', dawns: 15, good: 'Bites take a third less', bad: 'the dead hear his boots sooner', bites: 0.67, hush: 1.35 },
+};
+export const PLAIN = { bites: 1, hush: 1, pace: 1, reload: 1, spare: 1, strike: 1, heal: 0, boards: 0, grenades: 0 };
+export const skillsOf = (who) => ({ ...PLAIN, ...(SURVIVORS[who] || {}) });
+
+// Sheru walks beside you on the street and pulls one of them off your porch each hour. Nobody can hurt him.
+export const DOG = { name: 'Sheru', about: 'He was waiting outside number 9. He walks with you, and once each hour he pulls one of them off your porch.', dawns: 20 };
+
+// The picture beside your name, on the board and among the fallen. It changes nothing in the game.
+// of: comes with this survivor; dawns: earned by surviving; the rest are bought
+export const FACES = {
+  ...Object.fromEntries(Object.entries(SURVIVORS).map(([id, s]) => [`face-${id}`, { name: s.name, of: id }])),
+  'face-screamer': { name: 'The screamer', dawns: 2 },
+  'face-zero': { name: 'Patient zero', dawns: 10 },
+  'face-sheru': { name: 'Sheru', of: 'sheru' },
+  ...Object.fromEntries(Object.entries(SURVIVORS).map(([id, s]) => [`face-${id}-dead`, { name: `${s.name}, turned` }])),
+  'face-brute': { name: 'The brute' },
+};
+export const FRAMES = {
+  'frame-plain': { name: 'No frame', streak: 0 },
+  'frame-gold': { name: 'First light', about: 'Survive seven nights in a row.', streak: 7 },
+  'frame-ember': { name: 'Ember', about: 'Still burning at the edges.' },
+  'frame-marigold': { name: 'Marigold', about: 'From Kamala’s step.' },
+  'frame-pioneer': { name: 'Pioneer', about: 'Violet and gold, for those who were here first.' },
+};
+const turnedFaces = Object.keys(FACES).filter((id) => id.endsWith('-dead'));
+
 // What Pi buys. kind says which shelf it stands on; gives lists what a bag holds.
 // Finishes change looks only. An antidote brings one fallen player back.
 export const PRODUCTS = {
@@ -52,6 +89,22 @@ export const PRODUCTS = {
   violet: { kind: 'finish', price: 7, name: 'Pioneer finish', about: 'Violet and gold, for those who were here first.' },
   marigold: { kind: 'finish', price: 7, name: 'Marigold finish', about: 'The colour of the flowers on Kamala’s step.' },
 
+  gardener: { kind: 'survivor', price: 4, name: SURVIVORS.gardener.name },
+  lumber: { kind: 'survivor', price: 6, name: SURVIVORS.lumber.name },
+  builder: { kind: 'survivor', price: 8, name: SURVIVORS.builder.name },
+  medic: { kind: 'survivor', price: 8, name: SURVIVORS.medic.name },
+  riot: { kind: 'survivor', price: 10, name: SURVIVORS.riot.name },
+  fire: { kind: 'survivor', price: 12, name: SURVIVORS.fire.name },
+  sheru: { kind: 'dog', price: 15, name: 'Sheru, the dog' },
+
+  ...Object.fromEntries(turnedFaces.map((id) => [id, { kind: 'face', price: 2, name: FACES[id].name }])),
+  'face-brute': { kind: 'face', price: 3, name: FACES['face-brute'].name },
+  'frame-ember': { kind: 'frame', price: 3, name: 'Ember frame' },
+  'frame-marigold': { kind: 'frame', price: 3, name: 'Marigold frame' },
+  'frame-pioneer': { kind: 'frame', price: 5, name: 'Pioneer frame' },
+
+  street: { kind: 'bag', price: 45, name: 'The whole street', about: 'All six survivors, and Sheru.', gives: ['gardener', 'lumber', 'builder', 'medic', 'riot', 'fire', 'sheru'], antidotes: 3 },
+  album: { kind: 'bag', price: 18, name: 'The album', about: 'Every face and every frame that Pi can buy.', gives: [...turnedFaces, 'face-brute', 'frame-ember', 'frame-marigold', 'frame-pioneer'] },
   first: { kind: 'bag', price: 6, name: 'First week bag', about: 'For somebody new to the street.', gives: ['revolver', 'rust'], antidotes: 2 },
   porch: { kind: 'bag', price: 13, name: 'Porch bag', about: 'Close work and quick work.', gives: ['shotgun', 'smg', 'ember'], antidotes: 2 },
   hunter: { kind: 'bag', price: 20, name: 'Hunter’s bag', about: 'The two that kill brutes.', gives: ['crossbow', 'rifle', 'jade'], antidotes: 3 },
@@ -59,7 +112,7 @@ export const PRODUCTS = {
   armoury: { kind: 'bag', price: 30, name: 'The whole armoury', about: 'All five guns, at once.', gives: ['revolver', 'shotgun', 'smg', 'crossbow', 'rifle'], antidotes: 5 },
 };
 // what stays with you after buying this: the thing itself, or what is in the bag
-export const keeps = (id) => PRODUCTS[id].gives || (['gun', 'finish'].includes(PRODUCTS[id].kind) ? [id] : []);
+export const keeps = (id) => PRODUCTS[id].gives || (['bag', 'help'].includes(PRODUCTS[id].kind) ? [] : [id]);
 // what the same things cost one by one
 export const apart = (id) => keeps(id).reduce((sum, thing) => sum + PRODUCTS[thing].price, 0) + (PRODUCTS[id].antidotes || 0) * PRODUCTS.antidote.price;
 

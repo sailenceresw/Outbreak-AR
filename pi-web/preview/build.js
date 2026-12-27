@@ -28,4 +28,4 @@ writeFileSync(join(out, 'index.html'), inline(page));
 writeFileSync(join(out, 'preview.js'), pack(join(here, 'preview.js')));
 writeFileSync(join(out, 'game.js'), inline(pack(join(site, 'js/main.js'))));
 for (const part of ['models', 'voice']) cpSync(join(site, part), join(out, part), { recursive: true });
-cpSync(join(site, 'img/guns'), join(out, 'guns'), { recursive: true });
+for (const part of ['guns', 'faces']) cpSync(join(site, 'img', part), join(out, part), { recursive: true });

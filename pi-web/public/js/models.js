@@ -135,8 +135,15 @@ const CAST = {
   girl: { tall: 1.72 }, soldier: { tall: 1.84 }, neighbour: { tall: 1.7, plain: true }, shopkeeper: { tall: 1.68, plain: true }, jogger: { tall: 1.8, plain: true }, student: { tall: 1.76, plain: true }, dinesh: { tall: 1.95, shade: '#a39a8c' },
   mira: { tall: 1.66, woman: true }, suraj: { tall: 1.78 }, asha: { tall: 1.69, woman: true },
   // the same four neighbours, before
+  // the players themselves. Nobody downloads one until somebody wears it
+  gardener: { tall: 1.8, later: true }, lumber: { tall: 1.82, later: true }, builder: { tall: 1.81, later: true }, medic: { tall: 1.72, woman: true, later: true }, riot: { tall: 1.8, later: true }, fire: { tall: 1.86, later: true },
+  town3: { body: 'jogger', skin: 'jogger-alive', tall: 1.8, plain: true, later: true },
   town1: { body: 'neighbour', skin: 'neighbour-alive', tall: 1.7, plain: true, woman: true }, town2: { body: 'shopkeeper', skin: 'shopkeeper-alive', tall: 1.68, plain: true, woman: true }, town4: { body: 'student', skin: 'student-alive', tall: 1.76, plain: true },
 };
+for (const who of ['gardener', 'lumber', 'builder', 'medic', 'riot', 'fire']) CAST[`${who}-dead`] = { ...CAST[who], body: who, skin: `${who}-dead` };
+// which body a survivor is, breathing or not
+export const bodyOf = (who, turned = false) => (CAST[who]?.later ? `${who}${turned ? '-dead' : ''}` : turned ? 'jogger' : 'town3');
+export const isLoaded = (who) => Boolean(ready[who]);
 export const LOOKS = {
   walker: ['girl', 'neighbour', 'shopkeeper', 'student', 'girl', 'jogger'],
   runner: ['jogger', 'girl', 'student'],
@@ -158,8 +165,9 @@ const load = (who) => once(`who:${who}`, async () => {
 });
 export const loadCast = (names) => Promise.all([loadMotion(), ...names.map(load)]);
 // the bought and earned guns wait until somebody carries one
-export const allFiles = Object.keys(SIZES).filter((name) => !name.startsWith('arm-'));
-export const everybody = Object.keys(CAST);
+const waits = new RegExp(`^(arm-|dog\\.|hands-(?!n\\.)|jogger-alive|(${Object.keys(CAST).filter((who) => CAST[who].later && !CAST[who].body).join('|')})[-.])`);
+export const allFiles = Object.keys(SIZES).filter((name) => !waits.test(name));
+export const everybody = Object.keys(CAST).filter((who) => !CAST[who].later);
 
 const q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), q3 = new THREE.Quaternion(), v1 = new THREE.Vector3(), v2 = new THREE.Vector3();
 const X = new THREE.Vector3(1, 0, 0);
@@ -215,6 +223,9 @@ export class Body {
     this.blend = 1;
     this.jaw = 0;
     this.extra = {};
+    // bones told exactly which way to point, whatever the clip says
+    this.hold = null;
+    this.real = names.map(() => new THREE.Quaternion());
   }
   get woman() { return Boolean(this.model.woman); }
 
@@ -261,7 +272,17 @@ export class Body {
       const p = parents[i];
       this.bones[i].quaternion.copy(w);
       if (p >= 0) this.bones[i].quaternion.premultiply(q2.copy(this.turns[p]).invert());
+      if (!this.hold) continue;
+      if (this.hold[name] && p >= 0) this.bones[i].quaternion.copy(q2.copy(this.real[p]).invert()).multiply(this.hold[name]);
+      this.real[i].copy(this.bones[i].quaternion);
+      if (p >= 0) this.real[i].premultiply(this.real[p]);
     }
+  }
+  // points a bone, and with it the limb, along this direction, as seen from the body itself
+  point(name, along) {
+    const { rest, names: all } = this.model.heading, from = rest[all.indexOf(name)], to = rest[all.indexOf(NEXT[name] || `grip${name.at(-1)}`)];
+    this.hold ||= {};
+    (this.hold[name] ||= new THREE.Quaternion()).setFromUnitVectors(v1.fromArray(to).sub(v2.fromArray(from)).normalize(), along);
   }
   bend(name, x = 0, y = 0, z = 0) { (this.extra[name] ||= new THREE.Euler()).set(x, y, z); }
 

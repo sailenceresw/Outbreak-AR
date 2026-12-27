@@ -4,6 +4,7 @@ import os
 import bpy
 import cv2
 import numpy as np
+from PIL import Image
 from rig import *
 from cast import CAST
 from human import fbm, ease
@@ -19,6 +20,7 @@ total = sum(sum(len(p.vertices) - 2 for p in o.data.polygons) for o in meshes)
 # where each source picture goes in the one picture this body uses: (x, y, width, height), y down
 S = C['size']
 slots = {'all': (0, 0, 1, 1), 'body': (0, 0, 0.5, 1), 'head': (0.5, 0, 0.5, 0.56), 'hair': (0.5, 0.56, 0.5, 0.44), 'extra': (0.5, 0.97, 0.2, 0.03)}
+slots.update(C.get('slots', {}))
 kinds = {k: v for k, v in C['parts'].items()}
 V, N, U, W, F, K = [], [], [], [], [], []
 base = 0
@@ -97,7 +99,8 @@ F = F[np.argsort(K, kind='stable')]
 
 # ---------- pictures ----------
 def read(path, w, h, alpha=False):
-    im = cv2.imread(path, cv2.IMREAD_UNCHANGED)
+    # OpenCV has never learnt TGA
+    im = np.array(Image.open(path))[..., [2, 1, 0, 3][: len(Image.open(path).getbands())]] if path.endswith('.tga') else cv2.imread(path, cv2.IMREAD_UNCHANGED)
     im = im if im.ndim == 3 else cv2.cvtColor(im, cv2.COLOR_GRAY2BGR)
     im = cv2.resize(im, (w, h), interpolation=cv2.INTER_AREA)
     return im.astype(np.float32) / 255

@@ -2,7 +2,7 @@
 // players. Built by preview/build.js. It is never part of the live site, so nobody can pay with pretend Pi there.
 import { createApp } from '../server/app.js';
 import { memoryStore } from '../server/store-memory.js';
-import { LAST_WORDS, dice, nightNumber } from '../public/js/rules.js';
+import { FACES, FRAMES, LAST_WORDS, SURVIVORS, dice, nightNumber } from '../public/js/rules.js';
 
 const KEY = 'knocks.preview';
 let saved;
@@ -18,6 +18,8 @@ function people() {
   NAMES.forEach((name, i) => {
     const survived = i % 3 === 0, hour = survived ? 5 : 1 + Math.floor(roll() * 4), uid = `sample-${i}`;
     store.data.runs[`${night}/${uid}`] = { uid, night, name, hour, survived, score: hour * 190 + Math.floor(roll() * 260) + (survived ? 380 : 0) };
+    const looks = Object.keys(SURVIVORS), who = looks[(i * 3) % looks.length], face = i % 3 ? `face-${who}` : Object.keys(FACES)[(i * 5) % 18], frame = Object.keys(FRAMES)[i % 5];
+    store.data.players[uid] = { uid, rev: 1, name, nights: 0, best: 0, who, face, frame, owned: [who, face, frame] };
     if (!survived) store.data.fallen[`${night}-${i}`] = { id: `${night}-${i}`, night, uid, name, hour, words: roll.pick(LAST_WORDS), curedBy: i % 4 === 1 ? 'sample-0' : null };
   });
 }

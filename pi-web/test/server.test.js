@@ -320,6 +320,52 @@ test('one more night counts once a night, for those still standing', async () =>
   assert.equal((await w.call('POST', 'again', {}, ben)).status, 402);
 });
 
+test('survivors, faces and frames are bought or earned, and others see them', async () => {
+  const w = world();
+  const [ana, ben] = [await w.join('ana'), await w.join('ben')];
+  let me = await w.me(ana);
+  assert.deepEqual([me.who, me.face, me.frame, me.survivors, me.faces, me.frames, me.sheru], ['neighbour', 'face-neighbour', 'frame-plain', ['neighbour'], ['face-neighbour'], ['frame-plain'], false]);
+  for (const wish of [{ who: 'fire' }, { who: 'constructor' }, { face: 'face-brute' }, { frame: 'frame-gold' }, { dog: true }]) assert.equal((await w.call('POST', 'settings', wish, ana)).status, 403, JSON.stringify(wish));
+  me = (await buy(w, ana, 'ana', 'p1', 'fire')).json.tonight.me;
+  assert.deepEqual([me.who, me.face, me.faces], ['fire', 'face-fire', ['face-neighbour', 'face-fire']]);
+  me = (await buy(w, ana, 'ana', 'p2', 'frame-ember')).json.tonight.me;
+  assert.equal(me.frame, 'frame-ember');
+  await w.night(ana, { lives: false });
+  const seen = (await w.call('GET', 'tonight', {}, ben)).json;
+  assert.deepEqual([seen.fallen[0].who, seen.fallen[0].face, seen.board[0].face, seen.board[0].frame], ['fire', 'face-fire', 'face-fire', 'frame-ember']);
+  assert.equal((await w.call('POST', 'settings', { who: 'neighbour' }, ana)).json.tonight.me.who, 'neighbour');
+});
+
+test('the dog comes along until he is told to stay, and the whole street is sold once', async () => {
+  const w = world();
+  const ana = await w.join('ana');
+  let me = (await buy(w, ana, 'ana', 'p1', 'street')).json.tonight.me;
+  assert.deepEqual([me.dog, me.survivors.length, me.antidotes, me.faces.includes('face-sheru')], [true, 7, 4, true]);
+  assert.equal((await w.call('POST', 'settings', { dog: false }, ana)).json.tonight.me.dog, false);
+  assert.equal((await buy(w, ana, 'ana', 'p2', 'sheru')).status, 409);
+  assert.equal((await buy(w, ana, 'ana', 'p3', 'medic')).status, 409);
+  assert.equal((await buy(w, ana, 'ana', 'p4', 'album')).status, 200);
+});
+
+test('a player from before there were survivors is a neighbour', async () => {
+  const w = world();
+  const ana = await w.join('ana');
+  for (const part of ['who', 'face', 'frame']) delete w.store.data.players.ana[part];
+  const me = await w.me(ana);
+  assert.deepEqual([me.who, me.face, me.frame], ['neighbour', 'face-neighbour', 'frame-plain']);
+});
+
+test('looks are asked of the database in one go', async () => {
+  const { supabaseStore } = await import('../server/store-supabase.js');
+  let asked;
+  const fetch = async (url) => { asked = decodeURIComponent(url); return { ok: true, text: async () => '[{"uid":"a","who":"fire"}]' }; };
+  const store = supabaseStore({ url: 'https://x', key: 'k', fetch });
+  assert.deepEqual(await store.players([]), []);
+  assert.equal(asked, undefined);
+  assert.deepEqual(await store.players(['a', 'b"c']), [{ uid: 'a', who: 'fire', nights: 0, best: 0, owned: [] }]);
+  assert.ok(asked.includes('uid=in.("a","b\\"c")') && !asked.includes('paid'), asked);
+});
+
 test('the Mainnet game asks for its own tables', async () => {
   const { supabaseStore } = await import('../server/store-supabase.js');
   const seen = [];

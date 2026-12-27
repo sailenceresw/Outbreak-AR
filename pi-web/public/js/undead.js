@@ -239,9 +239,9 @@ export function createUndead({ scene, view, hud, world, night, stick }) {
 
   // ---------- one walk ----------
   // seed: which things lie where. Resolves with how it ended.
-  async function run({ look = 0, names = [] }) {
+  async function run({ look = 0, names = [], who }) {
     on = { me: { x: 0.4, z: -4.6 }, face: Math.PI, self: newSelf(), living: [], others: [], down: [], things: [], calls: 0, gait: null, stagger: 0, quiet: false };
-    on.body = put(LOOKS.runner[look % LOOKS.runner.length], on.me, on.face);
+    on.body = put(who || LOOKS.runner[look % LOOKS.runner.length], on.me, on.face);
     on.body.glow(night.eyes);
     on.body.play('idle', { rate: 0.6 });
     Object.assign(view.turn, { yaw: 0, toYaw: 0, pitch: -0.12, toPitch: -0.12 });

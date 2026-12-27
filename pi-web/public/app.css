@@ -251,3 +251,42 @@ body.undead .health span { font-size: 20px; }
 #knocks { position: absolute; inset: 30% 0 auto; text-align: center; font: 600 120px/1 Oswald, sans-serif; opacity: 0; text-shadow: 0 0 40px #000; }
 #knocks.on { animation: knocked .9s ease-out both; }
 @keyframes knocked { 0% { opacity: 0; transform: scale(1.5); } 15% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+
+/* the picture beside a name, and the frames Pi buys for it */
+.face { display: block; position: relative; width: 48px; height: 48px; flex: none; background: #2a1310; clip-path: var(--chip); }
+.face img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.face.large { width: 128px; height: 128px; }
+.face::after { content: ''; position: absolute; inset: 0; border: max(3px, .07em) solid transparent; clip-path: inherit; }
+.face.large::after { border-width: 8px; }
+.frame-gold::after { border-color: #f0b13c; border-image: linear-gradient(135deg, #ffe6a6, #b9771b 45%, #ffd777 60%, #8d5712) 1; }
+.frame-ember::after { border-image: linear-gradient(160deg, #3b1510, #ff5a1f 40%, #ffc46b 52%, #b32a10 70%, #2a0d0a) 1; }
+.frame-marigold::after { border-image: repeating-linear-gradient(60deg, #ff9a1a 0 5px, #ffc93d 5px 9px, #c25a08 9px 12px) 1; }
+.frame-pioneer::after { border-image: linear-gradient(135deg, #8a5bd6, #d9a441 35%, #6d2fd0 55%, #f3cf7a 80%, #5b27b0) 1; }
+
+.shelves button { font-size: 18px; }
+.faces { display: grid; grid-template-columns: repeat(auto-fill, minmax(74px, 1fr)); gap: 12px 8px; }
+.faces button { display: grid; justify-items: center; gap: 3px; color: var(--ash); font-size: 17px; min-height: 44px; }
+.faces .face { width: 68px; height: 68px; opacity: .85; }
+.faces [aria-pressed=true] { color: var(--ember); }
+.faces [aria-pressed=true] .face { opacity: 1; }
+.me-card { display: flex; gap: 14px; align-items: center; margin-bottom: 18px; }
+.me-card > div { flex: 1; display: grid; gap: 12px; }
+.who { display: flex; gap: 12px; align-items: center; }
+.who > div:first-child { flex: 1; }
+.who b { display: block; font: 600 20px Oswald, sans-serif; }
+.who h2 { font-size: 30px; margin: 0 0 4px; }
+.who p { margin: 0 0 6px; }
+.who .deal span { color: var(--ember); }
+.who .slab.small { white-space: normal; }
+.skills { margin: 0 0 4px; color: var(--bone); }
+#sheet .earn { color: var(--ember); margin: 0 0 12px; }
+.earn .plain { width: auto; padding: 0 0 0 8px; }
+/* the wardrobe: the upper half of the page is a window onto the street */
+body.dressing #sheet { background: linear-gradient(rgba(11,8,7,.55), transparent 17%, transparent 40%, rgba(11,8,7,.94) 54%, rgba(11,8,7,.985)); }
+body.dressing #lens { opacity: 0; }
+.stand { flex: none; height: 41vh; touch-action: none; cursor: grab; }
+.self { display: flex; align-items: center; justify-content: center; gap: 10px; margin-bottom: 8px; }
+.self .face { width: 40px; height: 40px; }
+#view { position: absolute; right: 8px; top: calc(var(--high) + 46px); min-width: 52px; min-height: 44px; font-size: 19px; text-shadow: 0 1px 6px #000; text-decoration: underline; text-decoration-color: var(--oxide); text-underline-offset: 4px; display: none; }
+body.walking #view { display: block; }
+body.undead #view, body.scene #view, body.card #view { display: none; }

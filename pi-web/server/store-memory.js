@@ -6,6 +6,7 @@ export function memoryStore(saved = {}) {
   return {
     data,
     async getPlayer(uid) { return copy(data.players[uid]); },
+    async players(uids) { return uids.filter((uid) => data.players[uid]).map((uid) => copy(data.players[uid])); },
     async savePlayer(player) {
       const current = data.players[player.uid];
       if ((current?.rev ?? 0) !== player.rev) return false;

@@ -8,6 +8,10 @@ The Pi Browser edition of [Outbreak AR](../README.md), made for the Pi Next hack
   <img src="docs/walk.jpg" alt="Out on the street at night, with one of the dead at arm's length" width="190">
   <img src="docs/fallen.jpg" alt="A fallen player walking at the door with their name and last words" width="190">
   <img src="docs/knock.jpg" alt="Somebody at the door, seen through the peephole" width="190">
+  <img src="docs/people.jpg" alt="The shop: a firefighter standing on the street, with a price and seven others to choose from" width="190">
+  <img src="docs/behind.jpg" alt="Walking the street as the riot officer, seen from behind" width="190">
+  <img src="docs/dog.jpg" alt="Sheru the dog holding one of the dead by the sleeve in front of the porch" width="190">
+  <img src="docs/board.jpg" alt="Tonight's board, with faces and frames beside the names" width="190">
   <img src="docs/room.jpg" alt="Camera mode: a zombie standing in a room behind the player's gun" width="190">
 </p>
 
@@ -29,6 +33,8 @@ The names in these pictures are made up, and the room is a stand-in for a phone 
 - If you fall, you walk through other players' games that night as one of the dead, with your Pi username and last words over your head.
 - After you fall, the story goes on from the other side. You walk the street as one of the dead, find three things from your life, keep out of the torches, and try to knock on your own door exactly three times. There are four endings.
 - An antidote brings a fallen player back and gives them the night again.
+- You choose who you are: the neighbour, a gardener, a woodcutter, a builder, a paramedic, a riot officer or a firefighter. Each is better at one thing and worse at another. On the street you can see yourself from behind, and if you fall, other players meet you as that person, turned.
+- Sheru, a dog, walks the street with you, warns you, and once each hour pulls one of the dead off your porch.
 - Rounds are limited: what is in your pocket, one box after each hour, and what you find outside. Out of rounds, the gun is still a hammer.
 
 ## What Pi is for
@@ -36,8 +42,11 @@ The names in these pictures are made up, and the room is a stand-in for a phone 
 | Pi feature | Where |
 | --- | --- |
 | Pi sign-in | The username over your head, on the board and at other players' doors. The server checks it with Pi |
+| Survivors | Six, from 4 to 12 π, shown alive in 3D before you buy. Each can also be earned by surviving nights and tried for nothing on the street |
+| Sheru | The dog, 15 π or twenty dawns |
+| Faces and frames | Eight faces and three frames, from 2 to 5 π, shown on the board and among the fallen. Looks only |
 | Guns | Five, from 4 to 12 π. Each can also be earned by surviving nights, and practice lets anybody try them |
-| Bags | Five sets of guns, finishes and antidotes, each cheaper than its parts |
+| Bags | Seven sets of survivors, guns, looks and antidotes, each cheaper than its parts |
 | Finishes | Seven, from 3 to 7 π, looks only |
 | Help | An antidote (1 π), five of them (4 π), one more counted try at tonight (1 π), and the 30-night watch (12 π), which never renews by itself |
 | Pi ad network | One antidote a night for a rewarded advert, checked with Pi before it is given. Hidden until Pi approves the app for adverts |
@@ -143,7 +152,7 @@ A demo video that covers what the rules ask for:
 ## Licences
 
 - Zombie girl, soldier and zombie motion: Adobe Mixamo.
-- Townspeople, Mira, Suraj, Asha, Dinesh and their motion: Microsoft Rocketbox, MIT.
+- Townspeople, the survivors, Sheru, Mira, Suraj, Asha, Dinesh and their motion: Microsoft Rocketbox, MIT (`public/vendor/rocketbox-LICENSE.txt`).
 - PT-9M pistol: NZ Bullet Studio, bought from the Unity Asset Store.
 - Hands: made from MakeHuman's body, CC0.
 - Street: made for this game.

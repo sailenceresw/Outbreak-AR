@@ -1,10 +1,13 @@
 # How the models are made
 
-These scripts turn the Unity game's own files into the small ones in `public/models`. They need `pip install bpy opencv-python-headless numpy` and the repository's LFS files. `gun.py` also needs clones of makehumancommunity's `makehuman` and `mpfb2`, named in `paths.py`.
+These scripts turn the Unity game's own files into the small ones in `public/models`. They need `pip install bpy opencv-python-headless numpy pillow` and the repository's LFS files. `gun.py` also needs clones of makehumancommunity's `makehuman` and `mpfb2`, named in `paths.py`.
 
 | Script | Makes |
 | --- | --- |
 | `convert.py NAME` | One character from `cast.py`: lighter mesh, twenty-two shared bones, one picture. Townspeople with a `dead` number are given dead skin, wounds and blood |
+| `dog.py` | Sheru, from Rocketbox. `public/js/dog.js` moves him |
+| `sleeves.py` | The player's hands for each survivor. Run after `gun.py` |
+| `faces.mjs` | The pictures for the shop and the board, drawn by the game's own renderer. Run last |
 | `clips.py` | Motion for all of them, from the Mixamo and Rocketbox clips |
 | `gun.py` | The PT-9M, and hands posed round its grip from MakeHuman's public-domain body |
 | `guns.py` | The revolver, shotgun, SMG and rifle (Quaternius, CC0) and this game's crossbow, with softened edges and painted wear |
@@ -15,5 +18,7 @@ These scripts turn the Unity game's own files into the small ones in `public/mod
 | `pack.py` | Packs the converted characters for the web |
 | `voices.py` | Speaks every line of the story and writes `public/voice` |
 | `squeeze.py` | Run last, after any of the others: gzips the `.bin` files and writes `public/js/sizes.js` |
+
+The survivors, their walk and the dog come from a clone of `microsoft/Microsoft-Rocketbox`, named in `paths.py`.
 
 The soldier's cap, collar and medals carry insignia from a real wartime uniform. `convert.py` removes them and paints out the chest badge. Keep that step.

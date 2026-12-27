@@ -1,7 +1,7 @@
 // One night at the door, from midnight to dawn. Runs the fight, the knocks, the quiet hour and both endings.
 import * as THREE from 'three';
-import { GRENADES, GUNS, HOURS, KINDS, KNOCK_AFTER, QUIET_AFTER, STORY_NAMES, buildNight, buildVisitors, dice, scoreOf } from './rules.js';
-import { Body, LOOKS, allFiles, everybody, loadCast, mesh, personFor, picture, watch } from './models.js';
+import { GRENADES, GUNS, HOURS, KINDS, KNOCK_AFTER, QUIET_AFTER, STORY_NAMES, buildNight, buildVisitors, dice, scoreOf, skillsOf } from './rules.js';
+import { Body, LOOKS, allFiles, bodyOf, everybody, isLoaded, loadCast, mesh, personFor, picture, watch } from './models.js';
 import { createRoom } from './room.js';
 import { buildGun } from './gun.js';
 import { buildWorld } from './world.js';
@@ -12,7 +12,10 @@ import { sound } from './sound.js';
 import { createWalk } from './walk.js';
 import { createCall, createFilm } from './film.js';
 import { createUndead } from './undead.js';
+import { createSelf } from './self.js';
+import { Dog, createDog } from './dog.js';
 import { BEAT_COUNT, nextFor } from './story.js';
+import { ground } from './town.js';
 
 const EYE_HEIGHT = 1.62,
   RAIL = 1.85;
@@ -225,6 +228,8 @@ export async function createStage(canvas, hud, progress) {
   let gunId = 'pistol',
     arm = GUNS.pistol,
     burst = null;
+  // what the survivor you chose is good and bad at
+  let skill = skillsOf('neighbour');
   let kit = newKit(),
     facts = newFacts(),
     chain = 0,
@@ -244,6 +249,8 @@ export async function createStage(canvas, hud, progress) {
     turning = -1;
   let dressed = 'fog';
 
+  const STILL = { x: 0, y: 0 },
+    WALK = 2.7;
   const wait = (seconds) => new Promise((resolve, reject) => sleepers.push({ left: seconds, resolve, reject }));
   const until = (test) => new Promise((resolve, reject) => sleepers.push({ test, resolve, reject }));
   const pan = (x, z) => clamp(Math.sin(Math.atan2(x - walk.me.x, walk.me.z - z) + view.yaw) * 1.1, -1, 1);
@@ -296,8 +303,10 @@ export async function createStage(canvas, hud, progress) {
   }
 
   function spawn({ kind, angle, look }, pioneer) {
+    // a fallen player comes back as whoever they were
+    const theirs = pioneer?.who && pioneer.who !== 'neighbour' && bodyOf(pioneer.who, true);
     const cast = LOOKS[kind],
-      body = new Body(cast[look % cast.length]);
+      body = new Body(theirs && isLoaded(theirs) ? theirs : cast[look % cast.length]);
     const z = {
       body,
       kind,
@@ -387,7 +396,7 @@ export async function createStage(canvas, hud, progress) {
   function sidestep(step) {
     if (walk.on) return;
     const { me, stick } = walk;
-    if (guarding() && health > 0) me.x = clamp(me.x + stick.x * SIDESTEP * step, -PORCH, PORCH);
+    if (guarding() && health > 0) me.x = clamp(me.x + stick.x * SIDESTEP * skill.pace * step, -PORCH, PORCH);
     else me.x += (0 - me.x) * Math.min(1, step * 6);
     if (!guarding() && Math.abs(me.x) < 0.005) me.x = 0;
   }
@@ -462,7 +471,7 @@ export async function createStage(canvas, hud, progress) {
       return;
     }
     facts.bitten++;
-    health = Math.max(0, Math.round(health - amount));
+    health = Math.max(0, Math.round(health - amount * skill.bites));
     view.shake = 1;
     sound.bite();
     navigator.vibrate?.(health ? 70 : 300);
@@ -491,7 +500,7 @@ export async function createStage(canvas, hud, progress) {
     view.shake = 0.4;
     const near = dead.filter((z) => z.down < 0 && !z.calm && z.far < 2.7 && (!z.free || walk.sees(z))).sort((a, b) => a.far - b.far)[0];
     if (!near) return void hud.line('', 'No rounds left. Let them come close, and hit them.', 2.2);
-    wound({ z: near, part: 'body', away: near.far, where: near.body.hips.getWorldPosition(new THREE.Vector3()).setY(1.2) }, 1.2 / (arm.body * kit.body));
+    wound({ z: near, part: 'body', away: near.far, where: near.body.hips.getWorldPosition(new THREE.Vector3()).setY(1.2) }, (1.2 * skill.strike) / (arm.body * kit.body));
     if (near.down >= 0) return;
     if (near.free) for (let i = 0; i < 4; i++) walk.knockBack(near);
     else near.far += 0.9;
@@ -518,7 +527,8 @@ export async function createStage(canvas, hud, progress) {
       z.body.root.updateWorldMatrix(true, true);
       z.body.head.localToWorld(spot.copy(z.body.face).multiplyScalar(0.7));
       z.body.hips.localToWorld(chestAt.set(0, z.kind === 'crawler' ? 0 : -0.5, 0));
-      const away = spot.distanceTo(camera.position),
+      // measured from you, not from the camera behind you
+      const away = Math.max(0.4, spot.distanceTo(camera.position) - self.distance),
         size = z.body.model.tall / 1.75;
       const forgive = away * 0.013;
       let part = null;
@@ -537,6 +547,7 @@ export async function createStage(canvas, hud, progress) {
     ammo--;
     facts.shots++;
     gun.fire();
+    self.fired();
     sound.shot(gunId);
     muzzle.intensity = arm.quiet ? 0 : arm.cone ? 11 : 7;
     view.shake = Math.max(view.shake, { shotgun: 0.6, revolver: 0.45, crossbow: 0.1 }[gunId] || 0.22);
@@ -757,6 +768,7 @@ export async function createStage(canvas, hud, progress) {
     mode = 'fight';
     hud.hour(hour);
     hud.fighting(true, !room.on);
+    dog.rested();
     sound.bell();
     const started = time,
       waiting = [...run.night.hours[hour]].sort((a, b) => a.at - b.at);
@@ -780,6 +792,7 @@ export async function createStage(canvas, hud, progress) {
     run.result.hour = hour + 1;
     // a box turns up after every hour
     if (hour + 1 < HOURS) found(arm.box);
+    if (skill.heal && health < 100) hud.health((health = Math.min(100, health + skill.heal)));
     hud.fighting(false);
     hud.score(scoreOf(run.result));
     await wait(1.1);
@@ -954,6 +967,8 @@ export async function createStage(canvas, hud, progress) {
       clearDead,
       stride,
       dead: () => dead,
+      pace: () => skill.pace,
+      hush: () => skill.hush,
       health: () => health,
       spawn: (kind, pioneer) => spawn({ kind, angle: 0, look: Math.floor(Math.random() * 1e6) }, pioneer),
       groan: (z) => sound.groan(pan(z.at.x, z.at.z), 0.9),
@@ -992,6 +1007,41 @@ export async function createStage(canvas, hud, progress) {
       },
     },
   });
+  const self = createSelf({ scene });
+  const dog = createDog({
+    scene,
+    night: {
+      me: walk.me,
+      yaw: () => view.yaw,
+      dead: () => dead,
+      level: () => room.on,
+      bark: (at) => sound.bark(pan(at.x, at.z)),
+      growl: (at) => sound.growl(pan(at.x, at.z)),
+      // while he has it by the sleeve it can neither walk nor bite
+      hold(z, step, held) {
+        z.hit = 1;
+        z.attack = -1;
+        if (held <= step) z.body.play('hit', { rate: 0.8, fade: 0.1 });
+        if (!z.free) z.far += 1.7 * step;
+        z.hp = Math.max(0.5, z.hp - step * 0.9);
+      },
+      free(z) {
+        z.hit = 0.3;
+        z.wasBusy = true;
+        z.gait = null;
+      },
+    },
+  });
+  // everything about the player that is not the gun: body, sleeves, strengths, dog
+  async function dress({ who = 'neighbour', dog: comes = false, behind = false }) {
+    skill = skillsOf(who);
+    self.want(behind);
+    dog.owned(comes);
+    await Promise.all([gun.wear(who), self.wear(who), comes && dog.bring()]);
+    self.carry(gun.copy(), gunId);
+  }
+  // the fallen who were somebody else: their bodies may arrive during the night
+  const fetchFallen = (fallen) => loadCast([...new Set(fallen.filter((f) => !f.mine && f.who && f.who !== 'neighbour').map((f) => bodyOf(f.who, true)))].slice(0, 4)).catch(() => {});
   // from the door to the street and back. story: { state, night, tell } from the screens
   async function goOut(story, bell) {
     const beat = story && nextFor(story.state(), story.night);
@@ -1063,9 +1113,11 @@ export async function createStage(canvas, hud, progress) {
   const skip = () => { skipped = true; sound.hush(); };
 
   // a walk of its own, with no night around it and nothing to lose but the walk
-  async function stroll({ story, fallen, finish, gun: carried }) {
+  async function stroll({ story, fallen, finish, gun: carried, ...me }) {
     await prepare();
     await carry(carried);
+    await dress(me);
+    void fetchFallen(fallen);
     tidy();
     run = { result: { hour: 0, survived: false, health: 0, knocks: 0, heads: 0, kills: {} }, roll: Math.random, met: new Map(), fallen: fallen.filter((f) => !f.mine) };
     gun.finish(finish);
@@ -1116,8 +1168,11 @@ export async function createStage(canvas, hud, progress) {
       },
     },
   });
-  async function turned({ look, names, night }) {
+  async function turned({ look, names, night, who }) {
     await prepare();
+    // you get up as whoever you were
+    const mine = who && bodyOf(who, true);
+    if (mine) await loadCast([mine]);
     tidy();
     run = null;
     mode = 'undead';
@@ -1128,7 +1183,7 @@ export async function createStage(canvas, hud, progress) {
     hud.undead(true);
     torch.color.set('#a9c9dc');
     try {
-      return await undead.run({ look, names });
+      return await undead.run({ look, names, who: mine });
     } catch (reason) {
       if (!(reason instanceof Stopped)) throw reason;
       return null;
@@ -1167,10 +1222,11 @@ export async function createStage(canvas, hud, progress) {
     facts = newFacts();
     chain = slowed = 0;
     ammo = kit.magazine;
-    spare = arm.spare;
+    spare = Math.round(arm.spare * skill.spare);
+    kit.boards += skill.boards;
     reload = dawning = turning = -1;
     health = 100;
-    grenades = GRENADES;
+    grenades = GRENADES + skill.grenades;
     hurry = blast.intensity = 0;
     room.recentre();
     world.lampOn = true;
@@ -1183,9 +1239,11 @@ export async function createStage(canvas, hud, progress) {
   }
 
   // Plays a whole night. Resolves with what happened, or null if the player left.
-  async function play({ night, seed, fallen, survivors, finish, first, story, gun: carried }) {
+  async function play({ night, seed, fallen, survivors, finish, first, story, gun: carried, ...me }) {
     await prepare();
     await carry(carried);
+    await dress(me);
+    void fetchFallen(fallen);
     tidy();
     const roll = dice(seed + 99);
     const neighbours = [...STORY_NAMES].sort(() => roll() - 0.5);
@@ -1212,6 +1270,7 @@ export async function createStage(canvas, hud, progress) {
     hud.room(room.on);
     sound.weather(room.on ? 'fog' : dressed);
     hud.start(kit.magazine, grenades, spare);
+    hud.boards(kit.boards);
     hud.dark(false);
     mode = 'ready';
     try {
@@ -1272,6 +1331,47 @@ export async function createStage(canvas, hud, progress) {
     const waiting = sleepers;
     sleepers = [];
     waiting.forEach((s) => s.reject(new Stopped('left')));
+  }
+
+  // the wardrobe: one survivor, or the dog, alone under the porch light. The shop's own page lies over the lower half
+  let model = null,
+    asked = null,
+    spun = 0;
+  function undress() {
+    if (!model) return;
+    scene.remove(model.root);
+    model.drop?.();
+    model = null;
+  }
+  async function dressing(what) {
+    asked = what;
+    if (!what) {
+      undress();
+      return void home(dressed);
+    }
+    const animal = what === 'sheru', body = !animal && bodyOf(what);
+    const made = animal ? await Dog.load() : (await loadCast([body]), new Body(body));
+    // tapped past it before it arrived
+    if (asked !== what) return void made.drop?.();
+    if (mode !== 'dress') {
+      tidy();
+      mode = 'dress';
+      run = null;
+      torch.intensity = near.intensity = 0;
+      world.inside(null);
+    }
+    undress();
+    model = made;
+    spun = 0.35;
+    if (!animal) model.play('still', { rate: 0.8 });
+    model.root.position.set(0, ground({ x: 0, z: -6.4 }), -6.4);
+    const pool = new THREE.Mesh(poolShape, poolLook);
+    pool.position.y = 0.01;
+    pool.scale.setScalar(0.9 / model.root.scale.x);
+    model.root.add(pool);
+    scene.add(model.root);
+    const high = animal ? 0.42 : 0.95, back = animal ? 3 : 4.4;
+    film.begin({ from: [0.1, high + 0.2, -6.4 + back], look: [0, high - back * 0.155, -6.4], fov: 40, seconds: 1, light: ['#ffe2c2', 30, [1.9, 3.2, -3.4], [0, 1, -6.4]] });
   }
 
   // behind the title: a few of the dead cross the street, seen through the peephole
@@ -1416,14 +1516,16 @@ export async function createStage(canvas, hud, progress) {
     if (camera.fov !== wanted) camera.fov = wanted;
     camera.updateProjectionMatrix();
     camera.position.set(walk.me.x + Math.sin(time * 0.8) * 0.006, walk.me.y + EYE_HEIGHT - view.sink + Math.sin(time * 1.6) * 0.006 + walk.bobbing * 0.028 + (atDoor ? -0.03 : 0), walk.me.z + (atDoor ? -0.08 : 0));
-    if (walk.on) {
-      world.follow(walk.me.x, walk.me.z);
-    }
+    if (walk.on) world.follow(walk.me.x, walk.me.z);
+    const outside = self.tick(step, { here: mode === 'out' && !film.on && !walk.inRoom, me: walk.me, stick: walk.talking ? STILL : walk.stick, yaw: view.yaw, pitch: view.pitch, pace: WALK * skill.pace });
     if (phoneTurns() && !atDoor) {
       view.yaw = room.aim(camera, view.toYaw);
       camera.rotateX(Math.sin(time * 61) * jolt);
       camera.rotateZ(view.roll);
     } else camera.rotation.set(view.pitch + Math.sin(time * 61) * jolt, view.yaw + Math.cos(time * 53) * jolt, view.roll);
+    self.follow(camera, walk.me, step);
+    // the light stays in your hands, in front of your own back
+    torch.position.z = 0.1 - (self.distance ? self.distance + 0.4 : 0);
     if (room.on && mode !== 'out' && mode !== 'undead') {
       world.brightness(room.brightness(time));
       hud.beam(aim, mode === 'quiet');
@@ -1444,7 +1546,7 @@ export async function createStage(canvas, hud, progress) {
       torch.intensity = film.on ? 0 : 60;
       near.intensity = 0.7;
     }
-    if (gun) gun.root.visible = mode !== 'home' && mode !== 'door' && mode !== 'undead' && !film.on;
+    if (gun) gun.root.visible = mode !== 'home' && mode !== 'door' && mode !== 'undead' && !film.on && !outside;
     gun?.tick(time, step, aim, reload, mode === 'quiet' || mode === 'over');
   }
 
@@ -1453,7 +1555,7 @@ export async function createStage(canvas, hud, progress) {
     cooldown -= step;
     keepFiring(step);
     if (mode === 'fight' || mode === 'out') {
-      if (reload >= 0 && (reload += step / (arm.reload * kit.reload)) >= 1) {
+      if (reload >= 0 && (reload += step / (arm.reload * kit.reload * skill.reload)) >= 1) {
         reload = -1;
         const taken = Math.min(kit.magazine - ammo, spare);
         ammo += taken;
@@ -1464,10 +1566,18 @@ export async function createStage(canvas, hud, progress) {
     }
     walk.tick(step, time);
     undead.tick(step);
+    // he waits inside while somebody is at the door, and while something listens
+    dog.stay(film.on ? null : mode === 'out' ? 'walk' : mode === 'fight' || mode === 'ready' ? 'porch' : null);
+    dog.tick(step, time);
     sidestep(step);
     film.tick(step);
     call.tick(step);
     room.watch();
+    if (model) {
+      model.root.rotation.y = spun + Math.sin(time * 0.35) * 0.25;
+      if (model.pose) model.pose(step, { sit: Math.sin(time * 0.4) > 0.2 ? 1 : 0, look: Math.sin(time * 0.7) * 0.5, bark: Math.sin(time * 0.9) > 0.995 ? 1 : 0 });
+      else model.tick(step);
+    }
     if (mode === 'home') {
       crossStreet(step);
     } else {
@@ -1529,6 +1639,10 @@ export async function createStage(canvas, hud, progress) {
     show,
     skip,
     home,
+    // through your own eyes, or from behind
+    behind: (on) => self.want(on),
+    dressing,
+    spin: (by) => { spun += by; },
     leave,
     startReload,
     throwGrenade,
@@ -1569,6 +1683,8 @@ export async function createStage(canvas, hud, progress) {
         result: run?.result,
         walk: walk.state(),
         undead: undead.state(),
+        dog: dog.state(),
+        self: { who: self.who, back: self.distance },
       }),
       aimAt(i) {
         const z = dead.filter((d) => d.down < 0)[i];

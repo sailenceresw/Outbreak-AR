@@ -1,6 +1,6 @@
 # Motion for every body: world turns of the twenty bones away from their rest, fifteen a second.
 import sys
-from paths import OUT, ROOT
+from paths import OUT, ROCKETBOX, ROOT
 import json
 import bpy
 import numpy as np
@@ -10,6 +10,7 @@ from rig import *
 A = ROOT + 'Assets/'
 M_ = A + 'Mixamo/Animations/'
 R_ = A + 'Resources/StoryAnimations/'
+X_ = ROCKETBOX + 'Animations/all_animations_max_motextr_xy/'
 CLIPS = {
     'walk': (M_ + 'zombie walk.fbx', 0, 1, 1),
     'run': (M_ + 'zombie run.fbx', 0, 1, 1),
@@ -27,6 +28,11 @@ CLIPS = {
     'nervousF': (R_ + 'f_idle_nervous_01.fbx', 0, 7, 1),
     'still': (R_ + 'm_idle_neutral_01.fbx', 0, 2.5, 1),
     'knock': (R_ + 'm_knock_door.fbx', 0, 6, 0),
+    # the living on their feet
+    'stroll': (X_ + 'm_walk_neutral.max.fbx', 0, 1, 1),
+    'strollF': (X_ + 'f_walk_neutral.max.fbx', 0, 1, 1),
+    'jog': (X_ + 'm_run_neutral.max.fbx', 0, 1, 1),
+    'jogF': (X_ + 'f_run_neutral.max.fbx', 0, 1, 1),
 }
 RATE = 15
 out = {}

@@ -1,7 +1,7 @@
 // Everything the game asks of its server, kept apart from any web framework so tests can call it directly.
 // The browser is never trusted: who you are comes from Pi, prices come from here, and scores are worked out again.
 import {
-  ANTIDOTE_EVERY, FREE_FINISHES, GUNS, LAST_WORDS, PRODUCTS,
+  ANTIDOTE_EVERY, DOG, FACES, FRAMES, FREE_FINISHES, GUNS, LAST_WORDS, PRODUCTS, SURVIVORS,
   keeps, nextNightAt, nightNumber, scoreOf, whyImpossible,
 } from '../public/js/rules.js';
 
@@ -23,7 +23,7 @@ export function createApp({ store, pi, secret, now = Date.now, validationKey = '
   const fresh = (uid, name) => ({
     uid, rev: 0, name, hidden: true, asked: false, streak: 0, best: 0, nights: 0, last: 0,
     night: 0, starts: 0, tries: 0, fallenId: null, savedBy: null,
-    antidotes: 1, agains: 0, pass: 0, cured: 0, gun: 'pistol', finish: 'steel', owned: [], paid: [], ads: [], adNight: 0,
+    antidotes: 1, agains: 0, pass: 0, cured: 0, gun: 'pistol', finish: 'steel', who: 'neighbour', face: 'face-neighbour', frame: 'frame-plain', owned: [], paid: [], ads: [], adNight: 0,
   });
 
   // a new night gives everyone one try that counts
@@ -52,7 +52,19 @@ export function createApp({ store, pi, secret, now = Date.now, validationKey = '
   // bought, or earned by surviving
   const guns = (player) => Object.keys(GUNS).filter((id) => player.nights >= GUNS[id].dawns || player.owned.includes(id));
   const finishes = (player) => [...Object.keys(FREE_FINISHES).filter((id) => player.best >= FREE_FINISHES[id].streak), ...player.owned.filter((id) => PRODUCTS[id]?.kind === 'finish')];
-  const has = (player, id) => guns(player).includes(id) || finishes(player).includes(id);
+  const survivors = (player) => Object.keys(SURVIVORS).filter((id) => player.nights >= SURVIVORS[id].dawns || player.owned.includes(id));
+  const hasDog = (player) => player.nights >= DOG.dawns || player.owned.includes('sheru');
+  const faces = (player) => {
+    const known = [...survivors(player), hasDog(player) && 'sheru'];
+    return Object.keys(FACES).filter((id) => player.owned.includes(id) || known.includes(FACES[id].of) || player.nights >= FACES[id].dawns);
+  };
+  const frames = (player) => Object.keys(FRAMES).filter((id) => player.owned.includes(id) || player.best >= FRAMES[id].streak);
+  // everything a player can wear or carry: where it is kept, and what they may put there
+  const WORN = { finish: finishes, gun: guns, who: survivors, face: faces, frame: frames };
+  const has = (player, id) => (id === 'sheru' ? hasDog(player) : Object.values(WORN).some((mine) => mine(player).includes(id)));
+  // players from before a thing existed, or who no longer have it, wear the first one
+  const worn = (player, slot, plain) => (WORN[slot](player).includes(player[slot]) ? player[slot] : plain);
+  const looks = (player) => ({ who: worn(player, 'who', 'neighbour'), face: worn(player, 'face', 'face-neighbour'), frame: worn(player, 'frame', 'frame-plain') });
 
   const shownName = (player) => (player.hidden ? 'A pioneer' : player.name);
 
@@ -63,7 +75,8 @@ export function createApp({ store, pi, secret, now = Date.now, validationKey = '
     name: player.name, hidden: player.hidden, asked: Boolean(player.asked), streak: player.streak, best: player.best, nights: player.nights,
     counts: player.tries > 0 && player.starts < STARTS_PER_NIGHT, fallen: Boolean(player.fallenId),
     savedBy: player.savedBy, antidotes: player.antidotes, cured: player.cured, finish: player.finish,
-    owned: finishes(player), guns: guns(player), gun: guns(player).includes(player.gun) ? player.gun : 'pistol',
+    owned: finishes(player), guns: guns(player), gun: worn(player, 'gun', 'pistol'),
+    ...looks(player), survivors: survivors(player), faces: faces(player), frames: frames(player), sheru: hasDog(player), dog: hasDog(player) && !player.dogStays,
     agains: player.agains || 0, again: canPlayAgain(player), watch: Math.max(0, (player.pass || 0) - player.night + 1),
     adReady: player.adNight !== player.night,
   });
@@ -77,10 +90,13 @@ export function createApp({ store, pi, secret, now = Date.now, validationKey = '
       if (player) me = publicSelf(rollOver(player, night));
     }
     const mine = (row) => uid !== null && row.uid === uid;
+    // how they look now, asked for in one go; a stranger without a record is a neighbour
+    const seen = new Map((await store.players([...new Set([...fallen, ...board].map((row) => row.uid))])).map((player) => [player.uid, looks(player)]));
+    const look = (row) => seen.get(row.uid) || { who: 'neighbour', face: 'face-neighbour', frame: 'frame-plain' };
     return {
       night, endsAt: nextNightAt(now()), me, counts,
-      fallen: fallen.map((row) => ({ id: row.id, name: row.name, hour: row.hour, words: row.words, mine: mine(row) })),
-      board: board.map((row) => ({ name: row.name, score: row.score, hour: row.hour, survived: row.survived, mine: mine(row) })),
+      fallen: fallen.map((row) => ({ id: row.id, name: row.name, hour: row.hour, words: row.words, mine: mine(row), ...look(row) })),
+      board: board.map((row) => ({ name: row.name, score: row.score, hour: row.hour, survived: row.survived, mine: mine(row), face: look(row).face, frame: look(row).frame })),
     };
   }
 
@@ -146,8 +162,10 @@ export function createApp({ store, pi, secret, now = Date.now, validationKey = '
       for (const id of keeps(product.id)) {
         if (!player.owned.includes(id)) player.owned.push(id);
         // straight into the hand, so the player sees what they bought
-        if (GUNS[id]) player.gun = id;
-        else player.finish = id;
+        const slot = { gun: 'gun', finish: 'finish', survivor: 'who', face: 'face', frame: 'frame' }[PRODUCTS[id].kind];
+        if (slot) player[slot] = id;
+        if (slot === 'who') player.face = `face-${id}`;
+        if (id === 'sheru') player.dogStays = false;
       }
       player.antidotes += product.antidotes || 0;
       player.agains = (player.agains || 0) + (product.agains || 0);
@@ -270,13 +288,14 @@ export function createApp({ store, pi, secret, now = Date.now, validationKey = '
       const player = await change(signedIn(uid), (p) => {
         // nobody's Pi name is shown to other players until they have said yes
         if (typeof body.hidden === 'boolean') Object.assign(p, { hidden: body.hidden, asked: true });
-        if (body.finish !== undefined) {
-          if (!finishes(p).includes(body.finish)) throw new Refused(403, 'You do not own this.');
-          p.finish = body.finish;
+        for (const slot in WORN) {
+          if (body[slot] === undefined) continue;
+          if (!WORN[slot](p).includes(body[slot])) throw new Refused(403, 'You do not own this.');
+          p[slot] = body[slot];
         }
-        if (body.gun !== undefined) {
-          if (!guns(p).includes(body.gun)) throw new Refused(403, 'You do not own this.');
-          p.gun = body.gun;
+        if (typeof body.dog === 'boolean') {
+          if (!hasDog(p)) throw new Refused(403, 'He is not yours yet.');
+          p.dogStays = !body.dog;
         }
       });
       if (typeof body.hidden === 'boolean') await store.rename(uid, shownName(player));

@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<!-- Portraits for the shop and the board, drawn by the game's own renderer. Opened by faces.mjs. -->
+<script type="importmap">{ "imports": { "three": "/vendor/three.module.min.js" } }</script>
+<canvas id="c" width="320" height="320"></canvas>
+<script type="module">
+import * as THREE from 'three';
+import { Body, loadCast } from '/js/models.js';
+import { Dog } from '/js/dog.js';
+const canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.15;
+const key = new THREE.DirectionalLight('#ffe3c4', 3), rim = new THREE.DirectionalLight('#ff6a41', 3.2), cold = new THREE.DirectionalLight('#7fa8c4', 1.1);
+key.position.set(1.1, 0.9, 1.4);
+rim.position.set(-1.6, 0.7, -1.2);
+cold.position.set(-1.2, 0.2, 1);
+window.draw = async (who, { away = 0.86, dead = false, clip = 'still', from = 0.4, up = 0.02, full = false, side = 0.32, tilt = 0, eyes = false, jaw = 0.16 } = {}) => {
+  const animal = who === 'dog' && (await Dog.load());
+  if (!animal) await loadCast([who]);
+  const scene = new THREE.Scene(), eye = new THREE.PerspectiveCamera(28, canvas.width / canvas.height, 0.05, 20);
+  scene.background = new THREE.Color(dead ? '#0c1413' : '#2a1310');
+  scene.add(key, rim, cold, new THREE.HemisphereLight(dead ? '#8fb3b6' : '#8fa0ad', '#22140e', dead ? 1.5 : 0.7));
+  const body = animal || new Body(who);
+  if (animal) for (let i = 0; i < 40; i++) body.pose(0.05, { sit: 1, bark: 0.4 });
+  else {
+    body.play(clip, { from });
+    body.jaw = dead ? jaw : 0;
+    body.bend('head', 0, 0, tilt);
+    body.tick(0);
+    if (eyes) body.glow(new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffd9a0').multiplyScalar(2) }));
+  }
+  body.root.rotation.y = side;
+  scene.add(body.root);
+  body.root.updateWorldMatrix(true, true);
+  const at = animal ? body.at.Head.getWorldPosition(new THREE.Vector3()) : full ? new THREE.Vector3(0, body.model.tall / 2, 0) : body.head.localToWorld(body.face.clone());
+  eye.position.set(at.x, at.y + up, at.z + (full ? 4.4 : away * 0.84));
+  eye.lookAt(at.x, at.y + up * 0.4, at.z);
+  renderer.render(scene, eye);
+  return canvas.toDataURL('image/webp', 0.86);
+};
+window.ready = true;
+</script>

@@ -85,6 +85,15 @@ export const sound = {
     for (const v of heard) sum += (v - 128) ** 2;
     return Math.min(1, Math.sqrt(sum / heard.length) / 26);
   },
+  // a big dog: two short barks, each a falling note with breath in it
+  bark(pan) {
+    for (const [at, high] of [[0, 1], [0.27, 0.92]]) {
+      tone({ at, from: 470 * high, to: 165, length: 0.15, volume: 0.42, pan, shape: 'sawtooth', cut: 1500 });
+      tone({ at, from: 240 * high, to: 95, length: 0.17, volume: 0.5, pan, shape: 'triangle' });
+      burst({ at, length: 0.13, volume: 0.34, type: 'bandpass', from: 1300 * high, to: 480, pan });
+    }
+  },
+  growl(pan) { for (let i = 0; i < 13; i++) tone({ at: i * 0.1, from: 78 + Math.random() * 18, to: 60, length: 0.12, volume: 0.24, pan, shape: 'sawtooth', cut: 520 }); },
   rummage() { for (let i = 0; i < 5; i++) burst({ at: i * 0.26 + Math.random() * 0.08, length: 0.16, volume: 0.16, type: 'bandpass', from: 700 + Math.random() * 1400, to: 400 }); },
   // a low drum under a new scene
   cut() { tone({ from: 62, to: 34, length: 1.5, volume: 0.6 }); burst({ length: 1.2, volume: 0.08, type: 'lowpass', from: 700, to: 120, soft: true }); },

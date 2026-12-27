@@ -20,6 +20,14 @@ export function supabaseStore({ url, key, schema = 'public', fetch = globalThis.
       const [row] = await ask(`players?uid=${is(uid)}&select=rev,data`);
       return row ? { ...row.data, uid, rev: row.rev } : null;
     },
+    // several at once, for the pictures beside their names: only what decides how they look
+    async players(uids) {
+      if (!uids.length) return [];
+      const list = uids.map((uid) => `"${uid.replace(/["\\]/g, '\\$&')}"`).join(',');
+      const parts = ['who', 'face', 'frame', 'nights', 'best', 'owned'].map((part) => `${part}:data->${part}`).join(',');
+      const rows = await ask(`players?uid=in.(${encodeURIComponent(list)})&select=uid,${parts}`);
+      return rows.map((row) => ({ ...row, nights: row.nights || 0, best: row.best || 0, owned: row.owned || [] }));
+    },
     // saves only if nobody else has since the player was read
     async savePlayer(player) {
       const { uid, rev, ...data } = player;

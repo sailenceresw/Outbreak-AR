@@ -76,6 +76,15 @@ export async function buildGun() {
   };
   return {
     root: gun,
+    // the hands and sleeves of whoever you are
+    async wear(who) { flesh.map = await picture(`hands-${who}`); },
+    // the gun alone, for somebody seen from outside; it shares its shapes and paint with this one
+    copy() {
+      const one = new THREE.Group(), other = [...others.values()].find((m) => m.visible);
+      one.add((other || pistol).clone());
+      one.traverse((m) => { m.castShadow = true; });
+      return one;
+    },
     finish(id) {
       coat = FINISHES[id] || FINISHES.steel;
       dress();

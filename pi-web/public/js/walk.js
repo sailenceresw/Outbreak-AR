@@ -220,7 +220,7 @@ export function createWalk({ scene, camera, view, hud, night }) {
   // sound first, then movement, then nearness: walk slowly and they lose you
   function notices(z) {
     const loud = Math.hypot(stick.x, stick.y);
-    const range = loud > 0.65 ? 8.5 : loud > 0.1 ? 4.2 : 2.4;
+    const range = (loud > 0.65 ? 8.5 : loud > 0.1 ? 4.2 : 2.4) * night.hush();
     return z.far < range && clear(z.at, me);
   }
   function roam(z, time, now) {
@@ -326,7 +326,7 @@ export function createWalk({ scene, camera, view, hud, night }) {
     if (push > 0.08) {
       const s = Math.sin(view.yaw),
         c = Math.cos(view.yaw),
-        fast = SPEED * push * time;
+        fast = SPEED * night.pace() * push * time;
       me.x += (stick.x * c + stick.y * s) * fast;
       me.z += (-stick.x * s + stick.y * c) * fast;
       slide(me, 0.3);
@@ -590,6 +590,12 @@ export function createWalk({ scene, camera, view, hud, night }) {
     knockBack,
     clearUp,
     // for the tests
+    get talking() {
+      return Boolean(on?.talking);
+    },
+    get inRoom() {
+      return Boolean(on?.room);
+    },
     state: () => on && { x: me.x, z: me.z, goal: on.goal && { x: on.goal.x, z: on.goal.z }, label: on.label, talking: on.talking, items: on.items.length, room: on.room?.name, searching: on.searching?.part, spots: on.items.map((i) => [i.label, i.at.x, i.at.z]), indoors: indoors(me), time: on.time },
     indoors: () => indoors(me),
     // how far the nearest wall is in the way you are looking, up to five metres
