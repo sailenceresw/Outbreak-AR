@@ -71,10 +71,14 @@ for s, side in (('L', 'Left'), ('R', 'Right')):
             f'toe{s}': f'{s} Toe0',
         }
     )
+# Three joints in each finger, thumb first. Only the survivors have them: a player sees their own hands round a gun.
+FINGERS = [f'{s}{f}{j}' for s in 'LR' for f in range(5) for j in range(3)]
+finger_bone = lambda n: f'Bip01 {n[0]} Finger{n[1]}' + (n[2] if n[2] != '0' else '')
+finger_parent = lambda n: f'hand{n[0]}' if n[2] == '0' else n[:2] + str(int(n[2]) - 1)
 clean = lambda k: 'head' if k.startswith('eye') else k.replace('toe', 'foot')
 
 
-def load(path):
+def load(path, fingers=False):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.ops.import_scene.fbx(filepath=path)
     arm = [o for o in bpy.data.objects if o.type == 'ARMATURE'][0]
@@ -97,7 +101,13 @@ def load(path):
         if f'grip{s}' not in rest:
             rest[f'grip{s}'] = rest[f'hand{s}'] + (rest[f'hand{s}'] - rest[f'fore{s}']) * 0.35
 
+    if fingers:
+        rest.update({f: yup @ at(finger_bone(f)) for f in FINGERS})
+    jointed = {finger_bone(f): f for f in FINGERS} if fingers else {}
+
     def owner(name):
+        if name in jointed:
+            return jointed[name]
         n = name[len(pre) :] if name.startswith(pre) else name
         back = {v[len(pre) :]: k for k, v in table.items()}
         if n in back:

@@ -67,8 +67,8 @@ CAST['asha']['parts']['f153_stetoskop'] = (T + 'f153_stetoskop_color.png', None,
 
 # The survivors a player can be, straight from Microsoft Rocketbox. gear names what gets a corner of the picture beside
 # the head: helmets, masks, belts. Glass is left out, because the game's skin is either there or not.
-def survivor(folder, n, dead, gear=(), body='body_color', hair=False):
-    at = ROCKETBOX + f'Avatars/Professions/{folder}/'
+def survivor(folder, n, dead, gear=(), body='body_color', hair=False, group='Professions'):
+    at = ROCKETBOX + f'Avatars/{group}/{folder}/'
     t = at + f'Textures/{n}_'
     parts = {
         f'{n}_body': (t + body + '.tga', t + 'body_normal.tga', 'body'),
@@ -81,10 +81,11 @@ def survivor(folder, n, dead, gear=(), body='body_color', hair=False):
         slots[name] = (x, 0.56, wide, 0.44)
         parts[f'{n}_{name}'] = (t + f'{name}_color.tga', t + f'{name}_normal.tga', name)
         x += wide
-    return dict(file=at + f'Export/{folder}.fbx', tris=9000, size=2048, dead=dead, parts=parts, slots=slots)
+    return dict(file=at + f'Export/{folder}.fbx', tris=16000, size=2048 if dead else 3072, dead=dead, parts=parts, slots=slots, fingers=True)
 
 
 SURVIVORS = {
+    'seven': ('Male_Adult_06', 'm011', dict(hair=True, group='Adults')),
     'gardener': ('Gardener_Male_01', 'm106', dict(hair=True)),
     'medic': ('Medical_Female_03', 'f154', dict(hair=True, body='body_color_blue')),
     'builder': ('Construction_Male_08', 'm108', dict(gear=(('helmet', 0.5),))),
@@ -95,4 +96,4 @@ SURVIVORS = {
 for i, (name, (folder, n, more)) in enumerate(SURVIVORS.items()):
     CAST[name] = survivor(folder, n, None, **more)
     # and how the others meet them if they fall
-    CAST[name + '-dead'] = survivor(folder, n, 71 + i * 12, **more)
+    CAST[name + '-dead'] = survivor(folder, n, 59 + i * 12, **more)

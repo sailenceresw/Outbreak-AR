@@ -11,6 +11,7 @@ A = ROOT + 'Assets/'
 M_ = A + 'Mixamo/Animations/'
 R_ = A + 'Resources/StoryAnimations/'
 X_ = ROCKETBOX + 'Animations/all_animations_max_motextr_xy/'
+I_ = ROCKETBOX + 'Animations/all_animations_max_motextr_static/'
 CLIPS = {
     'walk': (M_ + 'zombie walk.fbx', 0, 1, 1),
     'run': (M_ + 'zombie run.fbx', 0, 1, 1),
@@ -29,6 +30,8 @@ CLIPS = {
     'still': (R_ + 'm_idle_neutral_01.fbx', 0, 2.5, 1),
     'knock': (R_ + 'm_knock_door.fbx', 0, 6, 0),
     # the living on their feet
+    'rest': (I_ + 'm_idle_breathe_01.max.fbx', 0, 6, 1),
+    'restF': (I_ + 'f_idle_breathe_01.max.fbx', 0, 6, 1),
     'stroll': (X_ + 'm_walk_neutral.max.fbx', 0, 1, 1),
     'strollF': (X_ + 'f_walk_neutral.max.fbx', 0, 1, 1),
     'jog': (X_ + 'm_run_neutral.max.fbx', 0, 1, 1),

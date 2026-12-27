@@ -56,7 +56,8 @@ const CAR = `
   diffuseColor.rgb = mix(diffuse * vec3(.44, .43, .41), rusty, bad);
   diffuseColor.rgb *= mix(.55, 1., smoothstep(.3, 1.3, vAt.y + sNoise(vAt.xz * 3.) * .4));`;
 
-// kind: 'wall' streaks and grime, 'ground' puddles, 'car' rust, 'skin' a moonlit edge and wet blood
+// kind: 'wall' streaks and grime, 'ground' puddles, 'car' rust, 'skin' a moonlit edge and wet blood, 'living' the edge alone, 'haired' the
+// same, except on the hair: strips that stand on edge would each get a pale line of light
 export function weathered(material, kind, { depth = 1 } = {}) {
   material.onBeforeCompile = (shader) => {
     shader.uniforms.wetness = wetness;
@@ -74,10 +75,12 @@ export function weathered(material, kind, { depth = 1 } = {}) {
         .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(mix(roughnessFactor, .42, damp), .035, pool);')
         .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize(mix(normal, nonPerturbedNormal, pool * .96));');
     }
-    if (kind === 'skin') {
-      f = f
-        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nfloat gore = smoothstep(.05, .22, diffuseColor.r - max(diffuseColor.g, diffuseColor.b) * 1.7);\nroughnessFactor = mix(roughnessFactor, .24, gore);')
-        .replace('#include <opaque_fragment>', `float rim = pow(1. - clamp(dot(normal, normalize(vViewPosition)), 0., 1.), 3.2);
+    if (kind === 'skin' || kind === 'living' || kind === 'haired') {
+      // cloth stays cloth on the living: only the dead have blood on them
+      if (kind === 'skin') f = f.replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nfloat gore = smoothstep(.05, .22, diffuseColor.r - max(diffuseColor.g, diffuseColor.b) * 1.7);\nroughnessFactor = mix(roughnessFactor, .24, gore);');
+      if (kind === 'haired') f = f.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif (vMapUv.x > .5 && vMapUv.y < .44) normal = normalize(vNormal);');
+      f = f.replace('#include <opaque_fragment>', `float rim = pow(1. - clamp(dot(normal, normalize(vViewPosition)), 0., 1.), 3.2);
+          ${kind === 'haired' ? 'if (vMapUv.x > .5 && vMapUv.y < .44) { rim = 0.; outgoingLight -= reflectedLight.directSpecular + reflectedLight.indirectSpecular; }' : ''}
           outgoingLight += rim * vec3(.13, .2, .31) * (.35 + .65 * smoothstep(.0, 1.6, vAt.y)) * (diffuseColor.rgb * 1.6 + .1);
           #include <opaque_fragment>`);
     }

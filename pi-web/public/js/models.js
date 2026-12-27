@@ -134,15 +134,15 @@ const loadMotion = () => once('motion', async () => {
 const CAST = {
   girl: { tall: 1.72 }, soldier: { tall: 1.84 }, neighbour: { tall: 1.7, plain: true }, shopkeeper: { tall: 1.68, plain: true }, jogger: { tall: 1.8, plain: true }, student: { tall: 1.76, plain: true }, dinesh: { tall: 1.95, shade: '#a39a8c' },
   mira: { tall: 1.66, woman: true }, suraj: { tall: 1.78 }, asha: { tall: 1.69, woman: true },
-  // the same four neighbours, before
   // the players themselves. Nobody downloads one until somebody wears it
-  gardener: { tall: 1.8, later: true }, lumber: { tall: 1.82, later: true }, builder: { tall: 1.81, later: true }, medic: { tall: 1.72, woman: true, later: true }, riot: { tall: 1.8, later: true }, fire: { tall: 1.86, later: true },
-  town3: { body: 'jogger', skin: 'jogger-alive', tall: 1.8, plain: true, later: true },
+  gardener: { tall: 1.8, later: true, hair: true }, lumber: { tall: 1.82, later: true }, builder: { tall: 1.81, later: true, shade: '#b9b9b9' }, medic: { tall: 1.72, woman: true, later: true, hair: true }, riot: { tall: 1.8, later: true }, fire: { tall: 1.86, later: true },
+  seven: { tall: 1.8, later: true, hair: true },
+  // the neighbours, before
   town1: { body: 'neighbour', skin: 'neighbour-alive', tall: 1.7, plain: true, woman: true }, town2: { body: 'shopkeeper', skin: 'shopkeeper-alive', tall: 1.68, plain: true, woman: true }, town4: { body: 'student', skin: 'student-alive', tall: 1.76, plain: true },
 };
 for (const who of ['gardener', 'lumber', 'builder', 'medic', 'riot', 'fire']) CAST[`${who}-dead`] = { ...CAST[who], body: who, skin: `${who}-dead` };
 // which body a survivor is, breathing or not
-export const bodyOf = (who, turned = false) => (CAST[who]?.later ? `${who}${turned ? '-dead' : ''}` : turned ? 'jogger' : 'town3');
+export const bodyOf = (who, turned = false) => (CAST[who]?.later ? `${who}${turned ? '-dead' : ''}` : turned ? 'jogger' : 'seven');
 export const isLoaded = (who) => Boolean(ready[who]);
 export const LOOKS = {
   walker: ['girl', 'neighbour', 'shopkeeper', 'student', 'girl', 'jogger'],
@@ -159,13 +159,13 @@ const ready = {};
 const load = (who) => once(`who:${who}`, async () => {
   const c = CAST[who], body = c.body || who;
   const [{ geometry, heading }, map, normalMap] = await Promise.all([mesh(body), picture(c.skin || who), c.plain ? null : picture(`${body}-n`, { data: true })]);
-  const material = weathered(new THREE.MeshStandardMaterial({ map, normalMap, roughness: 0.7, metalness: 0, alphaTest: 0.42, color: c.shade || '#ffffff', side: THREE.DoubleSide }), 'skin');
+  const material = weathered(new THREE.MeshStandardMaterial({ map, normalMap, roughness: c.later && !c.skin ? 0.86 : 0.7, metalness: 0, alphaTest: 0.42, color: c.shade || '#ffffff', side: THREE.DoubleSide }), !c.later || c.skin ? 'skin' : c.hair ? 'haired' : 'living');
   const top = heading.low[1] + heading.size[1];
   ready[who] = { ...c, geometry, heading, material, scale: c.tall / top, aligned: {} };
 });
 export const loadCast = (names) => Promise.all([loadMotion(), ...names.map(load)]);
 // the bought and earned guns wait until somebody carries one
-const waits = new RegExp(`^(arm-|dog\\.|hands-(?!n\\.)|jogger-alive|(${Object.keys(CAST).filter((who) => CAST[who].later && !CAST[who].body).join('|')})[-.])`);
+const waits = new RegExp(`^(arm-|dog\\.|hands-(?!n\\.)|(${Object.keys(CAST).filter((who) => CAST[who].later && !CAST[who].body).join('|')})[-.])`);
 export const allFiles = Object.keys(SIZES).filter((name) => !waits.test(name));
 export const everybody = Object.keys(CAST).filter((who) => !CAST[who].later);
 
@@ -225,6 +225,7 @@ export class Body {
     this.extra = {};
     // bones told exactly which way to point, whatever the clip says
     this.hold = null;
+    this.curls = {};
     this.real = names.map(() => new THREE.Quaternion());
   }
   get woman() { return Boolean(this.model.woman); }
@@ -243,7 +244,7 @@ export class Body {
   get over() { return !motion.clips[this.clip].loop && this.time >= this.length; }
 
   tick(step) {
-    const clip = motion.clips[this.clip], { data, rate } = motion, count = this.names.length, wide = count * 4 + 3;
+    const clip = motion.clips[this.clip], { data, rate } = motion, count = motion.bones.length, all = this.names.length, wide = count * 4 + 3;
     this.time += step * this.rate;
     let f = this.time * rate;
     const last = clip.frames - 1;
@@ -264,7 +265,9 @@ export class Body {
       if (turned[i]) q.multiply(turned[i]);
       if (mix < 1) q.slerpQuaternions(this.old[i], q3.copy(q), mix);
     }
-    for (let i = 0; i < count; i++) {
+    // fingers have no recording of their own: they go with the hand's own bend, and close as told
+    for (let i = count; i < all; i++) this.turns[i].copy(this.turns[this.names.indexOf(`grip${this.names[i][0]}`)]);
+    for (let i = 0; i < all; i++) {
       const name = this.names[i], w = this.world[i].copy(this.turns[i]), e = this.extra[name];
       if (e) w.premultiply(q1.setFromEuler(e));
       if (name === 'jaw' && this.jaw) w.multiply(q1.setFromAxisAngle(X, this.jaw));
@@ -272,18 +275,26 @@ export class Body {
       const p = parents[i];
       this.bones[i].quaternion.copy(w);
       if (p >= 0) this.bones[i].quaternion.premultiply(q2.copy(this.turns[p]).invert());
+      const held = this.hold?.[name], curl = this.curls[name];
+      // a hand that holds something is flat to begin with, and only then closes
+      if (curl) {
+        if (name[2] === '0') this.bones[i].quaternion.slerp(q3.identity(), this.hold?.[`hand${name[0]}`]?.weight || 0);
+        this.bones[i].quaternion.multiply(curl);
+      }
       if (!this.hold) continue;
-      if (this.hold[name] && p >= 0) this.bones[i].quaternion.copy(q2.copy(this.real[p]).invert()).multiply(this.hold[name]);
+      if (held && p >= 0) this.bones[i].quaternion.slerp(q2.copy(this.real[p]).invert().multiply(held.turn), held.weight);
       this.real[i].copy(this.bones[i].quaternion);
       if (p >= 0) this.real[i].premultiply(this.real[p]);
     }
   }
-  // points a bone, and with it the limb, along this direction, as seen from the body itself
-  point(name, along) {
-    const { rest, names: all } = this.model.heading, from = rest[all.indexOf(name)], to = rest[all.indexOf(NEXT[name] || `grip${name.at(-1)}`)];
+  // turns a bone exactly so, as seen from the body itself, whatever the clip says; weight 0 leaves it to the clip
+  holds(name, turn, weight) {
     this.hold ||= {};
-    (this.hold[name] ||= new THREE.Quaternion()).setFromUnitVectors(v1.fromArray(to).sub(v2.fromArray(from)).normalize(), along);
+    const h = (this.hold[name] ||= { turn: new THREE.Quaternion(), weight: 0 });
+    h.turn.copy(turn);
+    h.weight = weight;
   }
+  curl(name, axis, angle) { (this.curls[name] ||= new THREE.Quaternion()).setFromAxisAngle(axis, angle); }
   bend(name, x = 0, y = 0, z = 0) { (this.extra[name] ||= new THREE.Euler()).set(x, y, z); }
 
   glow(material) {

@@ -53,11 +53,12 @@ if __name__ == '__main__':
         im = cv2.imread(O + n + '-colour.png', -1)
         h, w = im.shape[:2]
         print(n, write(n, np.load(O + n + '.npz', allow_pickle=True)), picture(n + '-colour.png', n), picture(n + '-normal.png', n + '-n', (w // 2, h // 2), 80))
-    for a, b in (('town1', 'neighbour'), ('town2', 'shopkeeper'), ('town3', 'jogger'), ('town4', 'student')):
+    for a, b in (('town1', 'neighbour'), ('town2', 'shopkeeper'), ('town4', 'student')):
         print(a, picture(a + '-colour.png', b + '-alive'))
     for n in SURVIVORS:
-        # smaller than the story's people: a player sees them from a few steps away
-        print(n, write(n, np.load(O + n + '.npz', allow_pickle=True)), picture(n + '-colour.png', n, q=80), picture(n + '-normal.png', n + '-n', (1024, 512), 74))
+        print(n, write(n, np.load(O + n + '.npz', allow_pickle=True)), picture(n + '-colour.png', n, q=80), picture(n + '-normal.png', n + '-n', (1536, 768), 76))
+        if n == 'seven':
+            continue  # turned, he is the jogger
         print(n, 'dead', picture(n + '-dead-colour.png', n + '-dead', (1024, 512), 78))
     for part in ('motion.json', 'motion.bin'):
         shutil.copy(O + part, D + part)

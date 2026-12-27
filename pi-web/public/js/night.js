@@ -13,6 +13,7 @@ import { createWalk } from './walk.js';
 import { createCall, createFilm } from './film.js';
 import { createUndead } from './undead.js';
 import { createSelf } from './self.js';
+import { Hero } from './hero.js';
 import { Dog, createDog } from './dog.js';
 import { BEAT_COUNT, nextFor } from './story.js';
 import { ground } from './town.js';
@@ -510,6 +511,7 @@ export async function createStage(canvas, hud, progress) {
     cooldown = 0.7;
     gun.fire(true);
     view.shake = 0.4;
+    self.strike(nearest(3.4) ?? Math.PI + view.yaw);
     const near = dead.filter((z) => z.down < 0 && !z.calm && z.far < 2.7 && (!z.free || walk.sees(z))).sort((a, b) => a.far - b.far)[0];
     if (!near) return void hud.line('', 'No rounds left. Let them come close, and hit them.', 2.2);
     wound({ z: near, part: 'body', away: near.far, where: near.body.hips.getWorldPosition(new THREE.Vector3()).setY(1.2) }, (1.2 * skill.strike) / (arm.body * kit.body));
@@ -559,7 +561,7 @@ export async function createStage(canvas, hud, progress) {
     ammo--;
     facts.shots++;
     gun.fire();
-    self.fired(aim.x);
+    self.fired(aim);
     sound.shot(gunId);
     muzzle.intensity = arm.quiet ? 0 : arm.cone ? 11 : 7;
     view.shake = Math.max(view.shake, { shotgun: 0.6, revolver: 0.45, crossbow: 0.1 }[gunId] || 0.22);
@@ -633,6 +635,7 @@ export async function createStage(canvas, hud, progress) {
     else if (run.coming === 0 && dead.every((d) => d.down >= 0)) slowed = 0.6;
   }
   // ---------- grenades ----------
+  const SWING = 0.36;
   function throwGrenade() {
     if (!armed() || grenades < 1 || health <= 0) return;
     walk.shotHeard();
@@ -646,12 +649,21 @@ export async function createStage(canvas, hud, progress) {
     const m = new THREE.Mesh(grenadeMesh.geometry, grenadeLook);
     m.castShadow = true;
     scene.add(m);
-    flying.push({ m, t: 0, from: new THREE.Vector3(0.2, -0.1, -0.4).applyMatrix4(camera.matrixWorld), to: new THREE.Vector3(walk.me.x + Math.sin(angle) * far, 0.06, walk.me.z - Math.cos(angle) * far) });
+    // seen from outside, it leaves when the arm has swung
+    m.visible = !self.shown;
+    if (self.shown) self.throws(grenadeLook, Math.PI - angle);
+    flying.push({ m, t: self.shown ? -SWING : 0, from: new THREE.Vector3(0.2, -0.1, -0.4).applyMatrix4(camera.matrixWorld), to: new THREE.Vector3(walk.me.x + Math.sin(angle) * far, 0.06, walk.me.z - Math.cos(angle) * far) });
     sound.toss();
   }
   function moveGrenades(step) {
     for (const g of flying) {
+      const waiting = g.t < 0;
       g.t += step;
+      if (g.t < 0) continue;
+      if (waiting) {
+        if (self.shown) self.hand(g.from);
+        g.m.visible = true;
+      }
       const k = Math.min(1, g.t / 0.75);
       g.m.position.lerpVectors(g.from, g.to, k);
       g.m.position.y += Math.sin(k * Math.PI) * 1.5;
@@ -1356,6 +1368,14 @@ export async function createStage(canvas, hud, progress) {
   }
 
   // the wardrobe: one survivor, or the dog, alone under the porch light. The shop's own page lies over the lower half
+  // at rest, then aiming, two shots, a reload, and at rest again
+  let showing = 0;
+  function demonstrate(step) {
+    const was = showing;
+    showing = (showing + step) % 11;
+    for (const at of [5.2, 5.7]) if (was < at && showing >= at) model.fire();
+    model.tick(step, { facing: 0, aim: showing > 4 && showing < 8.4 ? { yaw: 0.35 } : null, reload: showing > 6.2 && showing < 7.9 ? (showing - 6.2) / 1.7 : -1 });
+  }
   let model = null,
     asked = null,
     spun = 0;
@@ -1371,8 +1391,8 @@ export async function createStage(canvas, hud, progress) {
       undress();
       return void home(dressed);
     }
-    const animal = what === 'sheru', body = !animal && bodyOf(what);
-    const made = animal ? await Dog.load() : (await loadCast([body]), new Body(body));
+    const animal = what === 'sheru';
+    const made = animal ? await Dog.load() : await Hero.load(what);
     // tapped past it before it arrived
     if (asked !== what) return void made.drop?.();
     if (mode !== 'dress') {
@@ -1385,7 +1405,15 @@ export async function createStage(canvas, hud, progress) {
     undress();
     model = made;
     spun = 0.35;
-    if (!animal) model.play('still', { rate: 0.8 });
+    showing = 0;
+    if (!animal) {
+      if (gun) model.carry(gun.copy(), gunId);
+      else model.carry(null, 'pistol');
+      // on a turntable, because they turn themselves as well
+      const person = model.root;
+      model.root = new THREE.Group();
+      model.root.add(person);
+    }
     model.root.position.set(0, ground({ x: 0, z: -6.4 }), -6.4);
     const pool = new THREE.Mesh(poolShape, poolLook);
     pool.position.y = 0.01;
@@ -1527,6 +1555,14 @@ export async function createStage(canvas, hud, progress) {
     }
   }
   // eyes, torch and gun follow the hand
+  // which way the closest of the dead is from you, if any is within this many metres
+  function nearest(within) {
+    let best = null;
+    for (const z of dead) if (z.down < 0 && !z.calm && z.far < (best?.far ?? within) && (!z.free || (z.awake && walk.sees(z)))) best = z;
+    const at = best?.body.root.position;
+    return at ? Math.atan2(at.x - walk.me.x, at.z - walk.me.z) : null;
+  }
+
   function moveCamera(step) {
     const follow = 1 - Math.exp(-step * 16);
     view.yaw += (view.toYaw - view.yaw) * follow;
@@ -1544,7 +1580,7 @@ export async function createStage(canvas, hud, progress) {
     const outside = self.tick(step, {
       here: (abroad && !film.on) || (guard && (posing || !film.on)), posing, me: walk.me, floor: room.on && !abroad ? 0 : ground(walk.me),
       stick: walk.talking || mode === 'over' ? STILL : abroad ? walk.stick : { x: walk.stick.x, y: 0 },
-      yaw: view.yaw, pitch: view.pitch, pace: abroad ? WALK * skill.pace : SIDESTEP * skill.pace, reload, fallen: turning >= 0,
+      threat: mode === 'over' ? null : nearest(abroad ? 6.5 : 9), yaw: view.yaw, pitch: view.pitch, pace: abroad ? WALK * skill.pace : SIDESTEP * skill.pace, reload, fallen: turning >= 0,
     });
     if (phoneTurns() && !atDoor) {
       view.yaw = room.aim(camera, view.toYaw);
@@ -1556,6 +1592,7 @@ export async function createStage(canvas, hud, progress) {
     torch.position.z = 0.1 - (self.distance ? self.distance + 0.4 : 0);
     // and the small one comes with you, or your own back would be a hole in the picture
     near.position.z = nearAt - self.distance * 0.62;
+    muzzle.position.z = -0.7 - self.distance;
     if (room.on && mode !== 'out' && mode !== 'undead') {
       world.brightness(room.brightness(time));
       hud.beam(aim, mode === 'quiet');
@@ -1606,7 +1643,7 @@ export async function createStage(canvas, hud, progress) {
     if (model) {
       model.root.rotation.y = spun + Math.sin(time * 0.35) * 0.25;
       if (model.pose) model.pose(step, { sit: Math.sin(time * 0.4) > 0.2 ? 1 : 0, look: Math.sin(time * 0.7) * 0.5, bark: Math.sin(time * 0.9) > 0.995 ? 1 : 0 });
-      else model.tick(step);
+      else demonstrate(step);
     }
     if (mode === 'home') {
       crossStreet(step);

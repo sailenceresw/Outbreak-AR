@@ -11,8 +11,10 @@ from human import fbm, ease
 
 name = sys.argv[1]
 C = CAST[name]
-pass
-arm, table, rest, yup, M, owner = load(C['file'])
+arm, table, rest, yup, M, owner = load(C['file'], C.get('fingers', False))
+if C.get('fingers'):
+    BONES = BONES + FINGERS
+    PARENT.update({f: finger_parent(f) for f in FINGERS})
 arm.data.pose_position = 'REST'
 bpy.context.view_layer.update()
 meshes = [o for o in bpy.data.objects if o.type == 'MESH']
@@ -94,6 +96,11 @@ V -= mid
 R -= mid
 EY = np.array([rest[e] - [0, floor, 0] - mid if e in rest else R[BONES.index('head')] + [x, 0.07, 0.09] for e, x in (('eyeL', 0.032), ('eyeR', -0.032))])
 W /= np.maximum(W.sum(1, keepdims=True), 1e-6)
+if C.get('fingers') and K.any():
+    # hair is a pile of flat strips: lit as the round shape they make together, not one card at a time
+    h = np.unique(F[K])
+    N[h] = V[h] - (V[h].min(0) + V[h].max(0)) / 2
+    N[h] /= np.maximum(np.linalg.norm(N[h], axis=1, keepdims=True), 1e-9)
 F = F[np.argsort(K, kind='stable')]
 
 
@@ -166,11 +173,11 @@ def rot(im, kind, seed):
     return np.dstack([np.clip(c, 0, 1), im[..., 3:]]) if im.shape[2] == 4 else np.clip(c, 0, 1)
 
 
+H = S if S == 1024 else S // 2
 colour = np.zeros((S, S, 4), np.float32)
 colour[..., 3] = 1
 normal = np.full((S, S, 3), [1, 0.5, 0.5], np.float32)
 done = set()
-H = S if S == 1024 else S // 2
 colour, normal = colour[:H], normal[:H]
 for diff, nrm, kind in kinds.values():
     if kind in done:

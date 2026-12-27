@@ -37,7 +37,7 @@ test('every face can be had somehow, and has a picture small enough for a list',
 
 test('every survivor has a body, a turned body and hands', () => {
   for (const id of Object.keys(SURVIVORS)) {
-    const files = id === 'neighbour' ? ['jogger.bin', 'jogger-alive.webp', 'jogger.webp'] : [`${id}.bin`, `${id}.webp`, `${id}-n.webp`, `${id}-dead.webp`];
+    const files = id === 'neighbour' ? ['seven.bin', 'seven.webp', 'seven-n.webp', 'jogger.bin', 'jogger.webp'] : [`${id}.bin`, `${id}.webp`, `${id}-n.webp`, `${id}-dead.webp`];
     for (const file of [...files, `hands-${id}.webp`]) assert.ok(SIZES[file] && existsSync(join(site, 'models', file)), file);
   }
   assert.ok(SIZES['dog.bin'] && SIZES['dog.webp']);

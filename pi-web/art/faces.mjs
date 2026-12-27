@@ -18,7 +18,7 @@ const server = createServer(({ url }, answer) => {
 }).listen(5034, '127.0.0.1');
 
 const PEOPLE = ['neighbour', 'gardener', 'lumber', 'builder', 'medic', 'riot', 'fire'];
-const body = (who, dead) => (who === 'neighbour' ? (dead ? 'jogger' : 'town3') : `${who}${dead ? '-dead' : ''}`);
+const body = (who, dead) => (who === 'neighbour' ? (dead ? 'jogger' : 'seven') : `${who}${dead ? '-dead' : ''}`);
 const jobs = [
   ...PEOPLE.map((who, i) => [`face-${who}`, body(who), { side: i % 2 ? -0.32 : 0.32, away: ['riot', 'fire', 'builder'].includes(who) ? 0.92 : 0.8 }]),
   ...PEOPLE.map((who, i) => [`face-${who}-dead`, body(who, true), { dead: true, clip: 'idle', tilt: 0.22, side: i % 2 ? 0.3 : -0.3, away: ['riot', 'fire', 'builder'].includes(who) ? 0.92 : 0.8, eyes: ['riot', 'fire'].includes(who) }]),
