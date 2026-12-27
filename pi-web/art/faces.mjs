@@ -1,19 +1,21 @@
 // Draws the pictures for the shop and the board into public/img/faces. Needs playwright-core and Chrome:
 // PLAYWRIGHT=/path/to/playwright-core CHROME=/usr/bin/google-chrome node art/faces.mjs
 import { createServer } from 'node:http';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { join, relative, sep } from 'node:path';
 
 const root = join(import.meta.dirname, '..'), out = join(root, 'public/img/faces');
 const { chromium } = await import(process.env.PLAYWRIGHT || 'playwright-core');
 const TYPES = { js: 'text/javascript', html: 'text/html', webp: 'image/webp', json: 'application/json' };
+// the files are listed before anybody asks, so an address can only pick one of these and never name a path
+const listed = (folder, under) => readdirSync(folder, { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile())
+  .map((entry) => join(entry.parentPath, entry.name)).map((file) => [under + relative(folder, file).split(sep).join('/'), file]);
+const files = new Map([...listed(join(root, 'public'), '/'), ['/art/faces.html', join(root, 'art/faces.html')]]);
 const server = createServer(({ url }, answer) => {
-  const path = url.split('?')[0];
-  try {
-    const data = readFileSync(join(root, path.startsWith('/art/') ? '' : 'public', path));
-    answer.writeHead(200, { 'content-type': TYPES[path.split('.').pop()] || 'application/octet-stream' }).end(data);
-  } catch { answer.writeHead(404).end(); }
-}).listen(5034);
+  const file = files.get(url.split('?')[0]);
+  if (!file) return void answer.writeHead(404).end();
+  answer.writeHead(200, { 'content-type': TYPES[file.split('.').pop()] || 'application/octet-stream' }).end(readFileSync(file));
+}).listen(5034, '127.0.0.1');
 
 const PEOPLE = ['neighbour', 'gardener', 'lumber', 'builder', 'medic', 'riot', 'fire'];
 const body = (who, dead) => (who === 'neighbour' ? (dead ? 'jogger' : 'town3') : `${who}${dead ? '-dead' : ''}`);

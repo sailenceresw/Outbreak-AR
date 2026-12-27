@@ -43,7 +43,7 @@ export const SURVIVORS = {
   fire: { name: 'The firefighter', about: 'Teeth do not go through this coat easily.', dawns: 15, good: 'Bites take a third less', bad: 'the dead hear his boots sooner', bites: 0.67, hush: 1.35 },
 };
 export const PLAIN = { bites: 1, hush: 1, pace: 1, reload: 1, spare: 1, strike: 1, heal: 0, boards: 0, grenades: 0 };
-export const skillsOf = (who) => ({ ...PLAIN, ...(SURVIVORS[who] || {}) });
+export const skillsOf = (who) => ({ ...PLAIN, ...SURVIVORS[who] });
 
 // Sheru walks beside you on the street and pulls one of them off your porch each hour. Nobody can hurt him.
 export const DOG = { name: 'Sheru', about: 'He was waiting outside number 9. He walks with you, and once each hour he pulls one of them off your porch.', dawns: 20 };
