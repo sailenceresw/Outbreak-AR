@@ -57,3 +57,7 @@ returns void language sql set search_path = '' as $$
 $$;
 revoke all on function public.keep_best_run from public, anon, authenticated;
 grant execute on function public.keep_best_run to service_role;
+
+-- finding a friend by code, and the players a reminder may be due to
+create unique index if not exists players_code on public.players ((data->>'code'));
+create index if not exists players_last on public.players ((data->'last')) where data->'notify' = 'true'::jsonb;

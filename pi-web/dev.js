@@ -17,7 +17,7 @@ http.createServer(async (req, res) => {
   const path = decodeURIComponent(req.url.split('?')[0]);
   if (path.startsWith('/api/') || path === '/pinet/meta' || path === '/validation-key.txt') return api(req, res);
   try {
-    const file = join(root, normalize(path === '/' ? '/index.html' : path));
+    const file = join(root, normalize(path === '/' || /^\/(with\/\w+|fallen|board|friends|shop|story)$/.test(path) ? '/index.html' : path));
     if (!file.startsWith(root)) throw new Error('outside');
     const data = await readFile(file);
     res.writeHead(200, { 'content-type': TYPES[extname(file)] || 'application/octet-stream', 'cache-control': 'no-store' });

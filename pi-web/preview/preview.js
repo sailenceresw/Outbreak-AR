@@ -19,7 +19,7 @@ function people() {
     const survived = i % 3 === 0, hour = survived ? 5 : 1 + Math.floor(roll() * 4), uid = `sample-${i}`;
     store.data.runs[`${night}/${uid}`] = { uid, night, name, hour, survived, score: hour * 190 + Math.floor(roll() * 260) + (survived ? 380 : 0) };
     const looks = Object.keys(SURVIVORS), who = looks[(i * 3) % looks.length], face = i % 3 ? `face-${who}` : Object.keys(FACES)[(i * 5) % 18], frame = Object.keys(FRAMES)[i % 5];
-    store.data.players[uid] = { uid, rev: 1, name, nights: 0, best: 0, who, face, frame, owned: [who, face, frame] };
+    store.data.players[uid] = { uid, rev: 1, name, nights: 0, best: 0, who, face, frame, owned: [who, face, frame], code: `SAMPLE${String(i).padStart(2, '0')}`, friends: ['you'], night, last: survived ? night : 0, streak: survived ? 1 + (i % 5) : 0, fallenId: survived || i % 4 === 1 ? null : `${night}-${i}` };
     if (!survived) store.data.fallen[`${night}-${i}`] = { id: `${night}-${i}`, night, uid, name, hour, words: roll.pick(LAST_WORDS), curedBy: i % 4 === 1 ? 'sample-0' : null };
   });
 }
@@ -35,6 +35,7 @@ const pi = {
     return structuredClone(payments[id]);
   },
   adStatus: async () => null,
+  notify: async (list) => console.info('Pi would now show:', list.map((one) => `${one.title}. ${one.body}`)),
 };
 const handle = createApp({ store, pi, secret: 'preview-only-not-a-secret' });
 window.outbreakCall = async (method, path, body, token) => {

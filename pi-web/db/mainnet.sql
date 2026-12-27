@@ -65,3 +65,7 @@ grant execute on function mainnet.keep_best_run to service_role;
 alter role authenticator set pgrst.db_schemas = 'public, graphql_public, mainnet';
 notify pgrst, 'reload config';
 notify pgrst, 'reload schema';
+
+-- finding a friend by code, and the players a reminder may be due to
+create unique index if not exists players_code on mainnet.players ((data->>'code'));
+create index if not exists players_last on mainnet.players ((data->'last')) where data->'notify' = 'true'::jsonb;

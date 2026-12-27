@@ -20,11 +20,20 @@ export function supabaseStore({ url, key, schema = 'public', fetch = globalThis.
       const [row] = await ask(`players?uid=${is(uid)}&select=rev,data`);
       return row ? { ...row.data, uid, rev: row.rev } : null;
     },
-    // several at once, for the pictures beside their names: only what decides how they look
+    async byCode(code) {
+      const [row] = await ask(`players?data->>code=${is(code)}&select=uid,rev,data&limit=1`);
+      return row ? { ...row.data, uid: row.uid, rev: row.rev } : null;
+    },
+    // players who want messages and last survived on this night
+    async atRisk(night, limit) {
+      const rows = await ask(`players?data->notify=eq.true&data->last=${is(night)}&select=uid,rev,data&limit=${limit}`);
+      return rows.map((row) => ({ ...row.data, uid: row.uid, rev: row.rev }));
+    },
+    // several at once: how they look, and for friends how their night went
     async players(uids) {
       if (!uids.length) return [];
       const list = uids.map((uid) => `"${uid.replace(/["\\]/g, '\\$&')}"`).join(',');
-      const parts = ['who', 'face', 'frame', 'nights', 'best', 'owned'].map((part) => `${part}:data->${part}`).join(',');
+      const parts = ['who', 'face', 'frame', 'nights', 'best', 'owned', 'name', 'code', 'friends', 'notify', 'night', 'last', 'streak', 'fallenId'].map((part) => `${part}:data->${part}`).join(',');
       const rows = await ask(`players?uid=in.(${encodeURIComponent(list)})&select=uid,${parts}`);
       return rows.map((row) => ({ ...row, nights: row.nights || 0, best: row.best || 0, owned: row.owned || [] }));
     },

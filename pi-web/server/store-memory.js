@@ -7,6 +7,9 @@ export function memoryStore(saved = {}) {
     data,
     async getPlayer(uid) { return copy(data.players[uid]); },
     async players(uids) { return uids.filter((uid) => data.players[uid]).map((uid) => copy(data.players[uid])); },
+    async byCode(code) { return copy(list('players').find((player) => player.code === code)); },
+    // players who want messages and last survived on this night
+    async atRisk(night, limit) { return list('players').filter((player) => player.notify && player.last === night).slice(0, limit).map(copy); },
     async savePlayer(player) {
       const current = data.players[player.uid];
       if ((current?.rev ?? 0) !== player.rev) return false;

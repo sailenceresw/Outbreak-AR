@@ -4,6 +4,7 @@ import {
   ANTIDOTE_EVERY, DOG, FACES, FRAMES, FREE_FINISHES, GUNS, LAST_WORDS, PRODUCTS, SURVIVORS,
   keeps, nextNightAt, nightNumber, scoreOf, whyImpossible,
 } from '../public/js/rules.js';
+import { createFriends, newCode } from './friends.js';
 
 const SESSION_MS = 12 * 3600e3;
 const RUN_MS = 3600e3;
@@ -24,6 +25,7 @@ export function createApp({ store, pi, secret, now = Date.now, validationKey = '
     uid, rev: 0, name, hidden: true, asked: false, streak: 0, best: 0, nights: 0, last: 0,
     night: 0, starts: 0, tries: 0, fallenId: null, savedBy: null,
     antidotes: 1, agains: 0, pass: 0, cured: 0, gun: 'pistol', finish: 'steel', who: 'neighbour', face: 'face-neighbour', frame: 'frame-plain', owned: [], paid: [], ads: [], adNight: 0,
+    code: newCode(), friends: [], notify: false,
   });
 
   // a new night gives everyone one try that counts
@@ -66,6 +68,8 @@ export function createApp({ store, pi, secret, now = Date.now, validationKey = '
   const worn = (player, slot, plain) => (WORN[slot](player).includes(player[slot]) ? player[slot] : plain);
   const looks = (player) => ({ who: worn(player, 'who', 'neighbour'), face: worn(player, 'face', 'face-neighbour'), frame: worn(player, 'frame', 'frame-plain') });
 
+  const friends = createFriends({ store, pi, now, change, looks, Refused });
+
   const shownName = (player) => (player.hidden ? 'A pioneer' : player.name);
 
   // tonight is already counted, they are still standing, and this is the first extra try tonight
@@ -79,23 +83,29 @@ export function createApp({ store, pi, secret, now = Date.now, validationKey = '
     ...looks(player), survivors: survivors(player), faces: faces(player), frames: frames(player), sheru: hasDog(player), dog: hasDog(player) && !player.dogStays,
     agains: player.agains || 0, again: canPlayAgain(player), watch: Math.max(0, (player.pass || 0) - player.night + 1),
     adReady: player.adNight !== player.night,
+    // whoever has paid for anything never sees an advert they did not ask for
+    noAds: player.paid.length > 0, notify: Boolean(player.notify), code: player.code || null,
   });
 
   async function tonight(uid) {
     const night = nightNumber(now());
     const [fallen, board, counts] = await Promise.all([store.fallen(night, 40), store.board(night, 20), store.counts(night)]);
-    let me = null;
+    let me = null, known = new Map();
     if (uid) {
       const player = await store.getPlayer(uid);
-      if (player) me = publicSelf(rollOver(player, night));
+      if (player) {
+        me = { ...publicSelf(rollOver(player, night)), friends: await friends.listFor(player, night) };
+        known = new Map(me.friends.filter((one) => one.fallenId).map((one) => [one.fallenId, one.name]));
+      }
     }
     const mine = (row) => uid !== null && row.uid === uid;
     // how they look now, asked for in one go; a stranger without a record is a neighbour
     const seen = new Map((await store.players([...new Set([...fallen, ...board].map((row) => row.uid))])).map((player) => [player.uid, looks(player)]));
     const look = (row) => seen.get(row.uid) || { who: 'neighbour', face: 'face-neighbour', frame: 'frame-plain' };
     return {
-      night, endsAt: nextNightAt(now()), me, counts,
-      fallen: fallen.map((row) => ({ id: row.id, name: row.name, hour: row.hour, words: row.words, mine: mine(row), ...look(row) })),
+      night, endsAt: nextNightAt(now()), me, counts, home: site.home || site.url || null,
+      // friends first, by the name you know them by
+      fallen: [...fallen].sort((a, b) => known.has(b.id) - known.has(a.id)).map((row) => ({ id: row.id, name: known.get(row.id) || row.name, friend: known.has(row.id), hour: row.hour, words: row.words, mine: mine(row), ...look(row) })),
       board: board.map((row) => ({ name: row.name, score: row.score, hour: row.hour, survived: row.survived, mine: mine(row), face: look(row).face, frame: look(row).frame })),
     };
   }
@@ -119,7 +129,11 @@ export function createApp({ store, pi, secret, now = Date.now, validationKey = '
       if (player.night !== night || player.fallenId !== row.id) return;
       Object.assign(player, { fallenId: null, tries: 1, starts: 0, savedBy: row.uid === uid ? null : shownName(saver) });
     });
-    if (row.uid !== uid) await change(uid, (player) => { player.cured++; });
+    if (row.uid !== uid) {
+      await change(uid, (player) => { player.cured++; });
+      const back = await store.getPlayer(row.uid);
+      if (back) await friends.tell([back], `${back.friends?.includes(uid) ? saver.name : shownName(saver)} brought you back`, 'Tonight is yours again. Hold the door before midnight UTC.', '/');
+    }
     return { cured: row.name };
   }
 
@@ -197,7 +211,7 @@ export function createApp({ store, pi, secret, now = Date.now, validationKey = '
       if (!user?.uid) throw new Refused(401, 'Pi did not recognise this sign-in.');
       const name = String(user.username || 'Pioneer').slice(0, 40);
       if (!(await store.getPlayer(user.uid))) await store.savePlayer(fresh(user.uid, name));
-      await change(user.uid, (player) => { player.name = name; });
+      await change(user.uid, (player) => { player.name = name; player.code ||= newCode(); });
       return { token: await tickets.write({ uid: user.uid }, SESSION_MS), tonight: await tonight(user.uid) };
     },
 
@@ -248,7 +262,9 @@ export function createApp({ store, pi, secret, now = Date.now, validationKey = '
       await store.saveRun({ uid, night, name: shownName(player), score, hour: result.hour, survived: result.survived });
       if (fallenId && night === today) {
         await store.addFallen({ id: fallenId, night, uid, name: shownName(player), hour: result.hour, words, curedBy: null });
+        await friends.fell(player, result.hour);
       }
+      gifts.friend = await friends.thank(player);
       return { score, gifts, tonight: await tonight(uid) };
     },
 
@@ -284,6 +300,15 @@ export function createApp({ store, pi, secret, now = Date.now, validationKey = '
       return { tonight: await tonight(uid) };
     },
 
+    'POST friend/look': async ({ uid, body }) => friends.look(signedIn(uid) && body.code),
+    'POST friend/join': async ({ uid, body }) => ({ ...(await friends.join(signedIn(uid), body.code)), tonight: await tonight(uid) }),
+    'POST friend/leave': async ({ uid, body }) => {
+      await friends.leave(signedIn(uid), body.code);
+      return { tonight: await tonight(uid) };
+    },
+    // called once a day by the host. It decides by itself whether anybody is due
+    'GET remind': () => friends.remind(),
+
     'POST settings': async ({ uid, body }) => {
       const player = await change(signedIn(uid), (p) => {
         // nobody's Pi name is shown to other players until they have said yes
@@ -293,6 +318,7 @@ export function createApp({ store, pi, secret, now = Date.now, validationKey = '
           if (!WORN[slot](p).includes(body[slot])) throw new Refused(403, 'You do not own this.');
           p[slot] = body[slot];
         }
+        if (typeof body.notify === 'boolean') p.notify = body.notify;
         if (typeof body.dog === 'boolean') {
           if (!hasDog(p)) throw new Refused(403, 'He is not yours yet.');
           p.dogStays = !body.dog;

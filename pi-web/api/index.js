@@ -37,7 +37,7 @@ export default (req, res) => {
     store: supabaseStore({ url: env.SUPABASE_URL.trim(), key: env.SUPABASE_SECRET_KEY.trim(), schema: env.DB_SCHEMA?.trim() || 'public' }),
     pi: piPlatform({ apiKey: env.PI_API_KEY.trim() }),
     secret: secret(),
-    site: { url: site },
+    site: { url: site, home: env.PINET_URL?.trim() || site },
   });
   return handler(req, res);
 };

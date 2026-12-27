@@ -295,3 +295,13 @@ body.dressing #lens { opacity: 0; }
 #view[aria-pressed=true] span:last-child, #view[aria-pressed=false] span:first-child { background: var(--oxide); color: var(--bone); }
 body.walking #view, body.fighting #view { display: flex; }
 body.picking #view, body.undead #view, body.scene #view, body.card #view { display: none; }
+
+/* your street */
+.twist.alarm u { color: var(--ember); }
+.part { width: auto; padding: 0 4px; }
+.code { margin: 14px 0 10px; font-size: 21px; }
+.code b { font: 600 24px Oswald, sans-serif; letter-spacing: 2px; margin-left: 6px; user-select: text; -webkit-user-select: text; }
+.enter { display: grid; grid-template-columns: 1fr auto; gap: 10px; margin-bottom: 14px; }
+.enter input { font: 600 20px Oswald, sans-serif; min-height: 48px; padding: 0 14px; color: var(--bone); background: rgba(0,0,0,.5); border: 2px solid var(--ash); border-radius: 0; text-transform: uppercase; }
+.enter input::placeholder { color: var(--ash); text-transform: none; }
+.enter input:focus { outline: 3px solid var(--ember); outline-offset: 1px; }

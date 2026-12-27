@@ -32,6 +32,12 @@ async function ask(method, path, body) {
 const sandbox = /^https:\/\/sandbox\.minepi\.com(\/|$)/.test(document.referrer);
 const surelyPi = Boolean(window.outbreakCall) || /PiBrowser/i.test(navigator.userAgent) || sandbox;
 let ready = null;
+// what the game may do for this player. Messages are asked for later, by those who want them
+const SCOPES = ['username', 'payments'], MESSAGES = 'in_app_notifications', ALLOWED = 'knocks.messages';
+const allowed = () => { try { return localStorage.getItem(ALLOWED) === '1'; } catch { return false; } };
+// gives up on a promise that never answers
+const within = (ms, promise) => Promise.race([promise, new Promise((_, no) => { setTimeout(() => no(new Error('Pi did not answer. Try again.')), ms); })]);
+
 const startPi = () => (ready ||= (async () => {
   if (!window.Pi) throw new Error('Pi did not load. Check your signal and reopen the game.');
   await window.Pi.init({ version: '2.0', sandbox });
@@ -53,7 +59,7 @@ export const net = {
   async signIn() {
     await startPi();
     const unfinished = [];
-    const { accessToken } = await window.Pi.authenticate(['username', 'payments'], (payment) => unfinished.push(payment));
+    const { accessToken } = await window.Pi.authenticate(SCOPES, (payment) => unfinished.push(payment));
     const { token: given, tonight } = await ask('POST', 'login', { accessToken });
     token = given;
     // a payment that went through while the game was closed is still owed its goods
@@ -66,6 +72,22 @@ export const net = {
     }
     return { tonight: fresh, delivered };
   },
+
+  // Pi shows its own question. An older Pi Browser refuses, and then nothing changes: the normal sign-in never asks for this
+  async allowMessages() {
+    if (allowed()) return true;
+    try {
+      await startPi();
+      await within(60000, window.Pi.authenticate([...SCOPES, MESSAGES], () => { /* handed over at the next sign-in */ }));
+      try { localStorage.setItem(ALLOWED, '1'); } catch { /* asked again next time */ }
+      return true;
+    } catch {
+      return false;
+    }
+  },
+  lookFriend: (code) => ask('POST', 'friend/look', { code }),
+  joinFriend: (code) => ask('POST', 'friend/join', { code }),
+  leaveFriend: (code) => ask('POST', 'friend/leave', { code }),
 
   // resolves with the server's answer once the goods are handed over, or null if the player backed out
   buy(product, { price, name }, target) {
@@ -95,7 +117,19 @@ export const net = {
       return false;
     }
   },
+  // Pi loads adverts ahead of time, but not always
+  async adReady(type) {
+    const { ready: there } = await window.Pi.Ads.isAdReady(type);
+    return there || (await within(8000, window.Pi.Ads.requestAd(type))).result === 'AD_LOADED';
+  },
+  // the full-screen kind, between two nights. Whatever goes wrong, the game simply goes on
+  async breakAd() {
+    try {
+      if (await net.canShowAds() && await net.adReady('interstitial')) await within(90000, window.Pi.Ads.showAd('interstitial'));
+    } catch { /* no advert, then */ }
+  },
   async watchAd() {
+    if (!(await net.adReady('rewarded'))) throw new Error('There is no advert right now. Try later.');
     const shown = await window.Pi.Ads.showAd('rewarded');
     if (shown.result !== 'AD_REWARDED' || !shown.adId) return null;
     return ask('POST', 'ad', { adId: shown.adId });

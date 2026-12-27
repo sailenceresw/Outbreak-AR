@@ -4,6 +4,8 @@ import { createStage } from './night.js';
 import { net } from './net.js';
 import { ENDS, END_COUNT, WAKING, readEnds } from './afterwards.js';
 import { createShop } from './shop.js';
+import { createFriendsScreen } from './friends.js';
+import { readLink } from './links.js';
 import { sound } from './sound.js';
 import { ENDING_SHOTS, OPENING, TURNED_SHOTS, WAKING_SHOTS } from './scenes.js';
 import { KEEPSAKES, MEDALS, TORCHES, addKeepsake, addNight, goalsFor, readRecord, twistOf } from './extras.js';
@@ -425,6 +427,7 @@ function home() {
       el('p', { className: 'toll' }, toll),
       el('button', { className: 'plain twist', onclick: showGoals }, el('u', {}, `${twistOf(tonight.night).name}. Goals ${goalsFor(tonight.night).filter(metOn(tonight.night)).length} of 3`)),
       el('button', { className: 'plain self', onclick: () => shop.show('people') }, shop.face(me?.face || 'face-neighbour', me?.frame), el('u', {}, `${SURVIVORS[me?.who || 'neighbour'].name}${me?.dog ? ' and Sheru' : ''}`)),
+      me && el('button', { className: `plain twist${me.friends?.some((one) => one.state === 'fell') ? ' alarm' : ''}`, onclick: friends.show }, el('u', {}, friends.line())),
       el('div', { className: 'where' }, [['The street', false], ['My room', true]].map(([label, inRoom]) => el('button', { 'aria-pressed': stage.room.on === inRoom, onclick: (e) => choosePlace(inRoom, e.currentTarget) }, label))),
       // whichever has something new tonight comes first
       ...inOrder((look) => el('button', { className: look, id: 'walk', onclick: (e) => wander(e.currentTarget) }, storyFirst ? (story.beat ? 'Go on with the story' : 'Begin the story') : 'Walk the street', el('small', {}, stage.room.on ? 'This part is out on the 3D street' : chapterLine()))),
@@ -460,6 +463,7 @@ function askName() {
     if (!done) return;
     tonight = done.tonight;
     home();
+    void follow({});
   };
   sheet(el('h2', { style: 'margin-top:14vh' }, 'May other players see your name?'),
     el('p', {}, `If you fall, you walk through their games as one of the dead with "${tonight.me.name}" over your head, and they can cure you. Your name is also on the board.`),
@@ -484,6 +488,7 @@ async function signIn(button) {
   try {
     const answer = await net.signIn();
     tonight = answer.tonight;
+    if (remembered.get('with')) setTimeout(() => void follow({}), 0);
     if (answer.delivered) toast('Your earlier payment is complete.');
     else if (tapped) toast('You are signed in.');
   } catch (error) {
@@ -629,17 +634,27 @@ function results(ended, counted) {
       el('div', {}, el('b', {}, String(result.heads)), el('span', {}, 'headshots')),
       el('div', {}, el('b', {}, `${result.knocks} of 3`), el('span', {}, 'knocks right'))),
     counted?.gifts.antidote && el('p', {}, 'Three nights in a row. You earned an antidote.'),
+    counted?.gifts.friend && el('p', {}, 'Your first night on a friend’s street. You each get an antidote.'),
     result.survived && me && el('p', {}, `${me.streak} ${me.streak === 1 ? 'night' : 'nights'} in a row.`),
     !counted && el('p', { className: 'quiet' }, me ? 'This was practice. Your counted night is already in.' : 'This was practice. Sign in with Pi and your nights count.'),
     el('h2', { style: 'font-size:25px;margin-top:4px' }, 'Goals tonight'),
     goalList(won.record.night),
     won.medals.length > 0 && el('p', { className: 'medal' }, el('b', {}, won.medals.length > 1 ? 'New medals' : 'New medal'), won.medals.map((m) => m.name).join(', ')),
     waiting.length > 0 && el('div', {}, el('h2', { style: 'font-size:25px;margin-top:10px' }, 'You met them tonight'), fallenList(waiting.slice(0, 5), () => results(ended, counted))),
+    counted && !me?.notify && toggle(result.survived ? 'Remind me before my streak ends' : 'Tell me if somebody brings me back', false, friends.messages),
     foot(
       !result.survived && el('button', { className: 'slab', onclick: (e) => walkOn(e.currentTarget) }, 'Get up as one of them', el('small', {}, ends.length ? `Endings found: ${ends.length} of ${END_COUNT}` : 'The story goes on')),
       el('button', { className: result.survived ? 'slab' : 'slab dim', onclick: () => share(message) }, 'Tell someone'),
       counted && me?.again && el('button', { className: 'slab dim', onclick: () => shop.show('help') }, 'Try tonight again', el('small', {}, 'Your best run stands')),
-      el('button', { className: 'slab dim', onclick: enter }, 'Back to the door')));
+      el('button', { className: 'slab dim', onclick: afterNight }, 'Back to the door')));
+}
+// Pi's own advert after every third night, and never for anybody who has bought something
+const AD_EVERY = 3;
+async function afterNight(e) {
+  const nights = Number(remembered.get('sinceAd') || 0) + 1, due = Boolean(tonight.me) && !tonight.me.noAds && nights >= AD_EVERY;
+  remembered.set('sinceAd', due ? 0 : nights);
+  if (due) await attempt(e.currentTarget, () => net.breakAd());
+  enter();
 }
 async function share(text) {
   if (await net.share('Outbreak: Three Knocks', text).catch(() => toast('Sharing is not available here.')) === 'copied') toast('Copied. Paste it anywhere.');
@@ -656,7 +671,7 @@ function fallenList(list, after) {
   return el('ul', {}, list.map((person) => {
     const row = tonight.fallen.find((f) => f.id === person.id) || person;
     return el('li', { className: row.mine ? 'me' : '' }, shop.face(row.face ? turnedFace(row.face) : 'face-neighbour-dead', row.frame),
-      el('div', {}, el('b', {}, row.mine ? `${row.name} (you)` : row.name), el('span', {}, `${HOUR_NAMES[row.hour]}. ${row.words}`)),
+      el('div', {}, el('b', {}, row.mine ? `${row.name} (you)` : row.friend ? `${row.name}, your friend` : row.name), el('span', {}, `${HOUR_NAMES[row.hour]}. ${row.words}`)),
       el('button', { className: 'slab small', onclick: (e) => cure(row, e.currentTarget, after) }, tonight.me?.antidotes ? 'Cure' : `Cure, ${shop.price('antidote')}`));
   }));
 }
@@ -686,7 +701,7 @@ async function showFallen() {
     el('p', {}, `Real players who turned tonight. An antidote gives them the night back. Dawn is in ${time}, and after that it is too late.`),
     me && el('p', { className: 'quiet' }, `Antidotes in your bag: ${me.antidotes}. You have brought back ${people(me.cured)}.`),
     adSlot,
-    tonight.fallen.length ? fallenList([...tonight.fallen].sort((a, b) => b.mine - a.mine), showFallen)
+    tonight.fallen.length ? fallenList([...tonight.fallen].sort((a, b) => b.mine - a.mine || Boolean(b.friend) - Boolean(a.friend)), showFallen)
       : el('p', {}, 'Nobody is out there. Either the night is young or everyone was saved.'));
   if (me?.adReady && await net.canShowAds()) {
     adSlot.append(el('button', { className: 'slab dim', style: 'margin-bottom:14px', onclick: async (e) => {
@@ -718,6 +733,23 @@ const shop = createShop({
   bought: () => sound.pickup(),
 });
 
+const friends = createFriendsScreen({
+  el, sheet, back, foot, attempt, toast, net, shop, cure, toggle, share, remembered,
+  now: () => tonight,
+  take: (answer) => { tonight = answer.tonight; },
+  home: () => home(),
+});
+
+// where the address or a notification wanted to go; an invitation waits until its reader has signed in
+async function follow(link) {
+  if (playing || starting || !$('sheet').hidden) return;
+  const screens = { fallen: showFallen, board: showBoard, friends: friends.show, shop: () => shop.show(), story: showStory };
+  const code = link.code || remembered.get('with');
+  if (code && tonight.me) return void (await friends.ask(code));
+  if (code) return void toast('Sign in with Pi to join your friend’s street.');
+  await screens[link.screen]?.();
+}
+
 function toggle(label, on, change) {
   const b = el('button', { className: 'switch', role: 'switch', 'aria-checked': on }, el('span', {}, label), el('i'));
   b.addEventListener('click', async () => {
@@ -743,6 +775,7 @@ function showMore() {
       tonight = a.tonight;
       return true;
     }),
+    tonight.me && toggle('Tell me in the Pi app', tonight.me.notify, friends.messages),
     foot(
       el('p', { className: 'quiet legal', style: 'margin:0' }, el('a', { href: '/privacy.html' }, 'Privacy'), '  ', el('a', { href: '/terms.html' }, 'Terms')),
       tonight.me && el('button', { className: 'slab dim', onclick: confirmForget }, 'Delete my data'),
@@ -793,6 +826,9 @@ function showLoading(part) {
 }
 
 async function open() {
+  const link = readLink(location.href);
+  if (link.code) remembered.set('with', link.code);
+  if (link.code || link.screen) history.replaceState(null, '', '/');
   const shown = new Promise((resolve) => setTimeout(resolve, Math.max(0, 1500 - performance.now())));
   try {
     stage = await createStage($('scene'), hud, showLoading);
@@ -819,6 +855,9 @@ async function open() {
   const joining = problem ? null : signIn();
   home();
   if (problem) toast('Scores are not available right now. You can still practise.');
+  // outside Pi Browser the sign-in never answers, and a link should still open its screen
+  await Promise.race([joining, new Promise((resolve) => setTimeout(resolve, 5000))]);
+  if (link.screen || (link.code && !tonight.me)) await follow(link);
   await joining;
 }
 open();

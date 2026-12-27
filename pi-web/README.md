@@ -35,6 +35,7 @@ The names in these pictures are made up, and the room is a stand-in for a phone 
 - After you fall, the story goes on from the other side. You walk the street as one of the dead, find three things from your life, keep out of the torches, and try to knock on your own door exactly three times. There are four endings.
 - An antidote brings a fallen player back and gives them the night again.
 - You choose who you are: the neighbour, a gardener, a woodcutter, a builder, a paramedic, a riot officer or a firefighter. Each is better at one thing and worse at another. You play in third person, on the porch, the street, inside the houses and in camera mode, and a switch on screen goes to first person. At dawn the camera turns to your survivor. If you fall, other players meet you as that person, turned.
+- Up to twelve friends guard your street. You see how each other's night went and can bring each other back, and a newcomer's first counted night earns both an antidote.
 - Sheru, a dog, walks the street with you, warns you, and once each hour pulls one of the dead off your porch.
 - Rounds are limited: what is in your pocket, one box after each hour, and what you find outside. Out of rounds, the gun is still a hammer.
 
@@ -51,8 +52,10 @@ The names in these pictures are made up, and the room is a stand-in for a phone 
 | Finishes | Seven, from 3 to 7 π, looks only |
 | Help | An antidote (1 π), five of them (4 π), one more counted try at tonight (1 π), and the 30-night watch (12 π), which never renews by itself |
 | Pi ad network | One antidote a night for a rewarded advert, checked with Pi before it is given. Hidden until Pi approves the app for adverts |
-| Pi share sheet | Asking friends to bring you back before dawn |
-| PiNet | `/pinet/meta` and page tags supply the title, text and picture |
+| Pi adverts between nights | Full screen, at most after every third night, never for anybody who has bought something |
+| Pi Notification Center | A friend fell, somebody brought you back, a friend joined, and one reminder a day while a streak is at risk. Off until the player asks. Pi limits a new app to 20 receivers until it approves more |
+| Pi share sheet | Inviting friends, and asking them to bring you back before dawn |
+| PiNet | `/pinet/meta` and page tags supply the title, text and picture. `/with/CODE`, `/fallen`, `/board`, `/friends`, `/shop` and `/story` open those screens |
 
 Players also earn an antidote for every third night survived in a row. The game never pays out Pi, and it has no wagers or random boxes. Prices are in `public/js/rules.js`.
 
@@ -79,6 +82,7 @@ Node 22 or newer, with nothing to install. `npx --yes esbuild --version && node 
 | `art/` | The Blender scripts that make everything in `public/models` |
 | `public/js/afterwards.js`, `public/js/undead.js` | The walk after you fall: its words and rules, and the scene |
 | `public/js/shop.js` | The shop's four shelves |
+| `public/js/friends.js`, `links.js`, `server/friends.js` | Friends, invitations, addresses that open a screen, and messages |
 | `public/js/net.js` | Pi sign-in, payments, adverts and sharing |
 | `server/app.js` | Every rule that matters: who you are, prices, delivery, streaks, cures |
 | `server/store-supabase.js`, `db/schema.sql` | Storage. Players' browsers have no access to the tables |
@@ -100,9 +104,10 @@ A determined cheater can still send a believable result. The leaderboard has no 
 | `SUPABASE_URL` | Supabase > Project settings > API |
 | `SUPABASE_SECRET_KEY` | The secret key from the same page. Never the publishable one |
 | `SESSION_SECRET` | Optional, 32 or more random characters. Without it the server derives one from its keys |
+| `PINET_URL` | Optional. The game's PiNet address, used in invitations so they also open outside Pi Browser |
 | `SITE_URL` | Optional. Without it the server uses the address Vercel gives the project |
 
-`/api/setup` lists the names of any settings still missing.
+`/api/setup` lists the names of any settings still missing. `vercel.json` calls `/api/remind` once a day for the streak reminder.
 
 4. **Pi:** enter the address, validate the domain, connect the app wallet, choose a PiNet subdomain and set the logo. Privacy policy: `/privacy.html`. Terms: `/terms.html`.
 5. Open the app in Pi Browser, sign in, and buy one antidote on Testnet. The Pi console needs a user payment before Mainnet.
@@ -128,7 +133,7 @@ Still to do by hand:
 
 - [ ] Registered under the Hackathon tab, every team member
 - [ ] Testnet payment made from a phone
-- [ ] Identity check (KYC) done
+- [x] Identity check (KYC) done
 - [ ] Mainnet app with its own address, domain key and wallet
 - [ ] PiNet subdomain
 - [ ] Logo and preview images uploaded (`public/img/icon-512.png`, `docs/`)
