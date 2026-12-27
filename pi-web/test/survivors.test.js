@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
-import { DOG, FACES, FRAMES, PLAIN, PRODUCTS, SURVIVORS, skillsOf } from '../public/js/rules.js';
+import { DOG, FACES, FRAMES, PLAIN, PRODUCTS, SURVIVORS, skillsOf, turnedFace } from '../public/js/rules.js';
 import { SIZES } from '../public/js/sizes.js';
 
 const site = join(import.meta.dirname, '../public');
@@ -41,4 +41,9 @@ test('every survivor has a body, a turned body and hands', () => {
     for (const file of [...files, `hands-${id}.webp`]) assert.ok(SIZES[file] && existsSync(join(site, 'models', file)), file);
   }
   assert.ok(SIZES['dog.bin'] && SIZES['dog.webp']);
+});
+
+test('a fallen player is shown turned, unless their face already is', () => {
+  assert.equal(turnedFace('face-fire'), 'face-fire-dead');
+  for (const id of ['face-fire-dead', 'face-sheru', 'face-brute', 'constructor']) assert.equal(turnedFace(id), id);
 });

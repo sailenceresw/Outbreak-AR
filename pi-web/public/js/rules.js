@@ -58,6 +58,8 @@ export const FACES = {
   ...Object.fromEntries(Object.entries(SURVIVORS).map(([id, s]) => [`face-${id}-dead`, { name: `${s.name}, turned` }])),
   'face-brute': { name: 'The brute' },
 };
+// a survivor's face once they have fallen; every other face stays as it is
+export const turnedFace = (id) => (id in FACES && `${id}-dead` in FACES ? `${id}-dead` : id);
 export const FRAMES = {
   'frame-plain': { name: 'No frame', streak: 0 },
   'frame-gold': { name: 'First light', about: 'Survive seven nights in a row.', streak: 7 },

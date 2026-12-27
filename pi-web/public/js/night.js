@@ -1,6 +1,6 @@
 // One night at the door, from midnight to dawn. Runs the fight, the knocks, the quiet hour and both endings.
 import * as THREE from 'three';
-import { GRENADES, GUNS, HOURS, KINDS, KNOCK_AFTER, QUIET_AFTER, STORY_NAMES, buildNight, buildVisitors, dice, scoreOf, skillsOf } from './rules.js';
+import { GRENADES, GUNS, HOURS, KINDS, KNOCK_AFTER, QUIET_AFTER, STORY_NAMES, buildNight, buildVisitors, dice, scoreOf, skillsOf, turnedFace } from './rules.js';
 import { Body, LOOKS, allFiles, bodyOf, everybody, isLoaded, loadCast, mesh, personFor, picture, watch } from './models.js';
 import { createRoom } from './room.js';
 import { buildGun } from './gun.js';
@@ -249,7 +249,8 @@ export async function createStage(canvas, hud, progress) {
     turning = -1;
   let dressed = 'fog';
 
-  const STILL = { x: 0, y: 0 },
+  const nearAt = near.position.z,
+    STILL = { x: 0, y: 0 },
     WALK = 2.7;
   const wait = (seconds) => new Promise((resolve, reject) => sleepers.push({ left: seconds, resolve, reject }));
   const until = (test) => new Promise((resolve, reject) => sleepers.push({ test, resolve, reject }));
@@ -275,9 +276,10 @@ export async function createStage(canvas, hud, progress) {
   }
 
   // a name over a fallen pioneer's head, with their last words when they are close
-  function nameTag(name, words) {
+  const RIM = { 'frame-gold': '#e9b44a', 'frame-ember': '#ff5a1f', 'frame-marigold': '#ffb52a', 'frame-pioneer': '#8a5bd6' };
+  function nameTag({ name, words, face = 'face-neighbour', frame }) {
     const c = document.createElement('canvas');
-    c.width = 512;
+    c.width = 640;
     c.height = 128;
     const ink = c.getContext('2d');
     ink.textAlign = 'center';
@@ -285,13 +287,22 @@ export async function createStage(canvas, hud, progress) {
     ink.shadowBlur = 10;
     ink.fillStyle = '#f0e6d4';
     ink.font = '600 50px Oswald, sans-serif';
-    ink.fillText(name, 256, 56, 490);
+    ink.fillText(name, 384, 56, 490);
     ink.font = '500 32px "Barlow Condensed", sans-serif';
     ink.fillStyle = '#e39a7e';
-    ink.fillText(words, 256, 104, 500);
+    ink.fillText(words, 384, 104, 500);
     const tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, fog: false, opacity: 0 }));
     tag.material.map.colorSpace = THREE.SRGBColorSpace;
-    tag.scale.set(1.05, 0.2625, 1);
+    tag.scale.set(1.3125, 0.2625, 1);
+    // the face they chose, in the frame they chose
+    const picture = new Image();
+    picture.onload = () => {
+      ink.shadowBlur = 0;
+      ink.drawImage(picture, 14, 12, 104, 104);
+      if (RIM[frame]) Object.assign(ink, { strokeStyle: RIM[frame], lineWidth: 8 }).strokeRect(14, 12, 104, 104);
+      tag.material.map.needsUpdate = true;
+    };
+    picture.src = `${window.outbreakPictures ?? '/img/'}faces/${turnedFace(face)}.webp`;
     return tag;
   }
 
@@ -327,7 +338,7 @@ export async function createStage(canvas, hud, progress) {
     };
     if (kind === 'brute' || kind === 'boss') body.root.scale.multiplyScalar(1.12);
     if (pioneer) {
-      z.tag = nameTag(pioneer.name, pioneer.words);
+      z.tag = nameTag(pioneer);
       const size = body.root.scale.x;
       z.tag.position.y = (body.model.tall + 0.26) / size;
       z.tag.scale.multiplyScalar(1 / size);
@@ -474,6 +485,7 @@ export async function createStage(canvas, hud, progress) {
     health = Math.max(0, Math.round(health - amount * skill.bites));
     view.shake = 1;
     sound.bite();
+    self.bitten();
     navigator.vibrate?.(health ? 70 : 300);
     hud.health(health, from);
   }
@@ -547,7 +559,7 @@ export async function createStage(canvas, hud, progress) {
     ammo--;
     facts.shots++;
     gun.fire();
-    self.fired();
+    self.fired(aim.x);
     sound.shot(gunId);
     muzzle.intensity = arm.quiet ? 0 : arm.cone ? 11 : 7;
     view.shake = Math.max(view.shake, { shotgun: 0.6, revolver: 0.45, crossbow: 0.1 }[gunId] || 0.22);
@@ -1239,6 +1251,7 @@ export async function createStage(canvas, hud, progress) {
   }
 
   // Plays a whole night. Resolves with what happened, or null if the player left.
+  let posing = false;
   async function play({ night, seed, fallen, survivors, finish, first, story, gun: carried, ...me }) {
     await prepare();
     await carry(carried);
@@ -1308,6 +1321,13 @@ export async function createStage(canvas, hud, progress) {
       sound.weather(null);
       sound.dawn();
       hud.line('', 'Dawn.', 4);
+      // the morning finds you still at the rail. In your own room there is nowhere to look from
+      if (!room.on) {
+        hud.fighting(false);
+        hud.chain(0);
+        posing = true;
+        film.begin({ from: [1.1, 1.75, -3.3], to: [-0.5, 1.6, -2.7], look: [0, 1.32, 0], fov: 40, seconds: 4.6, light: ['#ffd9ae', 26, [1.8, 2.6, -3.2], [0, 1.2, 0]] });
+      }
       await wait(4.6);
     } catch (reason) {
       if (!(reason instanceof Stopped)) throw reason;
@@ -1321,6 +1341,8 @@ export async function createStage(canvas, hud, progress) {
       hud.turned(true);
       await wait(3.4);
     } finally {
+      if (posing) film.end();
+      posing = false;
       hud.stop();
       sound.weather(null);
     }
@@ -1515,17 +1537,25 @@ export async function createStage(canvas, hud, progress) {
       wanted = atDoor ? 58 : mode === 'home' ? 46 : 62;
     if (camera.fov !== wanted) camera.fov = wanted;
     camera.updateProjectionMatrix();
-    camera.position.set(walk.me.x + Math.sin(time * 0.8) * 0.006, walk.me.y + EYE_HEIGHT - view.sink + Math.sin(time * 1.6) * 0.006 + walk.bobbing * 0.028 + (atDoor ? -0.03 : 0), walk.me.z + (atDoor ? -0.08 : 0));
+    camera.position.set(walk.me.x + Math.sin(time * 0.8) * 0.006, walk.me.y + EYE_HEIGHT - view.sink * (1 - self.amount) + Math.sin(time * 1.6) * 0.006 + walk.bobbing * 0.028 + (atDoor ? -0.03 : 0), walk.me.z + (atDoor ? -0.08 : 0));
     if (walk.on) world.follow(walk.me.x, walk.me.z);
-    const outside = self.tick(step, { here: mode === 'out' && !film.on && !walk.inRoom, me: walk.me, stick: walk.talking ? STILL : walk.stick, yaw: view.yaw, pitch: view.pitch, pace: WALK * skill.pace });
+    // everywhere you hold a gun you can be seen holding it. The peephole and the quiet hour stay behind your own eyes
+    const abroad = mode === 'out', guard = mode === 'fight' || mode === 'ready' || (mode === 'over' && Boolean(run?.result));
+    const outside = self.tick(step, {
+      here: (abroad && !film.on) || (guard && (posing || !film.on)), posing, me: walk.me, floor: room.on && !abroad ? 0 : ground(walk.me),
+      stick: walk.talking || mode === 'over' ? STILL : abroad ? walk.stick : { x: walk.stick.x, y: 0 },
+      yaw: view.yaw, pitch: view.pitch, pace: abroad ? WALK * skill.pace : SIDESTEP * skill.pace, reload, fallen: turning >= 0,
+    });
     if (phoneTurns() && !atDoor) {
       view.yaw = room.aim(camera, view.toYaw);
       camera.rotateX(Math.sin(time * 61) * jolt);
       camera.rotateZ(view.roll);
-    } else camera.rotation.set(view.pitch + Math.sin(time * 61) * jolt, view.yaw + Math.cos(time * 53) * jolt, view.roll);
-    self.follow(camera, walk.me, step);
+    } else camera.rotation.set(view.pitch + Math.sin(time * 61) * jolt, view.yaw + Math.cos(time * 53) * jolt, view.roll * (1 - self.amount));
+    self.follow(camera, walk.me, room.on && !abroad);
     // the light stays in your hands, in front of your own back
     torch.position.z = 0.1 - (self.distance ? self.distance + 0.4 : 0);
+    // and the small one comes with you, or your own back would be a hole in the picture
+    near.position.z = nearAt - self.distance * 0.62;
     if (room.on && mode !== 'out' && mode !== 'undead') {
       world.brightness(room.brightness(time));
       hud.beam(aim, mode === 'quiet');

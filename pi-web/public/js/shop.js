@@ -7,7 +7,7 @@ const SHELF_OF = { survivor: 'people', dog: 'people', frame: 'face' };
 const WORDS = {
   gun: 'Every gun can be earned by surviving. Pi brings it sooner.',
   bag: 'Several things together, for less than they cost one by one.',
-  face: 'Shown beside your name on the board and among the fallen. It changes nothing in the game.',
+  face: 'Beside your health while you play, beside your name on the board, and over your head when you walk through other players’ nights. Looks only.',
   finish: 'Finishes change how your gun looks and nothing else.',
   help: 'For you, and for the people who fell tonight.',
 };
@@ -23,8 +23,8 @@ export function createShop({ el, sheet, back, attempt, toast, net, remembered, m
   // who goes out: your own when the night counts, whoever you are trying when it doesn't
   function outfit(counts) {
     const tried = !counts && remembered.get('tryingWho'), dog = !counts && remembered.get('tryingDog') === '1';
-    const who = SURVIVORS[tried] ? tried : me()?.who || 'neighbour', seen = remembered.get('behind');
-    return { who, dog: dog || Boolean(me()?.dog), behind: seen ? seen === '1' : who !== 'neighbour' };
+    const who = SURVIVORS[tried] ? tried : me()?.who || 'neighbour';
+    return { who, dog: dog || Boolean(me()?.dog), behind: remembered.get('tpp') !== '0' };
   }
   // what you own when the night counts, anything you like when it doesn't
   function gunFor(counts) {

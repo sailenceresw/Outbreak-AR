@@ -1,15 +1,15 @@
-// You, seen from behind while you walk the street: the survivor you chose, with your own gun in both hands.
+// You in third person: the survivor you chose, with your own gun in both hands, wherever you hold one.
 import * as THREE from 'three';
 import { Body, bodyOf, loadCast } from './models.js';
-import { clear, ground } from './town.js';
+import { clear } from './town.js';
 
-const BACK = 2.6, SIDE = 0.36, UP = 0.12;
+const BACK = 2.6, SIDE = 0.36, UP = 0.12, NEAR = 0.04;
 const clamp = (v, low, high) => Math.max(low, Math.min(high, v));
 const LONG = { shotgun: 0.3, rifle: 0.26, crossbow: 0.22, smg: 0.14 };
 
 export function createSelf({ scene }) {
   const shoulder = new THREE.Vector3(), goal = new THREE.Vector3(), line = new THREE.Vector3(), pole = new THREE.Vector3(), elbow = new THREE.Vector3(), ahead = new THREE.Vector3(), grip = new THREE.Vector3(), spin = new THREE.Quaternion();
-  let body = null, who = 'neighbour', wanted = false, shown = false, amount = 0, back = 0, lean = 0, gun = null, long = 0, kick = 0;
+  let body = null, who = 'neighbour', wanted = false, shown = false, amount = 0, back = 0, lean = 0, gun = null, long = 0, kick = 0, flinch = 0, aimed = 0, down = false;
 
   function drop() {
     if (body) {
@@ -55,12 +55,19 @@ export function createSelf({ scene }) {
       long = LONG[id] || 0;
       if (shown) scene.add(gun);
     },
-    fired() { kick = 1; },
+    // across: which side of the picture was tapped, so the gun points where you shot
+    fired(across) { kick = 1; aimed = across; },
+    bitten() { flinch = 1; },
+    get shown() { return shown; },
+    // how much of the picture is third person by now, 0 to 1
+    get amount() { return amount; },
     drop,
     get distance() { return back; },
-    // here: whether this is a moment to be seen at all. Returns whether the first-person hands should go
-    tick(time, { here, me, stick, yaw, pitch, pace }) {
-      const on = here && wanted;
+    // here: whether this is a moment to be seen at all; posing: seen whatever the player chose, gun lowered; reload: 0 to 1, or
+    // -1; fallen: they got you. Returns whether the first-person hands should go
+    tick(time, { here, me, floor, stick, yaw, pitch, pace, reload = -1, fallen = false, posing = false }) {
+      const on = here && (wanted || posing);
+      if (posing) amount = 1;
       amount += ((on ? 1 : 0) - amount) * Math.min(1, time * 6);
       if (!on && amount < 0.02) amount = 0;
       const visible = here && amount > 0.35;
@@ -70,6 +77,22 @@ export function createSelf({ scene }) {
         for (const thing of [body.root, gun]) if (thing) visible ? scene.add(thing) : scene.remove(thing);
       }
       if (!shown) return false;
+      if (fallen !== down) {
+        down = fallen;
+        if (down) body.play('death', { once: true, fade: 0.15 });
+      }
+      if (gun) gun.visible = !down && !posing;
+      body.root.position.set(me.x, floor, me.z);
+      if (down || posing) {
+        body.hold = null;
+        body.bend('chest', 0, 0, 0);
+        body.bend('head', 0, 0, 0);
+        // to be looked at, they face the street
+        body.root.rotation.y = posing ? Math.PI - 0.2 : yaw + Math.PI;
+        if (posing) body.play('still', { rate: 0.7, fade: 0.3 });
+        body.tick(time);
+        return true;
+      }
       const push = Math.min(1, Math.hypot(stick.x, stick.y)), speed = push > 0.08 ? push * pace : 0;
       const way = Math.atan2(stick.x, -stick.y), away = Math.abs(way) > 1.95;
       // walking backwards the legs run the same clip the other way round
@@ -79,41 +102,50 @@ export function createSelf({ scene }) {
       if (speed > 1.9) body.play(`jog${f}`, { rate: ((away ? -1 : 1) * speed) / 3.4, fade: 0.22 });
       else if (speed) body.play(`stroll${f}`, { rate: ((away ? -1 : 1) * speed) / 1.5, fade: 0.25 });
       else body.play('still', { rate: 0.8, fade: 0.3 });
-      body.bend('chest', 0, -lean * 0.65, 0);
-      body.bend('head', -pitch * 0.5, -lean * 0.35, 0);
-      body.root.position.set(me.x, ground(me), me.z);
-      body.root.rotation.y = yaw + Math.PI + lean;
+      flinch = Math.max(0, flinch - time * 2.6);
+      // the shot goes where you tapped, and the body turns a little with it
+      if (!kick) aimed *= 1 - Math.min(1, time * 1.2);
+      const to = yaw - aimed * 0.24;
+      body.bend('chest', flinch * 0.5, -lean * 0.65, flinch * 0.25);
+      body.bend('head', -pitch * 0.5 + flinch * 0.3, -lean * 0.35, 0);
+      body.root.rotation.y = to + Math.PI + lean;
       kick = Math.max(0, kick - time * 7);
-      ahead.set(-Math.sin(yaw), 0, -Math.cos(yaw));
+      ahead.set(-Math.sin(to), 0, -Math.cos(to));
+      const busy = reload >= 0 ? Math.sin(Math.min(1, reload) * Math.PI) : 0;
       const tall = body.model.tall;
-      grip.set(me.x, body.root.position.y + tall * 0.775 + Math.tan(pitch) * 0.42 + kick * 0.03, me.z).addScaledVector(ahead, 0.4 - kick * 0.06 - long * 0.35);
-      grip.x += Math.cos(yaw) * 0.07;
-      grip.z -= Math.sin(yaw) * 0.07;
+      grip.set(me.x, body.root.position.y + tall * 0.775 + Math.tan(pitch) * 0.42 + kick * 0.03 - busy * 0.2 - flinch * 0.1, me.z).addScaledVector(ahead, 0.4 - busy * 0.08 - kick * 0.06 - long * 0.35);
+      grip.x += Math.cos(to) * 0.07;
+      grip.z -= Math.sin(to) * 0.07;
       body.root.updateWorldMatrix(true, false);
       body.at.chest.updateWorldMatrix(true, true);
       // whichever side the bones call right, the hand on that side of the gun takes the grip
       const wrist = pole.copy(grip).addScaledVector(ahead, -0.08).clone();
       wrist.y -= 0.03;
       reachFor('R', wrist);
-      reachFor('L', wrist.addScaledVector(ahead, 0.04 + long));
+      reachFor('L', wrist.addScaledVector(ahead, 0.04 + long - busy * 0.1));
       body.tick(time);
       if (gun) {
         gun.position.copy(grip);
-        gun.quaternion.setFromEuler(new THREE.Euler(pitch + kick * 0.12, yaw, 0, 'YXZ'));
+        gun.quaternion.setFromEuler(new THREE.Euler(pitch + kick * 0.12 + busy * 0.5, to, busy * 0.35, 'YXZ'));
       }
       return true;
     },
-    // moves the camera back over the shoulder, and closer again when a wall is in the way
-    follow(camera, me, time) {
-      if (!amount) return void (back = 0);
-      let room = 0.35;
-      ahead.set(0, 0, 1).applyQuaternion(spin.copy(camera.quaternion)).setY(0).normalize();
-      while (room < BACK && clear(me, { x: me.x + ahead.x * (room + 0.35), z: me.z + ahead.z * (room + 0.35) })) room += 0.12;
-      const far = Math.min(BACK, room) * amount;
-      back = far < back ? far : back + (far - back) * Math.min(1, time * 5);
-      camera.translateZ(back);
-      camera.translateX(SIDE * amount * Math.min(1, back / 1.2));
-      camera.translateY(UP * amount);
+    // moves the camera back over the shoulder. Where a wall is in the way the camera goes through it, and everything
+    // between it and you is left out of the picture, so a small room or your own porch is no reason to lose sight of you
+    follow(camera, me, open) {
+      back = BACK * amount;
+      let near = NEAR;
+      if (amount) {
+        ahead.set(0, 0, 1).applyQuaternion(spin.copy(camera.quaternion)).setY(0).normalize();
+        const spare = back + 0.35;
+        if (!open && !clear(me, { x: me.x + ahead.x * spare, z: me.z + ahead.z * spare })) near = Math.max(NEAR, back - 0.5);
+        camera.translateZ(back);
+        camera.translateX(SIDE * amount);
+        camera.translateY(UP * amount);
+      }
+      if (camera.near === near) return;
+      camera.near = near;
+      camera.updateProjectionMatrix();
     },
   };
 }

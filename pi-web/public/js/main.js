@@ -1,5 +1,5 @@
 // Screens and buttons. The night itself is in night.js.
-import { FACES, HOURS, LAST_WORDS, SURVIVORS, PRODUCTS, buildNight, nextNightAt, nightNumber } from './rules.js';
+import { HOURS, LAST_WORDS, SURVIVORS, turnedFace, PRODUCTS, buildNight, nextNightAt, nightNumber } from './rules.js';
 import { createStage } from './night.js';
 import { net } from './net.js';
 import { ENDS, END_COUNT, WAKING, readEnds } from './afterwards.js';
@@ -64,7 +64,7 @@ const hud = {
     $('hour').textContent = HOUR_NAMES[0];
     $('line').classList.remove('on');
   },
-  stop() { $('hud').hidden = true; document.body.classList.remove('guarding'); this.chain(0); this.boards(0); $('pick').hidden = true; document.body.classList.remove('picking'); this.ask(null); this.heard(null); this.sides(0, 0); },
+  stop() { $('hud').hidden = true; document.body.classList.remove('guarding', 'fighting'); this.chain(0); this.boards(0); $('pick').hidden = true; document.body.classList.remove('picking'); this.ask(null); this.heard(null); this.sides(0, 0); },
   rounds(magazine) {
     $('rounds').replaceChildren(...Array.from({ length: magazine }, () => el('i')));
     $('rounds').classList.toggle('long', magazine > 12);
@@ -124,6 +124,7 @@ const hud = {
   fighting(on, pad = false) {
     document.querySelector('.bottom').classList.toggle('on', on);
     document.body.classList.toggle('guarding', on && pad);
+    document.body.classList.toggle('fighting', on);
     if (!on) { this.sides(0, 0); this.stick(null); }
   },
   sides(left, right) { $('left').style.opacity = left; $('right').style.opacity = right; },
@@ -296,6 +297,7 @@ const beatChapter = () => beatFor({ ...story, night: -1 }, 0)?.chapter ?? CHAPTE
 const going = (counts) => {
   const out = shop.outfit(counts);
   $('view').setAttribute('aria-pressed', out.behind);
+  $('mine').replaceChildren(shop.face(out.who === (tonight.me?.who || 'neighbour') ? tonight.me?.face || 'face-neighbour' : `face-${out.who}`, tonight.me?.frame));
   return out;
 };
 async function wander(button) {
@@ -650,8 +652,6 @@ function enter() {
 
 // ---------- the fallen, and bringing them back ----------
 
-// those who fell are shown as they are now
-const turnedFace = (id) => (id in FACES && `${id}-dead` in FACES ? `${id}-dead` : id);
 function fallenList(list, after) {
   return el('ul', {}, list.map((person) => {
     const row = tonight.fallen.find((f) => f.id === person.id) || person;
@@ -776,7 +776,7 @@ $('pause').addEventListener('click', pause);
 $('view').addEventListener('click', () => {
   const behind = $('view').getAttribute('aria-pressed') !== 'true';
   $('view').setAttribute('aria-pressed', behind);
-  remembered.set('behind', behind ? '1' : '0');
+  remembered.set('tpp', behind ? '1' : '0');
   stage.behind(behind);
 });
 $('act').addEventListener('click', () => hud.press());

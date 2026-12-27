@@ -12,6 +12,7 @@ The Pi Browser edition of [Outbreak AR](../README.md), made for the Pi Next hack
   <img src="docs/behind.jpg" alt="Walking the street as the riot officer, seen from behind" width="190">
   <img src="docs/dog.jpg" alt="Sheru the dog holding one of the dead by the sleeve in front of the porch" width="190">
   <img src="docs/board.jpg" alt="Tonight's board, with faces and frames beside the names" width="190">
+  <img src="docs/dawn.jpg" alt="Dawn: the riot officer standing on the porch in the morning light" width="190">
   <img src="docs/room.jpg" alt="Camera mode: a zombie standing in a room behind the player's gun" width="190">
 </p>
 
@@ -33,7 +34,7 @@ The names in these pictures are made up, and the room is a stand-in for a phone 
 - If you fall, you walk through other players' games that night as one of the dead, with your Pi username and last words over your head.
 - After you fall, the story goes on from the other side. You walk the street as one of the dead, find three things from your life, keep out of the torches, and try to knock on your own door exactly three times. There are four endings.
 - An antidote brings a fallen player back and gives them the night again.
-- You choose who you are: the neighbour, a gardener, a woodcutter, a builder, a paramedic, a riot officer or a firefighter. Each is better at one thing and worse at another. On the street you can see yourself from behind, and if you fall, other players meet you as that person, turned.
+- You choose who you are: the neighbour, a gardener, a woodcutter, a builder, a paramedic, a riot officer or a firefighter. Each is better at one thing and worse at another. You play in third person, on the porch, the street, inside the houses and in camera mode, and a switch on screen goes to first person. At dawn the camera turns to your survivor. If you fall, other players meet you as that person, turned.
 - Sheru, a dog, walks the street with you, warns you, and once each hour pulls one of the dead off your porch.
 - Rounds are limited: what is in your pocket, one box after each hour, and what you find outside. Out of rounds, the gun is still a hammer.
 
@@ -44,7 +45,7 @@ The names in these pictures are made up, and the room is a stand-in for a phone 
 | Pi sign-in | The username over your head, on the board and at other players' doors. The server checks it with Pi |
 | Survivors | Six, from 4 to 12 π, shown alive in 3D before you buy. Each can also be earned by surviving nights and tried for nothing on the street |
 | Sheru | The dog, 15 π or twenty dawns |
-| Faces and frames | Eight faces and three frames, from 2 to 5 π, shown on the board and among the fallen. Looks only |
+| Faces and frames | Eight faces and three frames, from 2 to 5 π, shown beside your health, on the board, and over your head in other players' games. Looks only |
 | Guns | Five, from 4 to 12 π. Each can also be earned by surviving nights, and practice lets anybody try them |
 | Bags | Seven sets of survivors, guns, looks and antidotes, each cheaper than its parts |
 | Finishes | Seven, from 3 to 7 π, looks only |
