@@ -2,9 +2,10 @@
 import { HOURS, LAST_WORDS, PRODUCTS, buildNight, nextNightAt, nightNumber } from './rules.js';
 import { createStage } from './night.js';
 import { net } from './net.js';
+import { ENDS, END_COUNT, WAKING, readEnds } from './afterwards.js';
 import { createShop } from './shop.js';
 import { sound } from './sound.js';
-import { ENDING_SHOTS, OPENING } from './scenes.js';
+import { ENDING_SHOTS, OPENING, TURNED_SHOTS, WAKING_SHOTS } from './scenes.js';
 import { KEEPSAKES, MEDALS, TORCHES, addKeepsake, addNight, goalsFor, readRecord, twistOf } from './extras.js';
 import { CHAPTERS, ENDING_NAMES, PROLOGUE, TALES, advance, advanceTale, beatFor, finished, newStory, nextFor, readStory, taleFor, talesOf, waiting } from './story.js';
 
@@ -52,9 +53,10 @@ async function attempt(button, work) {
 
 // ---------- what the night shows ----------
 const hud = {
-  start(magazine, grenades) {
+  start(magazine, grenades, spare) {
     $('hud').hidden = false;
     this.rounds(magazine);
+    this.spare(spare);
     this.boards(0);
     this.grenades(grenades);
     this.health(100);
@@ -68,6 +70,12 @@ const hud = {
     $('rounds').classList.toggle('long', magazine > 12);
     $('rounds').classList.toggle('many', magazine > 20);
     this.ammo(magazine, false);
+  },
+  // what is left in your pockets
+  spare(left) {
+    $('spare').textContent = left;
+    $('reload').classList.toggle('out', left < 1);
+    $('reload').setAttribute('aria-label', `Reload. ${left} rounds left`);
   },
   // everything a find may have changed
   kit(magazine, grenades, health, boards) { this.rounds(magazine); this.grenades(grenades); this.health(health); this.boards(boards); },
@@ -172,7 +180,7 @@ const hud = {
   },
   goal(words) { $('goal').textContent = words; $('way').hidden = false; },
   // the arrow points where it is, the number says how far
-  way(name, metres, angle) { $('point').style.transform = `rotate(${angle}rad)`; $('metres').textContent = `${name}, ${Math.round(metres)} m`; },
+  way(name, metres, angle) { $('way').lastElementChild.hidden = name === null; if (name === null) return; $('point').style.transform = `rotate(${angle}rad)`; $('metres').textContent = `${name}, ${Math.round(metres)} m`; },
   act(label, use) { actNow = label ? use : null; $('act').hidden = !label; if (label) $('act').textContent = label; },
   press() { actNow?.(); },
   stick(x, y, dx, dy) {
@@ -182,6 +190,16 @@ const hud = {
     $('stick').style.top = `${y}px`;
     $('stick').firstElementChild.style.transform = `translate(${dx}px, ${dy}px)`;
   },
+  // ---------- after you fall ----------
+  undead(on) {
+    $('blood').style.opacity = 0;
+    document.body.classList.toggle('undead', on);
+    this.walking(on);
+    document.querySelector('.bottom').classList.toggle('on', on);
+    if (on) { $('hour').textContent = 'After'; $('way').lastElementChild.hidden = false; }
+  },
+  mind(part) { $('mind').firstElementChild.style.transform = `scaleX(${part})`; $('mind').parentElement.classList.toggle('low', part < 0.3); },
+  knocked(count) { $('knocks').textContent = count || ''; $('knocks').classList.remove('on'); void $('knocks').offsetWidth; if (count) $('knocks').classList.add('on'); },
   // the number of a chapter, or the name of a tale, alone on black
   card(title) {
     const show = title !== null, chapter = typeof title === 'number';
@@ -292,6 +310,42 @@ async function wander(button) {
   enter();
 }
 
+// the other half of the story: your own walk as one of them
+let ends = readEnds(remembered.get('ends'));
+const hasTurned = () => ends.length > 0 || remembered.get('turned') === '1' || Boolean(tonight?.me?.fallen);
+async function walkOn(button) {
+  if (playing || starting) return;
+  if (!(await ready(button))) return;
+  playing = true;
+  stage.room.stop();
+  hud.room(false);
+  closeSheet();
+  document.body.classList.remove('home');
+  $('screen').replaceChildren();
+  if (!remembered.get('woke')) {
+    await watch(WAKING_SHOTS, WAKING);
+    remembered.set('woke', '1');
+  }
+  $('screen').hidden = false;
+  document.body.classList.remove('home');
+  const ended = await stage.turned({ night: tonight.night, look: tonight.night + ends.length, names: tonight.fallen.filter((f) => !f.mine && f.name !== 'A pioneer').map((f) => f.name) });
+  playing = false;
+  if (!ended) return void enter();
+  ends = readEnds(JSON.stringify([...ends, ended.end]));
+  remembered.set('ends', JSON.stringify(ends));
+  await watch(TURNED_SHOTS[ended.end], ended.lines);
+  const me = tonight.me;
+  sheet(
+    el('p', { className: 'quiet', style: 'margin-top:10vh' }, `After you fall, ending ${ends.length} of ${END_COUNT}`),
+    el('h2', {}, ended.name),
+    ...ended.lines.map((line) => el('p', { className: 'tale' }, line)),
+    el('p', { className: 'quiet' }, `You found ${ended.found} of 3 things and bit ${ended.bites === 0 ? 'nobody' : ended.bites === 1 ? 'one person' : `${ended.bites} people`}.`),
+    foot(
+      el('button', { className: 'slab', onclick: (e) => walkOn(e.currentTarget) }, 'Get up again'),
+      me?.fallen && el('button', { className: 'slab dim', onclick: showFallen }, 'Be brought back', el('small', {}, 'With an antidote, before dawn')),
+      el('button', { className: 'slab dim', onclick: enter }, 'Back to the door')));
+}
+
 async function showEnding(ending, then) {
   let over = false;
   hud.black(false);
@@ -319,6 +373,10 @@ function showStory() {
     el('ul', {}, CHAPTERS.map((name, i) => el('li', { className: i === at ? 'me' : '' },
       el('div', {}, el('b', {}, i <= at ? `${i + 1}. ${name}` : `${i + 1}. Not yet`), el('span', {}, i < at ? 'Told' : i === at ? (waiting(story, tonight.night) ? 'Tomorrow night' : 'Tonight') : ''))))),
     el('p', { className: 'quiet', style: 'margin-top:16px' }, story.endings.length ? `Endings found: ${story.endings.join(', ')}. There are ${ENDING_NAMES.length}.` : `There are ${ENDING_NAMES.length} endings. What you choose decides who is at the door. The story is kept on this phone.`),
+    el('h2', { style: 'margin-top:26px' }, 'After you fall'),
+    el('p', {}, hasTurned() ? 'You are the one in the street now. Find what is left of you, stay out of the torches, and try to knock three times.' : 'This part opens when the dead get you.'),
+    hasTurned() && el('button', { className: 'slab', onclick: (e) => walkOn(e.currentTarget) }, 'Walk as one of them', el('small', {}, `Endings found: ${ends.length} of ${END_COUNT}`)),
+    ends.length > 0 && el('p', { className: 'quiet', style: 'margin-top:10px' }, ends.map((id) => ENDS[id].name).join('. ') + '.'),
     el('h2', { style: 'margin-top:26px' }, 'Other people’s nights'),
     el('p', {}, 'When your own story rests, somebody else on the street has one. A new one starts each night.'),
     el('ul', {}, TALES.map((tale, i) => {
@@ -361,6 +419,7 @@ function home() {
       el('div', { className: 'where' }, [['The street', false], ['My room', true]].map(([label, inRoom]) => el('button', { 'aria-pressed': stage.room.on === inRoom, onclick: (e) => choosePlace(inRoom, e.currentTarget) }, label))),
       // whichever has something new tonight comes first
       ...inOrder((look) => el('button', { className: look, id: 'walk', onclick: (e) => wander(e.currentTarget) }, storyFirst ? (story.beat ? 'Go on with the story' : 'Begin the story') : 'Walk the street', el('small', {}, stage.room.on ? 'This part is out on the 3D street' : chapterLine()))),
+      hasTurned() && el('button', { className: 'plain', onclick: (e) => walkOn(e.currentTarget) }, el('u', {}, `Walk as one of them, ${ends.length} of ${END_COUNT} endings`)),
       !me && !signing && el('button', { className: 'plain', onclick: (e) => signIn(e.currentTarget) }, el('u', {}, 'Sign in with Pi')),
       el('div', { className: 'row' },
         el('button', { onclick: showStory }, el('u', {}, 'Story')),
@@ -499,6 +558,7 @@ async function begin(button) {
   light?.release();
   playing = false;
   remembered.set('played', '1');
+  if (ended && !ended.result.survived) remembered.set('turned', '1');
   if (!ended) return void enter();
   const { ending, ...result } = ended.result;
   ended.result = result;
@@ -567,7 +627,8 @@ function results(ended, counted) {
     won.medals.length > 0 && el('p', { className: 'medal' }, el('b', {}, won.medals.length > 1 ? 'New medals' : 'New medal'), won.medals.map((m) => m.name).join(', ')),
     waiting.length > 0 && el('div', {}, el('h2', { style: 'font-size:25px;margin-top:10px' }, 'You met them tonight'), fallenList(waiting.slice(0, 5), () => results(ended, counted))),
     foot(
-      el('button', { className: 'slab', onclick: () => share(message) }, 'Tell someone'),
+      !result.survived && el('button', { className: 'slab', onclick: (e) => walkOn(e.currentTarget) }, 'Get up as one of them', el('small', {}, ends.length ? `Endings found: ${ends.length} of ${END_COUNT}` : 'The story goes on')),
+      el('button', { className: result.survived ? 'slab' : 'slab dim', onclick: () => share(message) }, 'Tell someone'),
       counted && me?.again && el('button', { className: 'slab dim', onclick: () => shop.show('help') }, 'Try tonight again', el('small', {}, 'Your best run stands')),
       el('button', { className: 'slab dim', onclick: enter }, 'Back to the door')));
 }
@@ -659,7 +720,7 @@ const soundSwitch = () => toggle('Sound', remembered.get('muted') !== '1', (on) 
 function showMore() {
   sheet(back(),
     el('h2', {}, 'How a night works'),
-    el('p', {}, `Hold your door from midnight to dawn: ${HOURS} short hours, about four minutes in all. Drag to look around, and use the pad on the left to step aside from a bite. Tap the dead to shoot, and aim for the head. The edges of the screen glow where something is closing in. Grenades clear a crowd. Three headshots in a row fill your magazine, and between the hours you take one of three finds.`),
+    el('p', {}, `Hold your door from midnight to dawn: ${HOURS} short hours, about four minutes in all. Drag to look around, and use the pad on the left to step aside from a bite. Tap the dead to shoot, and aim for the head. The edges of the screen glow where something is closing in. Grenades clear a crowd. You carry only so many rounds, and one box turns up after each hour, so count them. Three headshots in a row fill your magazine for nothing, and between the hours you take one of three finds.`),
     el('p', {}, 'Choose My room and the dead come at you through your own camera. The picture stays on your phone: it is never saved or sent.'),
     el('p', {}, 'People knock. The living always knock three times, and you can see their breath in the cold. The dead miscount, or stand there without breathing. After three o\'clock the lights go out and something listens for you. Take your hands off the screen.'),
     el('p', {}, 'One night counts each day. Fall, and you walk through other players\' games as one of the dead until somebody spends an antidote on you. Every third night you survive in a row earns you one.'),

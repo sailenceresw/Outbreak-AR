@@ -1,6 +1,8 @@
 // The story, told by what you find outside. Five chapters, one a night, and an ending made of your choices.
 // Pure logic and words: no drawing here, so the tests can walk every path.
 
+import { everyWord } from './afterwards.js';
+
 // where things are in the street, in metres from your door; near: how close you have to come
 export const PLACES = {
   van: { x: -22.1, z: -9.0, look: [-19, -10.7], name: 'White van' },
@@ -290,6 +292,7 @@ export function everyLine() {
   const lines = PROLOGUE.map((words) => ['', words]);
   for (const beat of [...BEATS, ...TALES.flatMap((tale) => tale.beats)]) for (const line of [...beat.call, ...beat.found, ...Object.values(beat.choice?.after || {}).flat()]) if (!line.black) lines.push(line.line || line);
   for (const ending of Object.values(ENDINGS)) lines.push(...ending.lines.map((words) => ['', words]));
+  lines.push(...everyWord().map((words) => ['', words]));
   return [...new Map(lines.map((l) => [l.join('|'), l])).values()];
 }
 

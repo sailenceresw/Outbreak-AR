@@ -11,6 +11,7 @@ import { SUPPLIES, TORCHES, finds, newFacts, newKit, take, twistOf } from './ext
 import { sound } from './sound.js';
 import { createWalk } from './walk.js';
 import { createCall, createFilm } from './film.js';
+import { createUndead } from './undead.js';
 import { BEAT_COUNT, nextFor } from './story.js';
 
 const EYE_HEIGHT = 1.62,
@@ -35,15 +36,20 @@ class Stopped extends Error {}
 
 const clamp = (v, low, high) => Math.max(low, Math.min(high, v));
 
-// how much each phone is asked to draw, best first; a slow one is moved down and the choice is remembered
+// how much each phone is asked to draw, best first; one that really can't keep up is moved down
 const LEVELS = [
-  { ratio: 1.75, samples: 4, moon: true, shadow: true },
-  { ratio: 1.35, samples: 4, moon: true, shadow: true },
+  { ratio: 2, samples: 4, moon: true, shadow: true },
+  { ratio: 1.6, samples: 4, moon: true, shadow: true },
+  { ratio: 1.35, samples: 2, moon: true, shadow: true },
   { ratio: 1.15, samples: 2, moon: false, shadow: true },
   { ratio: 1, samples: 0, moon: false, shadow: false },
-  { ratio: 0.75, samples: 0, moon: false, shadow: false },
 ];
-const KEPT = 'knocks.look';
+// a phone that saves battery, or shows the game in a frame, draws 30 pictures a second however light they are,
+// so only fewer than this count as too slow
+const TOO_SLOW = 1 / 25,
+  QUICK = 1 / 45;
+// a new name, because the old one remembered phones that were judged by the wrong rule
+const KEPT = 'knocks.picture';
 function startLevel() {
   try {
     return clamp(Number(localStorage.getItem(KEPT)) || 0, 0, LEVELS.length - 1);
@@ -224,6 +230,7 @@ export async function createStage(canvas, hud, progress) {
     chain = 0,
     slowed = 0,
     ammo = kit.magazine,
+    spare = GUNS.pistol.spare,
     grenades = GRENADES,
     flying = [],
     hurry = 0,
@@ -241,7 +248,7 @@ export async function createStage(canvas, hud, progress) {
   const until = (test) => new Promise((resolve, reject) => sleepers.push({ test, resolve, reject }));
   const pan = (x, z) => clamp(Math.sin(Math.atan2(x - walk.me.x, walk.me.z - z) + view.yaw) * 1.1, -1, 1);
   // in camera mode the phone itself turns the head, but nobody walks through their own walls: outside is always the street
-  const phoneTurns = () => room.turning && mode !== 'out';
+  const phoneTurns = () => room.turning && mode !== 'out' && mode !== 'undead';
   const armed = () => !film.on && mode === 'fight' || (mode === 'out' && !walk.state()?.talking);
 
   function clearDead() {
@@ -470,12 +477,29 @@ export async function createStage(canvas, hud, progress) {
   // one tap: one round, or a short burst
   function shoot(x, y) {
     if (!armed() || cooldown > 0 || reload >= 0 || health <= 0) return;
-    if (ammo < 1) return void startReload();
+    if (ammo < 1) return void (spare > 0 ? startReload() : strike());
     cooldown = arm.gap;
     burst = null;
     const head = round(x, y);
     count(head);
     if (arm.burst > 1 && ammo > 0) burst = { left: arm.burst - 1, next: 0.075, x, y };
+  }
+  // nothing left to fire: the gun is still made of metal
+  function strike() {
+    cooldown = 0.7;
+    gun.fire(true);
+    view.shake = 0.4;
+    const near = dead.filter((z) => z.down < 0 && !z.calm && z.far < 2.7 && (!z.free || walk.sees(z))).sort((a, b) => a.far - b.far)[0];
+    if (!near) return void hud.line('', 'No rounds left. Let them come close, and hit them.', 2.2);
+    wound({ z: near, part: 'body', away: near.far, where: near.body.hips.getWorldPosition(new THREE.Vector3()).setY(1.2) }, 1.2 / (arm.body * kit.body));
+    if (near.down >= 0) return;
+    if (near.free) for (let i = 0; i < 4; i++) walk.knockBack(near);
+    else near.far += 0.9;
+    near.attack = -1;
+  }
+  function found(rounds) {
+    spare += rounds;
+    hud.spare(spare);
   }
   // the rest of a burst climbs a little with each round
   function keepFiring(step) {
@@ -653,7 +677,7 @@ export async function createStage(canvas, hud, progress) {
   }
 
   function startReload() {
-    if (reload >= 0 || ammo === kit.magazine || !armed()) return;
+    if (reload >= 0 || ammo === kit.magazine || spare < 1 || !armed()) return;
     reload = 0;
     sound.reload();
     hud.ammo(ammo, true);
@@ -665,7 +689,7 @@ export async function createStage(canvas, hud, progress) {
       return;
     }
     view.toYaw += yaw;
-    if (mode !== 'out') view.toYaw = clamp(view.toYaw, -TURN_LIMIT, TURN_LIMIT);
+    if (mode !== 'out' && mode !== 'undead') view.toYaw = clamp(view.toYaw, -TURN_LIMIT, TURN_LIMIT);
     view.toPitch = clamp(view.toPitch + pitch, -0.55, 0.3);
   }
 
@@ -675,7 +699,7 @@ export async function createStage(canvas, hud, progress) {
   canvas.addEventListener('pointerdown', (e) => {
     sound.wake();
     if (quiet) return void disturb(0.3);
-    fingers.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, at: performance.now(), dragged: false, walks: (mode === 'out' || guarding()) && e.clientX < innerWidth * 0.46 && e.clientY > innerHeight * 0.38 && ![...fingers.values()].some((f) => f.walks) });
+    fingers.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, at: performance.now(), dragged: false, walks: (mode === 'out' || mode === 'undead' || guarding()) && e.clientX < innerWidth * 0.46 && e.clientY > innerHeight * 0.38 && ![...fingers.values()].some((f) => f.walks) });
     canvas.setPointerCapture(e.pointerId);
   });
   canvas.addEventListener('pointermove', (e) => {
@@ -691,7 +715,7 @@ export async function createStage(canvas, hud, progress) {
       walk.stick.y = dy / far;
       hud.stick(f.sx, f.sy, walk.stick.x * STICK, walk.stick.y * STICK);
     } else if (f.dragged && mode === 'fight') turn((e.clientX - f.x) * 0.0052, (e.clientY - f.y) * 0.0034, true);
-    else if (f.dragged && mode === 'out') turn((e.clientX - f.x) * -0.0075, (e.clientY - f.y) * -0.004, true);
+    else if (f.dragged && (mode === 'out' || mode === 'undead')) turn((e.clientX - f.x) * -0.0075, (e.clientY - f.y) * -0.004, true);
     f.x = e.clientX;
     f.y = e.clientY;
   });
@@ -719,7 +743,7 @@ export async function createStage(canvas, hud, progress) {
   addEventListener('keyup', (e) => steer(e, 0));
   const held = {};
   function steer(e, down) {
-    if (!'wasd'.includes(e.key) || !(mode === 'out' || guarding())) return;
+    if (!'wasd'.includes(e.key) || !(mode === 'out' || mode === 'undead' || guarding())) return;
     held[e.key] = down;
     const x = (held.d || 0) - (held.a || 0),
       y = (held.s || 0) - (held.w || 0),
@@ -754,6 +778,8 @@ export async function createStage(canvas, hud, progress) {
     });
     if (health <= 0) throw new Stopped('turned');
     run.result.hour = hour + 1;
+    // a box turns up after every hour
+    if (hour + 1 < HOURS) found(arm.box);
     hud.fighting(false);
     hud.score(scoreOf(run.result));
     await wait(1.1);
@@ -764,15 +790,20 @@ export async function createStage(canvas, hud, progress) {
     mode = 'ready';
     hud.fighting(false);
     hud.chain(0);
-    const id = await hud.pick(finds(run.night.night, hour, kit.taken, health > 90).map((name) => [name, SUPPLIES[name]]), until);
+    const id = await hud.pick(finds(run.night.night, hour, kit.taken, health > 90, spare < arm.rounds * 1.5).map((name) => [name, SUPPLIES[name]]), until);
     take(kit, id);
     sound.pickup();
     health = Math.min(100, health + kit.heal);
     grenades += kit.grenades;
-    kit.heal = kit.grenades = 0;
-    ammo = kit.magazine;
+    found(arm.box * kit.boxes);
+    kit.heal = kit.grenades = kit.boxes = 0;
+    // the quiet between hours is enough to reload, from what you carry
+    const topped = Math.min(kit.magazine - ammo, spare);
+    ammo += topped;
+    found(-topped);
     reload = -1;
-    hud.kit(ammo, grenades, health, kit.boards);
+    hud.kit(kit.magazine, grenades, health, kit.boards);
+    hud.ammo(ammo, false);
     await wait(0.35);
   }
 
@@ -951,6 +982,10 @@ export async function createStage(canvas, hud, progress) {
           hud.boards(++kit.boards);
           return void hud.line('', 'Boards and nails. The door will hold one more bite.', 2.4);
         }
+        if (what === 'rounds') {
+          found(arm.box);
+          return void hud.line('', `${arm.box} rounds.`, 1.8);
+        }
         if (what === 'grenade') hud.grenades(++grenades);
         else hud.health((health = Math.min(100, health + 25)));
         hud.line('', what === 'grenade' ? 'One more grenade.' : 'You bind the worst of it.', 1.8);
@@ -969,7 +1004,6 @@ export async function createStage(canvas, hud, progress) {
     mode = 'out';
     Object.assign(view, { yaw: 0, toYaw: 0, pitch: -0.05, toPitch: -0.05 });
     torch.intensity = TORCH;
-    ammo = kit.magazine;
     reload = -1;
     hud.ammo(ammo, false);
     hud.fighting(true);
@@ -1037,7 +1071,7 @@ export async function createStage(canvas, hud, progress) {
     gun.finish(finish);
     world.dress((dressed = buildNight(story.night).weather));
     sound.weather(dressed);
-    hud.start(kit.magazine, grenades);
+    hud.start(kit.magazine, grenades, spare);
     try {
       const ending = await goOut(story, 0);
       return { ending };
@@ -1065,8 +1099,53 @@ export async function createStage(canvas, hud, progress) {
     arm = GUNS[wanted];
   }
 
+  // the walk after you fall. person: which look and which of tonight's fallen share the street
+  const undead = createUndead({
+    scene, hud, world, stick: walk.stick,
+    view: { position: camera.position, quaternion: camera.quaternion, turn: view },
+    night: {
+      until, wait, eyes: eyeshine,
+      shotFrom(at, away) {
+        sound.shot(away > 5 ? 'pistol' : 'revolver');
+        view.shake = Math.max(view.shake, 0.7);
+        blast.position.set(at.x, 1.5, at.z);
+        blast.intensity = 45;
+        const { me } = undead.state();
+        spatter(spot.set(me.x, 1.25, me.z), 9, 1.6);
+        navigator.vibrate?.(50);
+      },
+    },
+  });
+  async function turned({ look, names, night }) {
+    await prepare();
+    tidy();
+    run = null;
+    mode = 'undead';
+    world.dress((dressed = buildNight(night).weather));
+    sound.weather(dressed);
+    sound.music(true);
+    hud.start(0, 0, 0);
+    hud.undead(true);
+    torch.color.set('#a9c9dc');
+    try {
+      return await undead.run({ look, names });
+    } catch (reason) {
+      if (!(reason instanceof Stopped)) throw reason;
+      return null;
+    } finally {
+      hud.undead(false);
+      hud.stop();
+      sound.hush();
+      torch.color.set(torchColour);
+      undead.clearUp();
+      home(dressed);
+    }
+  }
+  let torchColour = TORCHES.warm.colour;
+
   function tidy() {
     walk.clearUp();
+    undead.clearUp();
     // somebody may have left in the middle of a scene
     film.end();
     hud.card(null);
@@ -1088,6 +1167,7 @@ export async function createStage(canvas, hud, progress) {
     facts = newFacts();
     chain = slowed = 0;
     ammo = kit.magazine;
+    spare = arm.spare;
     reload = dawning = turning = -1;
     health = 100;
     grenades = GRENADES;
@@ -1131,7 +1211,7 @@ export async function createStage(canvas, hud, progress) {
     world.room(room.on);
     hud.room(room.on);
     sound.weather(room.on ? 'fog' : dressed);
-    hud.start(kit.magazine, grenades);
+    hud.start(kit.magazine, grenades, spare);
     hud.dark(false);
     mode = 'ready';
     try {
@@ -1226,7 +1306,9 @@ export async function createStage(canvas, hud, progress) {
   // ---------- every frame ----------
   let slow = 0,
     counted = 0,
-    patience = 2,
+    patience = 3,
+    easy = 0,
+    ceiling = 0,
     level = startLevel();
   function size() {
     const { ratio, samples, moon, shadow } = LEVELS[level], dots = Math.min(devicePixelRatio, ratio);
@@ -1244,19 +1326,24 @@ export async function createStage(canvas, hud, progress) {
   size();
   // a phone that can't keep up is drawn lighter
   function keepUp(step) {
-    if (step > 0.25) return;
+    // things still arriving, or a pause, say nothing about the phone
+    if (step > 0.25 || !gun || (mode !== 'fight' && mode !== 'out' && mode !== 'undead')) return;
     slow += step;
     if (++counted < 75) return;
-    // one bad stretch is a phone doing something else; two in a row is a phone that needs help
-    if (slow / counted > 1 / 36) patience--;
-    else patience = 2;
+    const each = slow / counted;
+    slow = counted = 0;
+    // one bad stretch is a phone doing something else; three in a row is a phone that needs help
+    patience = each > TOO_SLOW ? patience - 1 : 3;
+    easy = each < QUICK ? easy + 1 : 0;
     if (!patience && level < LEVELS.length - 1) {
       level++;
-      patience = 2;
-      size();
-      keepLevel(level);
-    }
-    slow = counted = 0;
+      ceiling = level;
+    } else if (easy > 5 && level > ceiling) level--;
+    else return;
+    patience = 3;
+    easy = 0;
+    size();
+    keepLevel(level);
   }
 
   // the edges glow where something out of view is closing in
@@ -1337,7 +1424,7 @@ export async function createStage(canvas, hud, progress) {
       camera.rotateX(Math.sin(time * 61) * jolt);
       camera.rotateZ(view.roll);
     } else camera.rotation.set(view.pitch + Math.sin(time * 61) * jolt, view.yaw + Math.cos(time * 53) * jolt, view.roll);
-    if (room.on && mode !== 'out') {
+    if (room.on && mode !== 'out' && mode !== 'undead') {
       world.brightness(room.brightness(time));
       hud.beam(aim, mode === 'quiet');
     }
@@ -1351,7 +1438,13 @@ export async function createStage(canvas, hud, progress) {
     }
     // the torch leans towards the last place you touched
     torch.target.position.lerp(spot.set(aim.x * 1.6, aim.y * 2 - 0.1, -6), follow * 0.5);
-    if (gun) gun.root.visible = mode !== 'home' && mode !== 'door' && !film.on;
+    if (undead.on) {
+      undead.camera(camera, step);
+      // dead eyes need little light, and what there is of it is cold
+      torch.intensity = film.on ? 0 : 60;
+      near.intensity = 0.7;
+    }
+    if (gun) gun.root.visible = mode !== 'home' && mode !== 'door' && mode !== 'undead' && !film.on;
     gun?.tick(time, step, aim, reload, mode === 'quiet' || mode === 'over');
   }
 
@@ -1362,12 +1455,15 @@ export async function createStage(canvas, hud, progress) {
     if (mode === 'fight' || mode === 'out') {
       if (reload >= 0 && (reload += step / (arm.reload * kit.reload)) >= 1) {
         reload = -1;
-        ammo = kit.magazine;
+        const taken = Math.min(kit.magazine - ammo, spare);
+        ammo += taken;
+        found(-taken);
         hud.ammo(ammo, false);
       }
       warnSides();
     }
     walk.tick(step, time);
+    undead.tick(step);
     sidestep(step);
     film.tick(step);
     call.tick(step);
@@ -1411,7 +1507,7 @@ export async function createStage(canvas, hud, progress) {
   }
   const callBox = document.getElementById('call');
   const draw = () => {
-    lens.draw(scene, film.on ? film.camera : camera, { time, hurt: run?.result ? clamp(1 - health / 45, 0, 1) : 0, through: room.on && mode !== 'out' && mode !== 'film' });
+    lens.draw(scene, film.on ? film.camera : camera, { time, hurt: undead.on ? clamp(0.95 - undead.mind, 0, 0.9) : run?.result ? clamp(1 - health / 45, 0, 1) : 0, through: room.on && mode !== 'out' && mode !== 'film' && mode !== 'undead' });
     if (call.on) call.draw(callBox.getBoundingClientRect());
   };
   function loop(now) {
@@ -1437,7 +1533,8 @@ export async function createStage(canvas, hud, progress) {
     startReload,
     throwGrenade,
     prepare,
-    torch: (id) => torch.color.set((TORCHES[id] || TORCHES.warm).colour),
+    turned,
+    torch: (id) => torch.color.set((torchColour = (TORCHES[id] || TORCHES.warm).colour)),
     room,
     pause(on) {
       paused = on;
@@ -1457,6 +1554,8 @@ export async function createStage(canvas, hud, progress) {
         mode,
         health,
         ammo,
+        spare,
+        level,
         time,
         reload,
         grenades,
@@ -1469,6 +1568,7 @@ export async function createStage(canvas, hud, progress) {
         guest: visitor?.guest,
         result: run?.result,
         walk: walk.state(),
+        undead: undead.state(),
       }),
       aimAt(i) {
         const z = dead.filter((d) => d.down < 0)[i];
@@ -1482,7 +1582,7 @@ export async function createStage(canvas, hud, progress) {
         return [((p.x + 1) / 2) * innerWidth, ((1 - p.y) / 2) * innerHeight];
       },
       shoot,
-      to: walk.to,
+      to: (x, z) => (undead.on ? undead.to(x, z) : walk.to(x, z)),
       stick: walk.stick,
       look(yaw) {
         view.toYaw = view.yaw = yaw;

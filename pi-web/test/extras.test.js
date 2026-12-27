@@ -11,7 +11,8 @@ test('everybody is offered the same three finds, never one they already carry', 
       assert.deepEqual(offered, finds(n, hour, [], false));
       assert.equal(new Set(offered).size, 3);
       const later = finds(n, hour, ['magazine', 'hands', 'hollow', 'wire', 'nerve'], true);
-      assert.deepEqual([...later].sort(), ['boards', 'grenades']);
+      assert.deepEqual([...later].sort(), ['boards', 'grenades', 'rounds']);
+      assert.ok(finds(n, hour, [], false, true).includes('rounds'));
     }
   }
 });

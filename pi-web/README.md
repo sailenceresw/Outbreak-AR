@@ -27,7 +27,9 @@ The names in these pictures are made up, and the room is a stand-in for a phone 
 - Three times a night somebody knocks. The living knock three times and you can see their breath. The dead miscount, or stand there without breathing. Open, or stay silent.
 - After the third hour the lights go out and something listens. The way through is to take your hands off the screen.
 - If you fall, you walk through other players' games that night as one of the dead, with your Pi username and last words over your head.
+- After you fall, the story goes on from the other side. You walk the street as one of the dead, find three things from your life, keep out of the torches, and try to knock on your own door exactly three times. There are four endings.
 - An antidote brings a fallen player back and gives them the night again.
+- Rounds are limited: what is in your pocket, one box after each hour, and what you find outside. Out of rounds, the gun is still a hammer.
 
 ## What Pi is for
 
@@ -65,6 +67,7 @@ Node 22 or newer, with nothing to install. `npx --yes esbuild --version && node 
 | `public/js/world.js`, `gun.js`, `room.js`, `sound.js` | Street and sky, pistol and hands, camera mode, and sound made in code |
 | `public/voice/`, `said.js` | The story's voices and which line each one says |
 | `art/` | The Blender scripts that make everything in `public/models` |
+| `public/js/afterwards.js`, `public/js/undead.js` | The walk after you fall: its words and rules, and the scene |
 | `public/js/shop.js` | The shop's four shelves |
 | `public/js/net.js` | Pi sign-in, payments, adverts and sharing |
 | `server/app.js` | Every rule that matters: who you are, prices, delivery, streaks, cures |

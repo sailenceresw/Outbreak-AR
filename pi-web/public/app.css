@@ -71,6 +71,7 @@ body.home.inroom #title .under { box-shadow: 0 0 60px 40px rgba(8,5,4,.78); back
 #grenade.none { opacity: .35; }
 #reload { text-align: right; padding: 10px 0 0 26px; min-height: 58px; }
 #reload small { font-size: 17px; color: var(--bone); text-shadow: 0 1px 5px #000; }
+#reload.out small { color: var(--ember); }
 #rounds { display: flex; gap: 3px; justify-content: flex-end; }
 #rounds i { width: 5px; height: 21px; background: var(--bone); border-radius: 3px 3px 0 0; box-shadow: 0 0 4px #000; }
 #rounds i.spent { opacity: .22; }
@@ -237,3 +238,16 @@ body.opening #company { opacity: 1; pointer-events: auto; }
 @media (max-height: 620px) { .big { font-size: 54px; } #title .toll { margin-bottom: 8px; } }
 @media (prefers-reduced-motion: reduce) { #lens.knock { animation-duration: .01s; outline: 0; } }
 .page h1{font-size:40px;line-height:1.1;margin:18px 0 6px}
+
+/* after you fall */
+.mind { display: none; }
+body.undead .mind { display: flex; position: absolute; left: 0; bottom: 34px; }
+body.undead .mind b { background: #8fc4dc; transition: none; }
+body.undead .mind.low b { background: var(--ember); }
+body.undead #grenade, body.undead #reload, body.undead #score { display: none; }
+body.undead #blood { filter: opacity(.5); }
+body.undead #pause { margin-left: auto; }
+body.undead .health span { font-size: 20px; }
+#knocks { position: absolute; inset: 30% 0 auto; text-align: center; font: 600 120px/1 Oswald, sans-serif; opacity: 0; text-shadow: 0 0 40px #000; }
+#knocks.on { animation: knocked .9s ease-out both; }
+@keyframes knocked { 0% { opacity: 0; transform: scale(1.5); } 15% { opacity: 1; transform: none; } 100% { opacity: 0; } }

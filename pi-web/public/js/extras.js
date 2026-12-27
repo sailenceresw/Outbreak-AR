@@ -5,6 +5,7 @@ import { dice } from './rules.js';
 // ---------- supplies: after each hour but the last, take one of three ----------
 export const SUPPLIES = {
   dressing: { name: 'Field dressing', about: '40 health back', again: true, use: (kit) => { kit.heal += 40; } },
+  rounds: { name: 'Two boxes of rounds', about: 'You will run out. Everybody does', again: true, use: (kit) => { kit.boxes += 2; } },
   grenades: { name: 'Two grenades', about: 'For when they bunch up', again: true, use: (kit) => { kit.grenades += 2; } },
   boards: { name: 'Boards and nails', about: 'The door takes the next three bites for you', again: true, use: (kit) => { kit.boards += 3; } },
   magazine: { name: 'Long magazine', about: 'Half as many rounds again', use: (kit) => { kit.magazine = Math.ceil(kit.magazine * 1.5); } },
@@ -14,13 +15,16 @@ export const SUPPLIES = {
   nerve: { name: 'Steady nerve', about: 'Every headshot gives 3 health back', use: (kit) => { kit.mend = 3; } },
 };
 
-export const newKit = (rounds = 12) => ({ magazine: rounds, reload: 1, body: 1, pace: 1, mend: 0, boards: 0, heal: 0, grenades: 0, dark: false, early: false, taken: [] });
+export const newKit = (rounds = 12) => ({ magazine: rounds, reload: 1, body: 1, pace: 1, mend: 0, boards: 0, heal: 0, grenades: 0, boxes: 0, dark: false, early: false, taken: [] });
 
 // Everybody is shown the same finds in the same order; only what you already carry, or can't use, is passed over.
-export function finds(night, hour, taken, healthy) {
+// Somebody nearly out of rounds is always shown some.
+export function finds(night, hour, taken, healthy, low = false) {
   const roll = dice(night * 131 + hour * 17 + 5);
   const order = Object.keys(SUPPLIES).map((id) => [roll(), id]).sort((a, b) => a[0] - b[0]).map(([, id]) => id);
-  return order.filter((id) => (SUPPLIES[id].again || !taken.includes(id)) && !(id === 'dressing' && healthy)).slice(0, 3);
+  const three = order.filter((id) => (SUPPLIES[id].again || !taken.includes(id)) && !(id === 'dressing' && healthy)).slice(0, 3);
+  if (low && !three.includes('rounds')) three[0] = 'rounds';
+  return three;
 }
 export function take(kit, id) {
   SUPPLIES[id].use(kit);
@@ -115,8 +119,9 @@ export const KEEPSAKES = [
 export function searchResult(r, found, bring) {
   const left = KEEPSAKES.filter((k) => !found.includes(k.id));
   if (r < 0.26 && left.length) return { kind: 'keepsake', keepsake: left[Math.floor((r / 0.26) * left.length)] };
-  if (r < 0.46) return { kind: 'bandage' };
-  if (r < 0.55) return { kind: 'grenade' };
+  if (r < 0.38) return { kind: 'bandage' };
+  if (r < 0.52) return { kind: 'rounds' };
+  if (r < 0.58) return { kind: 'grenade' };
   if (r < 0.7 && bring) return { kind: 'boards' };
   return { kind: 'nothing' };
 }

@@ -17,17 +17,17 @@ export const KINDS = {
 
 // The guns. Each is better at something and worse at something else, and every one of them can be earned:
 // dawns is how many counted nights you have to survive. Pi only brings it sooner.
-// rounds, reload (seconds), gap (seconds between shots), head and body (hit points taken)
+// rounds in the gun, spare in your pocket, box found after each hour, reload (seconds), gap (seconds between shots), head and body (hit points taken)
 export const GUNS = {
-  pistol: { name: 'PT-9M pistol', about: 'Quick, honest, and it was in the drawer.', dawns: 0, rounds: 12, reload: 1.15, gap: 0.15, head: 3, body: 1 },
-  revolver: { name: 'Magnum revolver', about: 'One in the chest is enough for most of them. Six rounds, slow to fill.', dawns: 2, rounds: 6, reload: 1.7, gap: 0.5, head: 5, body: 3 },
+  pistol: { name: 'PT-9M pistol', about: 'Quick, honest, and it was in the drawer.', dawns: 0, rounds: 12, spare: 24, box: 14, reload: 1.15, gap: 0.15, head: 3, body: 1 },
+  revolver: { name: 'Magnum revolver', about: 'One in the chest is enough for most of them. Six rounds, slow to fill.', dawns: 2, rounds: 6, spare: 18, box: 9, reload: 1.7, gap: 0.5, head: 5, body: 3 },
   // pellets: everything inside the cone is hit, weaker the further away it stands
-  shotgun: { name: 'Pump shotgun', about: 'Clears the porch. Useless past the gate.', dawns: 4, rounds: 5, reload: 1.9, gap: 0.8, head: 4, body: 3, cone: 0.13, reach: 9 },
+  shotgun: { name: 'Pump shotgun', about: 'Clears the porch. Useless past the gate.', dawns: 4, rounds: 5, spare: 26, box: 16, reload: 1.9, gap: 0.8, head: 4, body: 3, cone: 0.13, reach: 9 },
   // burst: rounds let go by one tap
-  smg: { name: 'Vector SMG', about: 'Three rounds a tap. Good on runners, poor on heads.', dawns: 7, rounds: 30, reload: 1.6, gap: 0.3, head: 1.5, body: 0.8, burst: 3 },
+  smg: { name: 'Vector SMG', about: 'Three rounds a tap. Good on runners, poor on heads.', dawns: 7, rounds: 30, spare: 60, box: 36, reload: 1.6, gap: 0.3, head: 1.5, body: 0.8, burst: 3 },
   // through: how many it goes through; quiet: nobody outside hears it
-  crossbow: { name: 'Hunter’s crossbow', about: 'Silent, and it goes through two of them. One bolt at a time.', dawns: 10, rounds: 1, reload: 0.95, gap: 0.1, head: 8, body: 4, through: 2, quiet: true },
-  rifle: { name: 'Assault rifle', about: 'Two hard rounds a tap. Made for brutes. Slow to fill.', dawns: 14, rounds: 24, reload: 2.1, gap: 0.42, head: 3, body: 1.5, burst: 2 },
+  crossbow: { name: 'Hunter’s crossbow', about: 'Silent, and it goes through two of them. One bolt at a time.', dawns: 10, rounds: 1, spare: 20, box: 12, reload: 0.95, gap: 0.1, head: 8, body: 4, through: 2, quiet: true },
+  rifle: { name: 'Assault rifle', about: 'Two hard rounds a tap. Made for brutes. Slow to fill.', dawns: 14, rounds: 24, spare: 44, box: 24, reload: 2.1, gap: 0.42, head: 3, body: 1.5, burst: 2 },
 };
 
 // What Pi buys. kind says which shelf it stands on; gives lists what a bag holds.

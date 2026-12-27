@@ -32,6 +32,7 @@ const THINGS = {
   note: () => [block(0.16, 0.005, 0.21, paint('#e6dccb'))],
   diary: () => [block(0.17, 0.04, 0.23, paint('#5a1f18')), block(0.16, 0.03, 0.232, paint('#ddd2bd'), 0.001)],
   bandage: () => [block(0.22, 0.13, 0.16, paint('#d9d3c6')), block(0.1, 0.03, 0.162, paint('#a3221a')), block(0.03, 0.1, 0.162, paint('#a3221a'))],
+  rounds: () => [block(0.16, 0.09, 0.11, paint('#4a5138')), block(0.162, 0.025, 0.112, paint('#c9a24a', { metalness: 0.6 }), 0.02)],
   // heard, not seen
   sound: () => [],
   door: () => [],
@@ -397,17 +398,18 @@ export function createWalk({ scene, camera, view, hud, night }) {
         settle(z, 0);
       }
     }
-    const spots = LOOT.filter((p) => between(p, DOORSTEP) > 3).sort(() => Math.random() - 0.5).slice(0, calm ? 0 : 4);
+    const lying = (i) => ['bandage', 'rounds', 'grenade', 'rounds', 'rounds'][i % 5];
+    const spots = LOOT.filter((p) => between(p, DOORSTEP) > 3).sort(() => Math.random() - 0.5).slice(0, calm ? 0 : 5);
     spots.forEach((at, i) =>
       lay(
-        i % 2 ? 'grenade' : 'bandage',
+        lying(i),
         at,
         (item) => {
           lift(item);
           sound.take();
-          night.gain(i % 2 ? 'grenade' : 'bandage');
+          night.gain(lying(i));
         },
-        i % 2 ? 'Take the grenade' : 'Take the bandages',
+        { grenade: 'Take the grenade', rounds: 'Take the rounds', bandage: 'Take the bandages' }[lying(i)],
       ),
     );
     if (!calm) furnish();
