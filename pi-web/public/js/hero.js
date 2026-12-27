@@ -6,6 +6,7 @@ import { Body, bodyOf, loadCast, mesh } from './models.js';
 
 const clamp = (v, low, high) => Math.max(low, Math.min(high, v));
 const smooth = (k) => k * k * (3 - 2 * k);
+const mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
 const turnBy = (from, to) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const UP = V(0, 1, 0);
@@ -152,9 +153,21 @@ export class Hero {
     if (this.blow >= 0 && (this.blow += time / 0.55) >= 1) this.blow = -1;
     if (this.toss >= 0 && (this.toss += time / 0.6) >= 1) this.toss = -1;
 
-    // ---------- legs ----------
-    const up = aim ? 1 : 0, speed = walk?.speed > 0.15 ? walk.speed : 0;
-    this.up += (up - this.up) * ease(aim ? 13 : 5);
+    const speed = walk?.speed > 0.15 ? walk.speed : 0, step = { aim, pitch, walk, facing, reload, speed, ease };
+    const back = this.turnLegs(step);
+    this.playLegs(speed, back, step.lag);
+    this.turnWaist(step);
+    this.moveGun(step);
+    this.moveHands(step);
+    root.updateWorldMatrix(true, false);
+    for (const arm of [this.arms.L, this.arms.R]) this.reach(arm, ease(14), aim);
+    body.tick(time);
+  }
+
+  // which way the legs point; returns -1 when they walk backwards
+  turnLegs(step) {
+    const { aim, walk, facing, speed, ease } = step;
+    this.up += ((aim ? 1 : 0) - this.up) * ease(aim ? 13 : 5);
     if (aim) this.look += turnBy(this.look, aim.yaw) * ease(16);
     let wanted = aim ? aim.yaw - this.stance.blade : facing, back = 1;
     if (speed) {
@@ -172,23 +185,31 @@ export class Hero {
       this.legs += lag * ease(speed ? 11 : 7);
     }
     if (!aim) this.look += turnBy(this.look, speed ? this.legs : facing) * ease(6);
+    step.lag = lag;
+    return back;
+  }
+  playLegs(speed, back, lag) {
+    const { body } = this;
     const f = body.woman ? 'F' : '';
     if (speed > 1.9) body.play(`jog${f}`, { rate: (back * speed) / 3.4, fade: 0.2 });
     else if (speed) body.play(`stroll${f}`, { rate: (back * speed) / 1.5, fade: 0.22 });
     else if (this.turning && Math.abs(lag) > 0.35) body.play(`stroll${f}`, { rate: 0.9, fade: 0.15 });
     else body.play(`rest${f}`, { rate: 1 + this.up * 0.4, fade: 0.28 });
-
-    // ---------- waist and head ----------
+  }
+  turnWaist(step) {
+    const { body } = this, { pitch, speed, ease } = step;
     const across = turnBy(this.legs, this.look), waist = clamp(across - this.up * this.stance.blade, -1.25, 1.25) * (0.35 + 0.65 * this.up);
     this.twist += (waist - this.twist) * ease(12);
     const lean = this.up * 0.1 + (speed > 1.9 ? 0.06 : 0) + this.flinch * 0.32 - this.kick * 0.05 + (this.blow >= 0 ? Math.sin(this.blow * Math.PI) * 0.3 : 0);
     body.bend('spine', lean * 0.4, this.twist * 0.4, 0);
     body.bend('chest', lean * 0.6 - pitch * 0.25 * this.up, this.twist * 0.6, this.flinch * 0.16);
     body.bend('head', -lean * 0.8 - pitch * 0.4, clamp(across - this.twist, -1.1, 1.1), -this.up * (this.stance === STANCE.long ? 0.13 : 0.05));
-    root.rotation.y = this.legs;
-
-    // ---------- the gun ----------
-    const mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k), s = this.stance;
+    this.person.rotation.y = this.legs;
+    step.across = across;
+  }
+  // where the gun should be for what is being done with it, and how far into a reload that is
+  gunPose(reload) {
+    const s = this.stance;
     let pose = mix(s.ready, s.aim, this.up);
     const loads = reload >= 0 ? smooth(clamp(Math.min(reload, 1 - reload) / 0.13, 0, 1)) : 0;
     pose = mix(pose, s.load, loads);
@@ -196,9 +217,13 @@ export class Hero {
       const k = this.blow;
       pose = k < 0.4 ? mix(pose, s.lift, smooth(k / 0.4)) : k < 0.62 ? mix(s.lift, s.blow, smooth((k - 0.4) / 0.22)) : mix(s.blow, pose, smooth((k - 0.62) / 0.38));
     }
+    return [pose, loads];
+  }
+  moveGun(step) {
+    const { pitch, across, ease, reload } = step, [pose, loads] = this.gunPose(reload);
     // breathing, the bob of a run, and what the shot does to it
     const bob = V().copy(this.at('chest')).sub(this.chest), k2 = this.kick * this.kick;
-    const [right, high, fore, yaw, tilt, roll] = pose, point = this.up * (1 - loads), turned = this.twist + point * (across - this.twist);
+    const [right, high, fore, yaw, tilt, roll] = pose, s = this.stance, point = this.up * (1 - loads), turned = this.twist + point * (across - this.twist);
     const spot = V(-right, 0, fore - k2 * (s === STANCE.long ? 0.045 : 0.07)).applyAxisAngle(UP, turned);
     spot.y = this.shoulder + high + point * Math.tan(clamp(pitch, -0.7, 0.7)) * 0.42 + k2 * 0.02 - this.flinch * 0.08 + Math.sin(this.time * 1.7) * 0.004;
     spot.addScaledVector(bob, 0.9);
@@ -206,11 +231,34 @@ export class Hero {
     const settle = ease(this.blow >= 0 ? 40 : this.kick > 0.3 ? 30 : 15);
     this.now.at.lerp(spot, settle);
     this.now.turn.slerp(turn, settle);
+    step.turned = turned;
+  }
+  // the left hand while it reloads
+  loadingHand(reload, home, { on, ahead, above, aside }) {
+    const inwards = V().copy(aside).addScaledVector(ahead, 0.35).normalize();
+    const bolt = this.hold.bolt && on(this.hold.bolt);
+    const spots = {
+      home, feed: { at: on(this.hold.feed), way: inwards, palm: above.clone(), deep: 0.09, thick: 0.03 },
+      pocket: { at: V(0.2, this.hip + 0.02, 0.1).applyAxisAngle(UP, this.twist * 0.4), way: V(0.05, -0.92, 0.2).normalize(), palm: V(-1, 0, 0), deep: 0.08, thick: 0.02 },
+      bolt: bolt && { at: bolt, way: inwards, palm: above.clone().negate(), deep: 0.08, thick: 0.02 },
+      pulled: bolt && { at: bolt.clone().addScaledVector(ahead, -0.075), way: inwards, palm: above.clone().negate(), deep: 0.08, thick: 0.02 },
+    };
+    const [a, b, k] = this.loading(reload, spots);
+    return { at: a.at.clone().lerp(b.at, k), way: a.way.clone().lerp(b.way, k).normalize(), palm: a.palm.clone().lerp(b.palm, k).normalize(), deep: a.deep + (b.deep - a.deep) * k, thick: a.thick + (b.thick - a.thick) * k };
+  }
+  // and while it throws
+  throwingHand(home, turned) {
+    const k = this.toss, drawn = V(0.34, this.shoulder + 0.12, -0.2), gone = V(0.1, this.shoulder + 0.2, 0.58), low = V(0.16, this.shoulder - 0.3, 0.4);
+    const p = k < 0.42 ? home.at.clone().lerp(drawn, smooth(k / 0.42)) : k < 0.68 ? drawn.clone().lerp(gone, smooth((k - 0.42) / 0.26)) : gone.clone().lerp(low, smooth((k - 0.68) / 0.32));
+    p.applyAxisAngle(UP, turned);
+    return { at: p, way: V(0, k < 0.5 ? 0.9 : 0.35, k < 0.5 ? -0.3 : 0.9).normalize().applyAxisAngle(UP, turned), palm: V(-0.2, k < 0.5 ? 0.3 : -0.9, k < 0.5 ? 0.9 : 0.35).normalize().applyAxisAngle(UP, turned), deep: 0.05, thick: 0.02 };
+  }
+  moveHands(step) {
+    const { aim, speed, ease, reload } = step;
     const { at, turn: q } = this.now, ahead = V(0, 0, -1).applyQuaternion(q), above = V(0, 1, 0).applyQuaternion(q), aside = V(1, 0, 0).applyQuaternion(q);
     // from the middle of the handle to any other place on the gun
     const on = (p) => V().fromArray(p).sub(V().fromArray(this.hold.grip)).applyQuaternion(q).add(at);
-
-    // ---------- the hands ----------
+    const held = { on, ahead, above, aside, turned: step.turned };
     const { L, R } = this.arms;
     // a pistol hangs in one swinging hand while you run
     const swings = !this.hold.fore && speed > 1.9 && !aim && reload < 0 && this.blow < 0;
@@ -224,28 +272,8 @@ export class Hero {
       ? { at: on(this.hold.fore), way: V().addScaledVector(aside, 0.72).addScaledVector(ahead, 0.6).addScaledVector(above, 0.18).normalize(), palm: above.clone(), deep: 0.078, thick: 0.03 }
       : { at: at.clone().addScaledVector(above, -0.012).addScaledVector(ahead, 0.012), way: V().copy(ahead).addScaledVector(above, -0.3).addScaledVector(aside, 0.22).normalize(), palm: aside.clone(), deep: 0.082, thick: 0.05 };
     let left = home, grip = this.hold.fore ? CRADLE : FIST, weight = swings || (this.blow >= 0 && !this.hold.fore) ? 0 : 1;
-    if (reload >= 0) {
-      const inwards = V().copy(aside).addScaledVector(ahead, 0.35).normalize();
-      const bolt = this.hold.bolt && on(this.hold.bolt);
-      const spots = {
-        home, feed: { at: on(this.hold.feed), way: inwards, palm: above.clone(), deep: 0.09, thick: 0.03 },
-        pocket: { at: V(0.2, this.hip + 0.02, 0.1).applyAxisAngle(UP, this.twist * 0.4), way: V(0.05, -0.92, 0.2).normalize(), palm: V(-1, 0, 0), deep: 0.08, thick: 0.02 },
-        bolt: bolt && { at: bolt, way: inwards, palm: above.clone().negate(), deep: 0.08, thick: 0.02 },
-        pulled: bolt && { at: bolt.clone().addScaledVector(ahead, -0.075), way: inwards, palm: above.clone().negate(), deep: 0.08, thick: 0.02 },
-      };
-      const [a, b, k] = this.loading(reload, spots);
-      left = { at: a.at.clone().lerp(b.at, k), way: a.way.clone().lerp(b.way, k).normalize(), palm: a.palm.clone().lerp(b.palm, k).normalize(), deep: a.deep + (b.deep - a.deep) * k, thick: a.thick + (b.thick - a.thick) * k };
-      grip = FIST;
-      weight = 1;
-    }
-    if (this.toss >= 0) {
-      const k = this.toss, drawn = V(0.34, this.shoulder + 0.12, -0.2), gone = V(0.1, this.shoulder + 0.2, 0.58), low = V(0.16, this.shoulder - 0.3, 0.4);
-      const p = k < 0.42 ? home.at.clone().lerp(drawn, smooth(k / 0.42)) : k < 0.68 ? drawn.clone().lerp(gone, smooth((k - 0.42) / 0.26)) : gone.clone().lerp(low, smooth((k - 0.68) / 0.32));
-      p.applyAxisAngle(UP, turned);
-      left = { at: p, way: V(0, k < 0.5 ? 0.9 : 0.35, k < 0.5 ? -0.3 : 0.9).normalize().applyAxisAngle(UP, turned), palm: V(-0.2, k < 0.5 ? 0.3 : -0.9, k < 0.5 ? 0.9 : 0.35).normalize().applyAxisAngle(UP, turned), deep: 0.05, thick: 0.02 };
-      grip = k < 0.6 ? CRADLE : LOOSE;
-      weight = 1;
-    }
+    if (reload >= 0) [left, grip, weight] = [this.loadingHand(reload, home, held), FIST, 1];
+    if (this.toss >= 0) [left, grip, weight] = [this.throwingHand(home, held.turned), this.toss < 0.6 ? CRADLE : LOOSE, 1];
     if (this.bomb) {
       this.bomb.visible = this.toss >= 0 && this.toss < 0.6;
       this.hang(this.bomb, L, 0.085, 0.035);
@@ -256,10 +284,6 @@ export class Hero {
     L.wanted = weight ? grip : LOOSE;
     this.wrap(L, left.at, left.way, left.palm, left.deep, left.thick);
     this.weigh(L, weight, ease(weight ? 11 : 7));
-
-    root.updateWorldMatrix(true, false);
-    for (const arm of [L, R]) this.reach(arm, ease(14), aim);
-    body.tick(time);
   }
 
   // a bone's place as the body itself sees it
