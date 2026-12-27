@@ -97,7 +97,7 @@ A determined cheater can still send a believable result. The leaderboard has no 
 4. **Pi:** enter the address, validate the domain, connect the app wallet, choose a PiNet subdomain and set the logo. Privacy policy: `/privacy.html`. Terms: `/terms.html`.
 5. Open the app in Pi Browser, sign in, and buy one antidote on Testnet. The Pi console needs a user payment before Mainnet.
 
-Use a separate Vercel project and Supabase project for Testnet and Mainnet, so test payments never unlock real goods.
+Use a separate Vercel project for Testnet and Mainnet, and separate tables, so test payments never unlock real goods. Either give Mainnet its own Supabase project, or run `db/mainnet.sql` in the same one and set `DB_SCHEMA` to `mainnet` on the Mainnet site.
 
 ## Pi Next entry
 

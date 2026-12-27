@@ -1,7 +1,8 @@
 // Postgres through Supabase's own web API, so there is nothing to install. Tables are in db/schema.sql.
-export function supabaseStore({ url, key, fetch = globalThis.fetch }) {
+// schema: which set of tables, so that one database can hold a Testnet game and a Mainnet game apart
+export function supabaseStore({ url, key, schema = 'public', fetch = globalThis.fetch }) {
   async function ask(path, { method = 'GET', body, prefer, count } = {}) {
-    const headers = { apikey: key, 'content-type': 'application/json' };
+    const headers = { apikey: key, 'content-type': 'application/json', 'accept-profile': schema, 'content-profile': schema };
     // the older service_role keys are tokens and go in both headers
     if (key.startsWith('ey')) headers.authorization = `Bearer ${key}`;
     if (prefer || count) headers.prefer = [prefer, count && 'count=exact'].filter(Boolean).join(',');

@@ -34,7 +34,7 @@ export default (req, res) => {
   if (path === '/api/setup') return json(res, 200, { ready: !missing.length, missing, validationKey: Boolean(env.PI_VALIDATION_KEY) });
   if (missing.length) return json(res, 503, { error: 'Sign-in is not switched on yet. Practice nights work.' });
   handler ||= nodeHandler({
-    store: supabaseStore({ url: env.SUPABASE_URL.trim(), key: env.SUPABASE_SECRET_KEY.trim() }),
+    store: supabaseStore({ url: env.SUPABASE_URL.trim(), key: env.SUPABASE_SECRET_KEY.trim(), schema: env.DB_SCHEMA?.trim() || 'public' }),
     pi: piPlatform({ apiKey: env.PI_API_KEY.trim() }),
     secret: secret(),
     site: { url: site },

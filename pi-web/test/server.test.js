@@ -319,3 +319,12 @@ test('one more night counts once a night, for those still standing', async () =>
   await w.night(ben);
   assert.equal((await w.call('POST', 'again', {}, ben)).status, 402);
 });
+
+test('the Mainnet game asks for its own tables', async () => {
+  const { supabaseStore } = await import('../server/store-supabase.js');
+  const seen = [];
+  const fetch = async (url, { headers }) => { seen.push([headers['accept-profile'], headers['content-profile']]); return { ok: true, text: async () => '[]' }; };
+  await supabaseStore({ url: 'https://x', key: 'k', schema: 'mainnet', fetch }).getPlayer('ana');
+  await supabaseStore({ url: 'https://x', key: 'k', fetch }).getPlayer('ana');
+  assert.deepEqual(seen, [['mainnet', 'mainnet'], ['public', 'public']]);
+});
