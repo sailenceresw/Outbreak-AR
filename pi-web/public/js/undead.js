@@ -5,7 +5,7 @@ import { Body, LOOKS } from './models.js';
 import { FINISH } from './surface.js';
 import { createShoulder } from './shoulder.js';
 import { sound } from './sound.js';
-import { ARRIVE, clear, ground, isFree, reach, slide } from './town.js';
+import { ARRIVE, clear, ground, isFree, reach, slide, underfoot } from './town.js';
 import { ENDS, LEFT, NEED, bite, endOf, fade, newSelf, remember, said, sees, shot, slips } from './afterwards.js';
 
 const SPEED = 1.75,
@@ -319,7 +319,7 @@ export function createUndead({ scene, view, hud, world, night, stick }) {
       on.stride = (on.stride || 0) + fast;
       if (on.stride > 0.7) {
         on.stride = 0;
-        sound.step(push * 0.7, ground(me) === 0.12 ? 'wood' : ground(me) ? 'grass' : 'road');
+        sound.step(push * 0.7, underfoot(me));
       }
     } else if (!on.quiet && !on.stagger && on.gait !== 'stand') {
       on.gait = 'stand';

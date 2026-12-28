@@ -20,3 +20,13 @@ test('a hole lies on the surface, with air in front of it', () => {
     assert.ok(isFree({ x: hit.at.x + hit.face.x * 0.05, z: hit.at.z + hit.face.z * 0.05 }, 0.01), `direction ${i}`);
   }
 });
+
+test('the ground is as high as it was modelled, and walls are not ground', async () => {
+  const { layGround, ground, underfoot } = await import('../public/js/town.js');
+  const square = (y0, y1) => ({ position: [-2, y0, -6, 2, y1, -6, 2, y1, -4, -2, y0, -4], index: [0, 2, 1, 0, 3, 2] });
+  layGround([square(0, 0.2), { position: [-2, 0, -5, 2, 0, -5, 2, 3, -5], index: [0, 1, 2] }]);
+  assert.ok(Math.abs(ground({ x: 0, z: -5 }) - 0.1) < 0.01);
+  assert.ok(Math.abs(ground({ x: 1, z: -5.1 }) - 0.15) < 0.01);
+  assert.equal(ground({ x: 5, z: -10 }), 0, 'where nothing was modelled the old level holds');
+  assert.equal(underfoot({ x: 5, z: -10 }), 'road');
+});

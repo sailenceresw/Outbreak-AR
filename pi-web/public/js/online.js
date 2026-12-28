@@ -6,12 +6,16 @@ import { Hero } from './hero.js';
 import { Body, LOOKS, bodyOf, isLoaded, loadCast } from './models.js';
 import { createShoulder } from './shoulder.js';
 import { sound } from './sound.js';
-import { ARRIVE, LOOT, clear, ground, isFree, slide } from './town.js';
+import { FINISH } from './surface.js';
+import { ROOMS } from './rooms.js';
+import { ARRIVE, DOORS, LOOT, clear, enterRoom, ground, isFree, slide, underfoot } from './town.js';
 import { nearby, realtime } from './wire.js';
 
-const SPEED = { h: 2.7, z: 3 }, REACH = 1.7, AGAIN = 1, ROOMS = 8;
+const SPEED = { h: 2.7, z: 3 }, REACH = 1.7, AGAIN = 1, STREETS = 8;
 const HOME = [[0.4, -4.6], [2.6, -8.2], [-1.8, -8.6], [6.2, -7.6], [-5.6, -11.4], [1.2, -13]].map(([x, z]) => ({ x, z }));
-const PLACE = { arrive: ARRIVE, loot: LOOT, home: HOME, free: (p) => isFree(p, 0.3), slide: (p) => slide(p, 0.3), clear };
+const PLACE = { arrive: ARRIVE, loot: LOOT, home: HOME, free: (p) => isFree(p, 0.3), slide: (p) => slide(p, 0.3), clear, door: (r) => DOORS[r - 1] || HOME[0] };
+// nobody can sit a round out behind a door
+const GIVES = 18, GONE = 26, STEP = 1.3;
 const TOWN = ['town1', 'town2', 'town4'];
 // what a box holds goes by its number, so everybody sees the same
 const HOLDS = ['rounds', 'bandage', 'grenade'];
@@ -22,14 +26,18 @@ const smooth = (step, speed) => 1 - Math.exp(-step * speed);
 export function createOnline({ scene, hud, world, night, view, walk }) {
   const over = createShoulder(view);
   const beam = new THREE.PlaneGeometry(0.5, 1.7).translate(0, 0.85, 0);
-  const glow = new THREE.MeshBasicMaterial({ color: '#ff9a4d', transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending });
+  const glow = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+    vertexShader: 'varying vec2 at; void main(){ at = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
+    fragmentShader: `varying vec2 at; void main(){ float s = 1. - abs(at.x * 2. - 1.); gl_FragColor = vec4(vec3(1.,.6,.3) * s * s * pow(max(1. - at.y, 0.), 1.6) * .3, 1.);${FINISH} }`,
+  });
   const crate = new THREE.BoxGeometry(0.34, 0.2, 0.24), wood = new THREE.MeshStandardMaterial({ color: '#6d5236', roughness: 0.8 });
   let on = null;
 
   // ---------- finding a street ----------
   // The first room with a free place. Everybody in it is heard within a moment, because nobody stays silent for long
   async function connect({ live, room, only }) {
-    for (let n = 1; n <= (only ? 1 : ROOMS); n++) {
+    for (let n = 1; n <= (only ? 1 : STREETS); n++) {
       const seen = new Set();
       let state = null;
       const open = { room: only ? room : `${room}-${n}`, state: (now) => { state = now; if (on?.wire === wire) on.state = now; }, hear: (note) => { if (on?.arena) on.arena.hear(note); else if (Array.isArray(note?.m)) seen.add(note.m[0]); } };
@@ -155,7 +163,8 @@ export function createOnline({ scene, hud, world, night, view, walk }) {
     z.angle = Math.atan2(fig.at.x - me.x, -(fig.at.z - me.z));
   }
   function showAll(step) {
-    const all = on.arena.others(), there = new Set(all.map((one) => one.id));
+    // whoever is behind another door is out of sight
+    const all = on.arena.others().filter((one) => (one.r || 0) === on.arena.me.r), there = new Set(all.map((one) => one.id));
     for (const fig of [...on.figures.values()]) if (!there.has(fig.id)) unmake(fig);
     for (const one of all) {
       let fig = on.figures.get(one.id);
@@ -198,6 +207,7 @@ export function createOnline({ scene, hud, world, night, view, walk }) {
         on.crates.set(c.id, root);
       }
       root.children[1].rotation.y = Math.atan2(on.arena.me.x - c.x, on.arena.me.z - c.z);
+      root.visible = !on.arena.me.r;
       root.children[1].visible = on.arena.me.s === 'h';
     }
   }
@@ -212,7 +222,7 @@ export function createOnline({ scene, hud, world, night, view, walk }) {
       on.body = null;
     }
     on.stride = on.again = 0;
-    on.label = null;
+    offer(null);
     hud.act(null);
     if (side === 'z') {
       const mine = bodyOf(on.who, true);
@@ -239,7 +249,7 @@ export function createOnline({ scene, hud, world, night, view, walk }) {
       if (me.s === 'z') me.f += turned(Math.atan2(dx, dz) - me.f) * smooth(time, 9);
       if ((on.stride += fast) > 0.78) {
         on.stride = 0;
-        sound.step(push, ground(me) === 0.12 ? 'wood' : ground(me) ? 'grass' : 'road');
+        sound.step(push, underfoot(me));
       }
     }
     if (me.s === 'h') me.f = view.yaw + Math.PI;
@@ -258,26 +268,102 @@ export function createOnline({ scene, hud, world, night, view, walk }) {
     }
     reach(state.phase === 'play' && !me.down);
   }
+  // ---------- houses ----------
+  function lightDoors() {
+    on.doors = DOORS.map((door) => {
+      const light = new THREE.Mesh(beam, glow);
+      light.position.set(door.x, ground(door), door.z);
+      scene.add(light);
+      return light;
+    });
+  }
+  // through a door, to either side of it. go: whether the player went, or was taken back to the street
+  function pass(r, go = true) {
+    const { me } = on.arena, door = DOORS[(r || me.r || on.house) - 1];
+    if (on.find) scene.remove(on.find.root);
+    on.find = null;
+    on.house = me.r = r;
+    on.within = 0;
+    on.warned = false;
+    const plan = r ? ROOMS[door.room] : null;
+    enterRoom(plan);
+    night.inside(r ? door.room : null, r % 3 !== 2);
+    if (go) {
+      sound.door();
+      Object.assign(me, r ? { x: 0, z: plan.deep / 2 - 0.75 } : { x: door.x, z: door.z });
+      const yaw = r ? 0 : door.out + Math.PI;
+      Object.assign(view, { yaw, toYaw: yaw, pitch: -0.05, toPitch: -0.05 });
+    }
+    walk.me.y = ground(me) - 0.1;
+    for (const light of on.doors) light.visible = !r;
+    // one thing worth finding in every house, once a round for each player
+    if (!r || me.s !== 'h' || on.searched.has(r)) return;
+    const [, x, z] = plan.search[0], root = new THREE.Group(), box = new THREE.Mesh(crate, wood);
+    box.position.y = 0.1;
+    root.add(box, new THREE.Mesh(beam, glow));
+    const at = slide({ x, z }, 0.3);
+    root.position.set(at.x, 0, at.z);
+    scene.add(root);
+    on.find = { at, root, what: HOLDS[(r + on.arena.state.n) % HOLDS.length] };
+  }
+  function indoors(time) {
+    const { me } = on.arena;
+    if (!me.r) return;
+    if (on.find && between(on.find.at, me) < 0.95) {
+      scene.remove(on.find.root);
+      on.searched.add(me.r);
+      sound.take();
+      night.gain(on.find.what);
+      me.hp = night.health();
+      on.find = null;
+    }
+    if (me.s !== 'h') return;
+    on.within += time;
+    if (on.within > GIVES && !on.warned) {
+      on.warned = true;
+      sound.boards(0);
+      hud.line('', 'They heard you. The door is giving way.', 4);
+    }
+    if (on.within > GONE) pass(0);
+  }
+  // the door you stand at: which way it leads, or null
+  function doorway() {
+    const { me } = on.arena;
+    if (me.r) return between(me, { x: 0, z: ROOMS[DOORS[me.r - 1].room].deep / 2 - 0.3 }) < 1.1 ? 0 : null;
+    const i = DOORS.findIndex((door) => between(door, me) < STEP);
+    return i < 0 ? null : i + 1;
+  }
+  function offer(label, use) {
+    on.use = use;
+    if (label !== on.label) hud.act((on.label = label), () => on.use?.());
+  }
   // what is close enough to bite or to pick up, and where the arrow points
   function reach(able) {
-    const { me, state } = on.arena;
+    const { me, state } = on.arena, r = able ? doorway() : null, leads = r === null ? null : r ? 'Go in' : 'Go out';
+    const point = (name, at) => hud.way(name, between(at, me), Math.atan2(at.x - me.x, -(at.z - me.z)) + view.yaw);
+    const out = me.r && { x: 0, z: ROOMS[DOORS[me.r - 1].room].deep / 2 };
     if (me.s === 'h') {
-      const [box] = state.crates.map((c) => [between(c, me), c]).sort((a, b) => a[0] - b[0]);
-      if (box && able) hud.way('Supplies', box[0], Math.atan2(box[1].x - me.x, -(box[1].z - me.z)) + view.yaw);
+      const [box] = me.r ? [] : state.crates.map((c) => [between(c, me), c]).sort((a, b) => a[0] - b[0]);
+      if (able && out) point(on.find ? 'Something useful' : 'Way out', on.find?.at || out);
+      else if (able && box) point('Supplies', box[1]);
       else hud.way(null);
       if (able && box?.[0] < 0.95 && on.arena.take(box[1].id)) {
         sound.take();
         night.gain(HOLDS[box[1].id % HOLDS.length]);
         me.hp = night.health();
       }
-      return;
+      return void offer(leads, () => pass(r));
     }
-    const [prey] = on.arena.others().filter((one) => one.s === 'h').map((one) => [between(on.figures.get(one.id)?.at || one, me), one]).sort((a, b) => a[0] - b[0]);
-    if (prey && able) hud.way(prey[1].bot ? 'Somebody living' : prey[1].name, prey[0], Math.atan2(prey[1].x - me.x, -(prey[1].z - me.z)) + view.yaw);
+    // whoever hides in a house is looked for at its door
+    const [prey] = on.arena.others().filter((one) => one.s === 'h').map((one) => {
+      const here = (one.r || 0) === me.r, at = here ? on.figures.get(one.id)?.at || one : out || DOORS[one.r - 1];
+      return { one, here, at, away: between(at, me) };
+    }).sort((a, b) => b.here - a.here || a.away - b.away);
+    if (prey && able) point(prey.here ? (prey.one.bot ? 'Somebody living' : prey.one.name) : out ? 'Way out' : 'Somebody in a house', prey.at);
     else hud.way(null);
-    const label = able && prey?.[0] < REACH && clear(me, prey[1]) ? 'Bite' : null;
-    on.prey = label && prey[1];
-    if (label !== on.label) hud.act((on.label = label), bite);
+    on.prey = able && prey?.here && prey.away < REACH && clear(me, prey.at) ? prey.one : null;
+    if (on.prey) offer('Bite', bite);
+    else offer(leads, () => pass(r));
   }
   function bite() {
     const { me } = on.arena;
@@ -297,7 +383,7 @@ export function createOnline({ scene, hud, world, night, view, walk }) {
   const events = (told) => ({
     round() {
       on.points = 0;
-      on.dawned = false;
+      on.searched.clear();
       night.refill();
       Object.assign(view, { yaw: 0, toYaw: 0, pitch: -0.08, toPitch: -0.08 });
       become(on.arena.me.s);
@@ -335,7 +421,7 @@ export function createOnline({ scene, hud, world, night, view, walk }) {
       const { me } = on.arena, [heading, good, bad] = RESULTS[won], mine = won === me.s && (won === 'h' || me.side === 'z');
       if (won === 'h' && me.s === 'h') on.points += 50;
       hud.score(on.points);
-      hud.act(null);
+      offer(null);
       hud.line(heading, `${mine ? good : bad} ${on.points} points. The next round starts in a moment.`, 8);
       if (won === 'h') sound.cured();
       else sound.groan(0, 1);
@@ -347,7 +433,7 @@ export function createOnline({ scene, hud, world, night, view, walk }) {
 
   // me: { id, name, who, face, frame, side }. told: called after each round. Resolves with why it ended, or is stopped
   async function run({ live, room, only, me, told }) {
-    on = { now: 0, seen: Date.now(), figures: new Map(), crates: new Map(), arena: null, wire: null, who: me.who, points: 0, rounds: 0, best: 0, held: 0, again: 0, stride: 0, body: null, flash: 0 };
+    on = { now: 0, seen: Date.now(), figures: new Map(), crates: new Map(), arena: null, wire: null, who: me.who, points: 0, rounds: 0, best: 0, held: 0, again: 0, stride: 0, body: null, flash: 0, house: 0, within: 0, find: null, doors: [], searched: new Set() };
     hud.dark(true);
     hud.line('', only ? 'Opening your street.' : 'Looking for a street with people on it.', 9);
     await loadCast([bodyOf(me.who, true)]).catch(() => { /* another body does */ });
@@ -355,6 +441,7 @@ export function createOnline({ scene, hud, world, night, view, walk }) {
     if (problem) return { problem };
     on.arena = createArena({ me, place: PLACE, send: (note) => on?.wire?.send(note), on: events(told) });
     await night.until(() => on.arena.state.phase !== 'wait');
+    lightDoors();
     hud.dark(false);
     await night.until(() => on.state === 'lost');
     return { problem: 'The connection was lost. Check your signal and try again.', rounds: on.rounds, best: on.best };
@@ -365,7 +452,12 @@ export function createOnline({ scene, hud, world, night, view, walk }) {
     on.arena?.bye();
     on.wire?.close();
     for (const fig of [...on.figures.values()]) unmake(fig);
-    for (const root of on.crates.values()) scene.remove(root);
+    for (const root of [...on.crates.values(), ...on.doors]) scene.remove(root);
+    if (on.find) scene.remove(on.find.root);
+    if (on.house) {
+      enterRoom(null);
+      night.inside(null);
+    }
     if (on.body) {
       scene.remove(on.body.root);
       on.body.drop();
@@ -383,11 +475,17 @@ export function createOnline({ scene, hud, world, night, view, walk }) {
       on.seen = real;
       if (slept) on.arena.woke();
       on.now += time;
+      // the computer's players are always out in the street, wherever this phone's own player is
+      if (on.house) enterRoom(null);
       on.arena.tick(time);
+      if (on.house && !on.arena.me.r) pass(0, false);
+      else if (on.house) enterRoom(ROOMS[DOORS[on.house - 1].room]);
       const { state, me, count } = on.arena;
       if (state.phase === 'wait') return;
       step(time);
+      indoors(time);
       showAll(time);
+      for (const light of on.doors) light.rotation.y = Math.atan2(me.x - light.position.x, me.z - light.position.z);
       showCrates();
       if (on.flash && on.now > on.flash) hud.turned(Boolean((on.flash = 0)));
       hud.match({ left: state.phase === 'play' ? state.left : null, living: count('h'), dead: count('z'), side: me.s });

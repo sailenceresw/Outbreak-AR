@@ -105,7 +105,44 @@ export const isFree = (p, r = 0.3) => {
   return Math.hypot(q.x - p.x, q.z - p.z) < 0.01;
 };
 export const indoors = (p) => Boolean(indoorsNow) || (p.z > -0.8 && p.z < 5.6 && Math.abs(Math.abs(p.x) - 10.5) < 3.1);
-export const ground = (p) => (indoorsNow ? 0 : indoors(p) ? 0.12 : p.z < -7.4 && p.z > -14.6 ? 0 : 0.1);
+// how high the ground is, as it was modelled: a net of heights filled in once the street has arrived. Without it (in the
+// tests, and before it has loaded) the road is level and everything beside it stands a step higher
+const NET = { x: -26, z: -24, size: 0.2, wide: 261, deep: 181, high: null };
+const paved = (p) => p.z < -7.4 && p.z > -14.6;
+export function layGround(parts) {
+  const high = new Float32Array(NET.wide * NET.deep).fill(-1);
+  for (const { position, index } of parts) {
+    const at = (i, k) => position[index[i] * 3 + k];
+    for (let i = 0; i < index.length; i += 3) {
+      const [ax, ay, az, bx, by, bz, cx, cy, cz] = [0, 1, 2].flatMap((v) => [at(i + v, 0), at(i + v, 1), at(i + v, 2)]);
+      const area = (bx - ax) * (cz - az) - (cx - ax) * (bz - az), flat = Math.abs(area) / Math.hypot((by - ay) * (cz - az) - (bz - az) * (cy - ay), area, (bx - ax) * (cy - ay) - (by - ay) * (cx - ax));
+      // walls and roofs are not ground
+      if (Math.max(ay, by, cy) > 0.4 || !(flat > 0.8)) continue;
+      const cell = (v, from) => (v - from) / NET.size;
+      for (let z = Math.max(0, Math.ceil(cell(Math.min(az, bz, cz), NET.z))); z <= Math.min(NET.deep - 1, cell(Math.max(az, bz, cz), NET.z)); z++) for (let x = Math.max(0, Math.ceil(cell(Math.min(ax, bx, cx), NET.x))); x <= Math.min(NET.wide - 1, cell(Math.max(ax, bx, cx), NET.x)); x++) {
+        const px = NET.x + x * NET.size, pz = NET.z + z * NET.size;
+        const b = ((px - ax) * (cz - az) - (cx - ax) * (pz - az)) / area, c = ((bx - ax) * (pz - az) - (px - ax) * (bz - az)) / area;
+        if (b < -1e-6 || c < -1e-6 || b + c > 1 + 1e-6) continue;
+        const n = z * NET.wide + x, y = ay + (by - ay) * b + (cy - ay) * c;
+        if (y > high[n]) high[n] = y;
+      }
+    }
+  }
+  NET.high = high;
+}
+export const ground = (p) => {
+  if (indoorsNow) return 0;
+  if (indoors(p)) return 0.12;
+  const level = paved(p) ? 0 : 0.1;
+  if (!NET.high) return level;
+  const fx = (p.x - NET.x) / NET.size, fz = (p.z - NET.z) / NET.size, x = Math.floor(fx), z = Math.floor(fz);
+  if (x < 0 || z < 0 || x >= NET.wide - 1 || z >= NET.deep - 1) return level;
+  const n = z * NET.wide + x, h = NET.high, kx = fx - x, kz = fz - z;
+  const [a, b, c, d] = [h[n], h[n + 1], h[n + NET.wide], h[n + NET.wide + 1]];
+  return Math.min(a, b, c, d) < 0 ? level : (a * (1 - kx) + b * kx) * (1 - kz) + (c * (1 - kx) + d * kx) * kz;
+};
+// what a step sounds like
+export const underfoot = (p) => (indoors(p) ? 'wood' : paved(p) ? 'road' : 'grass');
 
 // where the dead come from, and where small useful things lie
 export const ARRIVE = [[-21.5, -13.8], [-16.6, -7], [-5.5, 7], [5.5, 7], [13.2, -18.6], [3, -18.4], [-3, -17.8], [21.8, -13.6], [-9.5, -17.4], [15.4, -1.2], [-15.6, -1.4], [21.5, -2.5]].map(([x, z]) => ({ x, z }));

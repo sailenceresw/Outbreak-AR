@@ -19,7 +19,7 @@ export function company(living, dead) {
 export function createArena({ me: mine, place, send, random = Math.random, on = {} }) {
   let clock = 0, host = null, heard = 0, spoke = -9, told = -9, still = '', lone = 0;
   const peers = new Map();
-  const me = { ...mine, x: 0, z: 0, f: 0, p: 0, s: mine.side, hp: 100, down: 0, n: 0 };
+  const me = { ...mine, x: 0, z: 0, f: 0, p: 0, s: mine.side, hp: 100, down: 0, n: 0, r: 0 };
   const state = { n: 0, left: 0, phase: 'wait', won: null, bots: [], crates: [], next: 1 };
   const pick = (list) => list[Math.floor(random() * list.length)];
   const hosting = () => host === me.id;
@@ -34,7 +34,7 @@ export function createArena({ me: mine, place, send, random = Math.random, on = 
     const from = one.s === 'h' ? place.home : place.arrive, foes = everyone().filter((o) => o !== one && o.s !== one.s && o.hp > 0);
     const far = [...from].sort(() => random() - 0.5).sort((a, b) => Math.min(20, ...foes.map((o) => between(o, b))) - Math.min(20, ...foes.map((o) => between(o, a))));
     const at = far[Math.floor(random() * Math.min(3, far.length))];
-    Object.assign(one, { x: at.x + random() - 0.5, z: at.z + random() - 0.5, f: random() * 6, p: 0, hp: one.s === 'h' ? 100 : HITS, down: 0 });
+    Object.assign(one, { r: 0, x: at.x + random() - 0.5, z: at.z + random() - 0.5, f: random() * 6, p: 0, hp: one.s === 'h' ? 100 : HITS, down: 0 });
     place.slide(one);
   }
 
@@ -79,7 +79,7 @@ export function createArena({ me: mine, place, send, random = Math.random, on = 
     place.slide(bot);
     bot.p = speed;
   }
-  const nearest = (bot, side) => everyone().filter((one) => one.s === side && one !== bot && alive(one) && one.hp > 0).map((one) => [between(one, bot), one]).sort((a, b) => a[0] - b[0])[0] || [99, null];
+  const nearest = (bot, side) => everyone().filter((one) => one.s === side && one !== bot && !one.r && alive(one) && one.hp > 0).map((one) => [between(one, bot), one]).sort((a, b) => a[0] - b[0])[0] || [99, null];
   function stroll(bot, speed, step) {
     if (!bot.goal || between(bot, bot.goal) < 0.8 || clock > bot.bored) {
       bot.goal = pick([...place.loot, ...place.home]);
@@ -156,17 +156,19 @@ export function createArena({ me: mine, place, send, random = Math.random, on = 
     spoke = -9;
   }
   // what somebody carried stays where they fell, for anybody living
-  function leave({ x, z }) {
+  function leave(one) {
+    // in a house, it lies at the door
+    const { x, z } = one.r ? place.door(one.r) : one;
     if (hosting()) state.crates.push({ id: state.next++, x: tidy(x), z: tidy(z), dropped: true });
     else send({ t: 'drop', x: tidy(x), z: tidy(z), i: me.id });
   }
 
   // ---------- talking ----------
   // n counts shots or bites, so the others see and hear them without a note for each
-  const pack = (one) => [one.id, one.s, tidy(one.x), tidy(one.z), tidy(one.f), tidy(one.p), tidy(one.hp), one.down ? 1 : 0, one.n % 1000];
+  const pack = (one) => [one.id, one.s, tidy(one.x), tidy(one.z), tidy(one.f), tidy(one.p), tidy(one.hp), one.down ? 1 : 0, one.n % 1000, one.r || 0];
   function unpack(list) {
-    const [id, s, x, z, f, p, hp, down, n] = list;
-    return { id: words(id, 24), s: s === 'z' ? 'z' : 'h', x: number(x, -30, 30), z: number(z, -30, 15), f: number(f, -7, 7), p: number(p, 0, 4), hp: number(hp, 0, 100), down: down ? clock + 99 : 0, n: number(n, 0, 999) };
+    const [id, s, x, z, f, p, hp, down, n, r] = list;
+    return { id: words(id, 24), s: s === 'z' ? 'z' : 'h', x: number(x, -30, 30), z: number(z, -30, 15), f: number(f, -7, 7), p: number(p, 0, 4), hp: number(hp, 0, 100), down: down ? clock + 99 : 0, n: number(n, 0, 999), r: Math.floor(number(r, 0, 20)) };
   }
   function speak() {
     const now = JSON.stringify(pack(me)), idle = now === still && !hosting();
@@ -188,7 +190,7 @@ export function createArena({ me: mine, place, send, random = Math.random, on = 
     if (note.t === 'hit') {
       const from = everyone().find((one) => one.id === note.i), amount = number(note.d, 0, 40);
       if (!from || !amount) return;
-      if (note.to === me.id) return from.s !== me.s && between(from, me) < 32 ? suffer(amount, from.id) : undefined;
+      if (note.to === me.id) return from.s !== me.s && (from.r || 0) === me.r && between(from, me) < 32 ? suffer(amount, from.id) : undefined;
       const bot = hosting() && state.bots.find((one) => one.id === note.to);
       if (bot && bot.s !== from.s) wound(bot, amount, from.id);
       return;
@@ -216,7 +218,7 @@ export function createArena({ me: mine, place, send, random = Math.random, on = 
     heard = clock;
     const was = state.n, before = state.phase, old = new Map(state.bots.map((bot) => [bot.id, bot]));
     Object.assign(state, { n: number(h.n, 0, 1e6), left: number(h.l, -5, ROUND), phase: h.p === 'rest' ? 'rest' : 'play', won: h.w === 'z' ? 'z' : h.w === 'h' ? 'h' : null });
-    state.bots = (Array.isArray(h.b) ? h.b : []).slice(0, 8).filter(Array.isArray).map((list) => ({ goal: null, bored: 0, bite: 0, ...old.get(list[0]), ...unpack(list), bot: true, look: number(list[9], 0, 99) }));
+    state.bots = (Array.isArray(h.b) ? h.b : []).slice(0, 8).filter(Array.isArray).map((list) => ({ goal: null, bored: 0, bite: 0, ...old.get(list[0]), ...unpack(list), bot: true, look: number(list[10], 0, 99) }));
     state.crates = (Array.isArray(h.c) ? h.c : []).slice(0, 14).filter(Array.isArray).map(([cid, x, z, dropped]) => ({ id: number(cid, 0, 1e9), x: number(x, -30, 30), z: number(z, -30, 15), dropped: Boolean(dropped) }));
     state.next = Math.max(state.next, ...state.crates.map((c) => c.id + 1), ...state.bots.map((bot) => Number(bot.id.slice(1)) + 1 || 1));
     if (state.n !== was) fresh();

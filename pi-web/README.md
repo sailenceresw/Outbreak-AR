@@ -36,7 +36,7 @@ The names in these pictures are made up, and the room is a stand-in for a phone 
 - An antidote brings a fallen player back and gives them the night again.
 - You choose who you are: the neighbour, a gardener, a woodcutter, a builder, a paramedic, a riot officer or a firefighter. Each is better at one thing and worse at another. You play in third person, on the porch, the street, inside the houses and in camera mode, and a switch on screen goes to first person. At dawn the camera turns to your survivor. If you fall, other players meet you as that person, turned.
 - Up to twelve friends guard your street. You see how each other's night went and can bring each other back, and a newcomer's first counted night earns both an antidote.
-- Play with others online: up to four people share a street, as the living or the dead, for rounds of two and a half minutes. Bitten players turn and hunt for the other side. The computer plays whoever is missing. Meet anybody, or only the friends who guard your street.
+- Play with others online: up to four people share a street, as the living or the dead, for rounds of two and a half minutes. Bitten players turn and hunt for the other side. The computer plays whoever is missing. The seven houses open here too, each with something worth finding, but nobody can hide in one for long. Meet anybody, or only the friends who guard your street.
 - Sheru, a dog, walks the street with you, warns you, and once each hour pulls one of the dead off your porch.
 - Rounds are limited: what is in your pocket, one box after each hour, and what you find outside. Out of rounds, the gun is still a hammer.
 
@@ -115,7 +115,7 @@ A determined cheater can still send a believable result. The leaderboard has no 
 | `PINET_URL` | Optional. The game's PiNet address, used in invitations so they also open outside Pi Browser |
 | `SITE_URL` | Optional. Without it the server uses the address Vercel gives the project |
 
-`/api/setup` lists the names of any settings still missing. `vercel.json` calls `/api/remind` once a day for the streak reminder.
+`/api/setup` lists the names of any settings still missing, and says whether Pi accepts `PI_API_KEY`. `vercel.json` calls `/api/remind` once a day for the streak reminder.
 
 4. **Pi:** enter the address, validate the domain, connect the app wallet, choose a PiNet subdomain and set the logo. Privacy policy: `/privacy.html`. Terms: `/terms.html`.
 5. Open the app in Pi Browser, sign in, and buy one antidote on Testnet. The Pi console needs a user payment before Mainnet.

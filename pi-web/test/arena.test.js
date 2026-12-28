@@ -5,7 +5,7 @@ import { realtime } from '../public/js/wire.js';
 import { ARRIVE, LOOT, clear, isFree, slide } from '../public/js/town.js';
 import { dice } from '../public/js/rules.js';
 
-const place = { arrive: ARRIVE, loot: LOOT, home: [{ x: 0, z: -4.6 }, { x: 3, z: -6 }, { x: -3, z: -6 }], free: (p) => isFree(p, 0.3), slide: (p) => slide(p, 0.3), clear };
+const place = { arrive: ARRIVE, loot: LOOT, home: [{ x: 0, z: -4.6 }, { x: 3, z: -6 }, { x: -3, z: -6 }], free: (p) => isFree(p, 0.3), slide: (p) => slide(p, 0.3), clear, door: () => ({ x: 1, z: -18 }) };
 
 // several phones on one street, with every note delivered at once
 function street(seed = 5) {
@@ -94,6 +94,23 @@ test('friends cannot hurt each other, and forged notes do nothing', () => {
   for (const rubbish of [null, 7, {}, { t: 'm' }, { t: 'm', m: [] }, { t: 'm', m: ['x', 'h', NaN, 'q'], h: { b: 'no', c: [1] }, a: ['<b>x</b>'] }]) bo.hear(rubbish);
   assert.ok(bo.others().every((o) => Number.isFinite(o.x) && !/[<>]/.test(o.name || '')));
   void ana;
+});
+
+test('behind a door nobody outside can reach you', () => {
+  const s = street(), ana = s.join('ana', 'h');
+  s.run(4);
+  const ben = s.join('ben', 'z');
+  s.run(1);
+  ana.me.r = 2;
+  s.run(1);
+  const { hp } = ana.me;
+  ben.strike('ana', 34);
+  s.run(12);
+  assert.equal(ana.me.hp, hp);
+  ben.me.r = 2;
+  s.run(1);
+  ben.strike('ana', 34);
+  assert.equal(ana.me.hp, hp - 34);
 });
 
 test('when the host leaves, the next one carries the round on', () => {

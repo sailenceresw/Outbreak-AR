@@ -4,7 +4,7 @@ import { FINISH } from './surface.js';
 import * as THREE from 'three';
 import { Body } from './models.js';
 import { sound } from './sound.js';
-import { ARRIVE, DOORS, LOOT, OUTSIDE, clear, enterRoom, ground, indoors, isFree, reach, slide } from './town.js';
+import { ARRIVE, DOORS, LOOT, OUTSIDE, clear, enterRoom, ground, indoors, isFree, reach, slide, underfoot } from './town.js';
 import { ROOMS } from './rooms.js';
 import { searchResult } from './extras.js';
 import { canCall } from './film.js';
@@ -334,7 +334,7 @@ export function createWalk({ scene, camera, view, hud, night }) {
       stride += fast;
       if (stride > 0.78) {
         stride = 0;
-        sound.step(push, ground(me) === 0.12 ? 'wood' : ground(me) ? 'grass' : 'road');
+        sound.step(push, underfoot(me));
       }
     }
     me.y += (ground(me) - 0.1 - me.y) * Math.min(1, time * 9);

@@ -161,7 +161,7 @@ const load = (who) => once(`who:${who}`, async () => {
   const [{ geometry, heading }, map, normalMap] = await Promise.all([mesh(body), picture(c.skin || who), c.plain ? null : picture(`${body}-n`, { data: true })]);
   const material = weathered(new THREE.MeshStandardMaterial({ map, normalMap, roughness: c.later && !c.skin ? 0.86 : 0.7, metalness: 0, alphaTest: 0.42, ...(c.plain && { bumpMap: map, bumpScale: 1.6 }), color: c.shade || '#ffffff', side: THREE.DoubleSide }), !c.later || c.skin ? 'skin' : c.hair ? 'haired' : 'living');
   const top = heading.low[1] + heading.size[1];
-  ready[who] = { ...c, geometry, heading, material, scale: c.tall / top, aligned: {} };
+  ready[who] = { ...c, name: who, lifts: {}, geometry, heading, material, scale: c.tall / top, aligned: {} };
 });
 export const loadCast = (names) => Promise.all([loadMotion(), ...names.map(load)]);
 // the bought and earned guns wait until somebody carries one
@@ -184,6 +184,43 @@ function align(model, clip) {
     v1.fromArray(rest[names.indexOf(next)]).sub(v2.fromArray(rest[names.indexOf(parent)])).normalize();
     return new THREE.Quaternion().setFromUnitVectors(v1, v2.fromArray(aim).normalize());
   }));
+}
+
+// A clip was recorded by somebody with other legs, so in places the soles would go through the ground. How far, for every
+// moment of a clip, is measured once for each body, and then the body is lifted by just that much
+const STEPS = 32;
+function soles(model) {
+  if (model.soles) return model.soles;
+  const { rest, names } = model.heading, { position, skinIndex, skinWeight } = model.geometry.attributes, found = [];
+  const low = Math.min(...['footL', 'footR'].map((n) => rest[names.indexOf(n)][1])) * 0.62;
+  for (let i = 0; i < position.count; i++) if (position.getY(i) < low) {
+    let best = 0;
+    for (let k = 1; k < 4; k++) if (skinWeight.getComponent(i, k) > skinWeight.getComponent(i, best)) best = k;
+    const bone = skinIndex.getComponent(i, best);
+    found.push([bone, new THREE.Vector3().fromBufferAttribute(position, i).sub(v1.fromArray(rest[bone]))]);
+  }
+  // some sixty points are enough to find the lowest
+  return (model.soles = found.filter((_, i) => i % Math.ceil(found.length / 60) === 0));
+}
+function lifts(model, name) {
+  if (model.lifts[name] || model.measuring) return;
+  model.measuring = true;
+  const list = new Float32Array(STEPS + 1), body = new Body(model.name), points = soles(model), at = new THREE.Vector3();
+  const { frames } = motion.clips[name], long = (frames - 1) / motion.rate;
+  body.root.scale.setScalar(1);
+  body.play(name);
+  for (let i = 0; i <= STEPS; i++) {
+    body.time = (i / STEPS) * long * 0.9999;
+    body.tick(0);
+    body.root.updateMatrixWorld(true);
+    let low = 0;
+    for (const [bone, p] of points) low = Math.min(low, body.bones[bone].localToWorld(at.copy(p)).y);
+    // somebody lying down has their feet anywhere
+    list[i] = Math.min(0.09, -low);
+  }
+  body.drop();
+  model.measuring = false;
+  model.lifts[name] = list;
 }
 
 export class Body {
@@ -222,6 +259,7 @@ export class Body {
     this.oldHip = new THREE.Vector3();
     this.blend = 1;
     this.jaw = 0;
+    this.lift = 0;
     this.extra = {};
     // bones told exactly which way to point, whatever the clip says
     this.hold = null;
@@ -237,6 +275,7 @@ export class Body {
     this.blend = this.clip ? 0 : 1;
     this.fade = fade;
     this.clip = clip;
+    lifts(this.model, clip);
     this.rate = rate;
     this.time = from;
   }
@@ -256,7 +295,13 @@ export class Body {
     for (let i = 0; i < 3; i++) v1.setComponent(i, ((data[a + count * 4 + i] * (1 - k) + data[b + count * 4 + i] * k) / 8192) * hip);
     this.hipAt.copy(v1);
     if (mix < 1) this.hipAt.lerpVectors(this.oldHip, v1, mix);
+    const curve = this.model.lifts[this.clip];
+    if (curve) {
+      const s = ((clip.loop ? f : Math.min(f, last)) / last) * STEPS, i = Math.min(STEPS - 1, Math.floor(s));
+      this.lift += (curve[i] + (curve[i + 1] - curve[i]) * (s - i) - this.lift) * (step ? Math.min(1, step * 22) : 1);
+    }
     this.hips.position.copy(this.hipAt);
+    this.hips.position.y += this.lift;
     for (let i = 0; i < count; i++) {
       const q = this.turns[i];
       q1.fromArray(data, a + i * 4);

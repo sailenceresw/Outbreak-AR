@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { dice } from './rules.js';
 import { picture, place } from './models.js';
 import { ROOMS } from './rooms.js';
+import { layGround } from './town.js';
 import { FINISH, clock, reflections, weathered, wetness } from './surface.js';
 
 const SKIES = {
@@ -47,7 +48,9 @@ export async function buildWorld(scene, renderer) {
     into.add(m);
   }));
   const made = {};
-  await build(await place('street'));
+  const street = await place('street');
+  layGround(street.filter(({ name }) => ['asphalt', 'grass', 'stone'].includes(name)).map(({ geometry }) => ({ position: geometry.attributes.position.array, index: geometry.index.array })));
+  await build(street);
   // rust eats the wreck's paint
   rust.map = await picture('s-metal', { repeat: true });
   const { bulb: bulbGlow, blink: blinkers } = glow;

@@ -794,6 +794,17 @@ function toggle(label, on, change) {
   });
   return b;
 }
+// how the picture is drawn. A phone that saves battery is held to 30 pictures a second, whatever is chosen
+const QUALITY = { auto: 'Automatic', best: 'Sharpest', light: 'Smoothest' };
+const qualityNow = () => (Object.hasOwn(QUALITY, remembered.get('quality') ?? '') ? remembered.get('quality') : 'auto');
+function qualityChoice() {
+  const buttons = Object.entries(QUALITY).map(([id, label]) => el('button', { 'aria-pressed': id === qualityNow(), onclick: () => {
+    remembered.set('quality', id);
+    stage.quality(id);
+    buttons.forEach((b, i) => b.setAttribute('aria-pressed', Object.keys(QUALITY)[i] === id));
+  } }, label));
+  return el('div', {}, el('p', { style: 'margin:12px 0 7px;font-size:21px' }, 'Picture'), el('div', { className: 'where' }, buttons));
+}
 const soundSwitch = () => toggle('Sound', remembered.get('muted') !== '1', (on) => { remembered.set('muted', on ? '0' : '1'); sound.mute(!on); });
 
 function showMore() {
@@ -804,6 +815,8 @@ function showMore() {
     el('p', {}, 'People knock. The living always knock three times, and you can see their breath in the cold. The dead miscount, or stand there without breathing. After three o\'clock the lights go out and something listens for you. Take your hands off the screen.'),
     el('p', {}, 'One night counts each day. Fall, and you walk through other players\' games as one of the dead until somebody spends an antidote on you. Every third night you survive in a row earns you one.'),
     el('h2', { style: 'margin-top:14px' }, 'Settings'),
+    qualityChoice(),
+    el('p', { className: 'quiet' }, 'If the game looks rough or moves badly, turn off Low Power Mode on your phone.'),
     soundSwitch(),
     tonight.me && toggle('Show my Pi name to other players', !tonight.me.hidden, async (on, b) => {
       const a = await attempt(b, () => net.settings({ hidden: !on }));
@@ -838,7 +851,7 @@ function pause() {
   }
   stage.pause(true);
   const go = () => { closeSheet(); stage.pause(false); };
-  sheet(el('h2', { className: 'paused' }, 'Paused'), el('p', {}, 'The dead are waiting.'), soundSwitch(),
+  sheet(el('h2', { className: 'paused' }, 'Paused'), el('p', {}, 'The dead are waiting.'), qualityChoice(), soundSwitch(),
     foot(el('button', { className: 'slab', onclick: go }, 'Carry on'),
       el('button', { className: 'slab dim', onclick: () => { go(); stage.leave(); } }, 'Leave the night', tonight.me && el('small', {}, 'You have three starts a night'))));
 }
@@ -881,6 +894,7 @@ async function open() {
   }
   window.outbreak = { stage };
   stage.torch(torchNow());
+  stage.quality(qualityNow());
   stage.prepare().catch(() => { /* asked for again when the night starts */ });
   let problem = null;
   try {

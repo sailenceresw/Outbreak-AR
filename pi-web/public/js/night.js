@@ -43,23 +43,26 @@ class Stopped extends Error {}
 
 const clamp = (v, low, high) => Math.max(low, Math.min(high, v));
 
-// how much each phone is asked to draw, best first; one that really can't keep up is moved down
+// how much each phone is asked to draw, best first. The costly extras go before the sharpness does, and the glow, the
+// film colour and smooth edges stay to the end: only the last step, for a phone that would hardly move, gives those up
 const LEVELS = [
-  { ratio: 2, samples: 4, moon: true, shadow: true, deep: true, bits: 1 },
-  { ratio: 1.6, samples: 4, moon: true, shadow: true, deep: true, bits: 1 },
-  { ratio: 1.35, samples: 2, moon: true, shadow: true, deep: true, bits: 0.7 },
-  { ratio: 1.15, samples: 2, moon: false, shadow: true, deep: false, bits: 0.5 },
-  { ratio: 1, samples: 0, moon: false, shadow: false, deep: false, bits: 0.35 },
+  { ratio: 2, samples: 4, moon: true, shadow: true, deep: true, fine: true, bits: 1 },
+  { ratio: 1.75, samples: 4, moon: true, shadow: true, deep: true, fine: true, bits: 1 },
+  { ratio: 1.75, samples: 2, moon: true, shadow: true, deep: false, fine: true, bits: 0.8 },
+  { ratio: 1.5, samples: 2, moon: true, shadow: true, deep: false, fine: true, bits: 0.6 },
+  { ratio: 1.3, samples: 2, moon: false, shadow: true, deep: false, fine: false, bits: 0.4 },
+  { ratio: 1, samples: 0, moon: false, shadow: false, deep: false, fine: false, bits: 0.3 },
 ];
+const WORST = LEVELS.length - 1, LIGHT = 3;
 // a phone that saves battery, or shows the game in a frame, draws 30 pictures a second however light they are,
-// so only fewer than this count as too slow
-const TOO_SLOW = 1 / 25,
-  QUICK = 1 / 45;
-// a new name, because the old one remembered phones that were judged by the wrong rule
-const KEPT = 'knocks.picture';
+// so only fewer than this count as too slow, and a steady 30 is as good as it gets
+const TOO_SLOW = 1 / 25, HARDLY = 1 / 17, STEADY = 1 / 28.5, HITCH = 0.12;
+// a new name, because the old one kept phones low that had only stumbled once
+const KEPT = 'knocks.sharpness';
+// every visit begins one step better than the last one ended, so a bad evening is not for ever
 function startLevel() {
   try {
-    return clamp(Number(localStorage.getItem(KEPT)) || 0, 0, LEVELS.length - 1);
+    return clamp((Number(localStorage.getItem(KEPT)) || 0) - 1, 0, LIGHT);
   } catch {
     return 0;
   }
@@ -320,9 +323,9 @@ export async function createStage(canvas, hud, progress) {
     return z;
   }
   function place(z) {
-    const deep = Math.cos(z.angle) * z.far;
-    // the garden and pavement stand a step above the road
-    z.body.root.position.set(Math.sin(z.angle) * z.far, room.on ? 0 : deep < 7.5 ? 0.1 * clamp((7.7 - deep) * 5, 0, 1) : 0, -deep);
+    const { position } = z.body.root;
+    position.set(Math.sin(z.angle) * z.far, 0, -Math.cos(z.angle) * z.far);
+    if (!room.on) position.y = ground(position);
     z.body.root.rotation.y = -z.angle;
   }
 
@@ -1227,6 +1230,10 @@ export async function createStage(canvas, hud, progress) {
         health = left;
       },
       gain: (what) => gain(what),
+      inside(name, lit) {
+        world.inside(name, lit);
+        sound.weather(name ? null : dressed);
+      },
       side(side) {
         const living = side === 'h';
         mode = living ? 'out' : 'undead';
@@ -1517,15 +1524,18 @@ export async function createStage(canvas, hud, progress) {
     counted = 0,
     patience = 3,
     easy = 0,
+    tried = false,
     ceiling = 0,
+    fixed = null,
+    settling = 4,
     level = startLevel();
   function size() {
-    const { ratio, samples, moon, shadow, deep, bits: rate } = LEVELS[level], dots = Math.min(devicePixelRatio, ratio);
+    const { ratio, samples, moon, shadow, deep, fine, bits: rate } = LEVELS[level], dots = Math.min(devicePixelRatio, ratio);
     renderer.setPixelRatio(dots);
     renderer.setSize(innerWidth, innerHeight, false);
     lens.size(canvas.width, canvas.height, samples, deep);
     bits.rate = rate;
-    fineSurfaces(deep);
+    fineSurfaces(fine);
     world.shadows(moon);
     torch.castShadow = shadow;
     world.specks.material.uniforms.tall.value = canvas.height;
@@ -1535,26 +1545,42 @@ export async function createStage(canvas, hud, progress) {
   }
   addEventListener('resize', size);
   size();
+  function setLevel(next) {
+    level = next;
+    patience = 3;
+    easy = slow = counted = 0;
+    // surfaces built anew take a moment, which says nothing about the phone
+    settling = 2;
+    size();
+  }
   // a phone that can't keep up is drawn lighter
   function keepUp(step) {
-    // things still arriving, or a pause, say nothing about the phone
-    if (step > 0.25 || !gun || (mode !== 'fight' && mode !== 'out' && mode !== 'undead')) return;
+    // things still arriving, or a pause, say nothing about the phone either
+    if (fixed !== null || step > HITCH || !gun || (mode !== 'fight' && mode !== 'out' && mode !== 'undead')) return;
+    if (settling > 0) return void (settling -= step);
     slow += step;
     if (++counted < 75) return;
     const each = slow / counted;
     slow = counted = 0;
     // one bad stretch is a phone doing something else; three in a row is a phone that needs help
     patience = each > TOO_SLOW ? patience - 1 : 3;
-    easy = each < QUICK ? easy + 1 : 0;
-    if (!patience && level < LEVELS.length - 1) {
-      level++;
-      ceiling = level;
-    } else if (easy > 5 && level > ceiling) level--;
-    else return;
-    patience = 3;
-    easy = 0;
-    size();
+    easy = each < STEADY ? easy + 1 : 0;
+    if (!patience && (level < WORST - 1 || (level < WORST && each > HARDLY))) {
+      // it was tried and did not work, so this is where it stays today
+      if (tried) ceiling = level + 1;
+      tried = false;
+      setLevel(level + 1);
+    } else if (easy > 7 && level > ceiling) {
+      tried = true;
+      setLevel(level - 1);
+    } else return void (patience ||= 1);
     keepLevel(level);
+  }
+  // what the player asked for: 'best', 'light', or 'auto', which finds out for itself
+  function quality(what) {
+    fixed = { best: 0, light: LIGHT }[what] ?? null;
+    const next = fixed ?? startLevel();
+    if (next !== level) setLevel(next);
   }
 
   // the edges glow where something out of view is closing in
@@ -1829,6 +1855,7 @@ export async function createStage(canvas, hud, progress) {
     prepare,
     turned,
     together,
+    quality,
     torch: (id) => torch.color.set((torchColour = (TORCHES[id] || TORCHES.warm).colour)),
     room,
     pause(on) {
