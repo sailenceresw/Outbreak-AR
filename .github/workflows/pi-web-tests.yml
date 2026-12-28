@@ -1,0 +1,29 @@
+# Runs the rules and server tests of the Pi edition. Nothing to install, so it takes seconds.
+name: Pi edition tests
+
+on:
+  push:
+    branches: [main]
+    paths: ['pi-web/**', '.github/workflows/pi-web-tests.yml']
+  pull_request:
+    paths: ['pi-web/**', '.github/workflows/pi-web-tests.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Tests
+        working-directory: pi-web
+        run: npm test
+      - name: Every script parses
+        working-directory: pi-web
+        run: find public/js server api preview dev.js -name '*.js' -print0 | xargs -0 -n1 node --check

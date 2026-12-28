@@ -1,0 +1,12 @@
+{
+  "name": "outbreak-three-knocks",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Outbreak: Three Knocks, the Pi Browser edition of Outbreak AR",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "dev": "node dev.js",
+    "test": "node --test test/*.test.js"
+  }
+}

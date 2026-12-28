@@ -42,3 +42,12 @@ docs/** -filter -diff -merge binary
 
 # the two UI fonts are small, so they stay in plain git: a clone without LFS still gets readable menus
 Assets/Resources/Fonts/*.ttf -filter -diff -merge binary
+
+# the Pi edition is served straight from the repository, so its pictures and fonts can't be LFS pointers
+pi-web/** -filter
+pi-web/**/*.png -diff -merge binary
+pi-web/**/*.jpg -diff -merge binary
+pi-web/**/*.webp binary
+pi-web/**/*.woff2 binary
+pi-web/**/*.bin binary
+pi-web/**/*.mp3 binary
