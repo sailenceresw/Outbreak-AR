@@ -62,6 +62,12 @@ CAST = {
     'town3': town('Town3', 'm011'),
     'town4': town('Town4', 'm002'),
 }
+# Dinesh before the fever, for the days his diary tells of
+CAST['karki'] = dict(
+    CAST['dinesh'],
+    dead=None,
+    parts={'m152_body': (T + 'm152_body_color.png', T + 'm152_body_normal.png', 'body'), 'm152_head': (T + 'm152_head_color.png', T + 'm152_head_normal.png', 'head'), 'm152_opacity': (T + 'm152_opacity_color.png', None, 'hair')},
+)
 CAST['asha']['parts']['f153_stetoskop'] = (T + 'f153_stetoskop_color.png', None, 'extra')
 
 

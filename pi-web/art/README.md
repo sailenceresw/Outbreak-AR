@@ -11,12 +11,15 @@ These scripts turn the Unity game's own files into the small ones in `public/mod
 | `clips.py` | Motion for all of them, from the Mixamo and Rocketbox clips |
 | `gun.py` | The PT-9M, and hands posed round its grip from MakeHuman's public-domain body |
 | `guns.py` | The revolver, shotgun, SMG and rifle (Quaternius, CC0) and this game's crossbow, with softened edges and painted wear |
-| `street.py` | The street, modelled here, with baked shadowing, and its windows |
-| `rooms.py` | The home, shop and clinic, with their walls and search spots for the game. Run after `surfaces.py` |
+| `street.py` | The street, modelled here, with baked shadowing, and its windows. Raises the back road too |
+| `quarter.py` | The back road: fuel station, market, shop, playground, field station. Also writes `public/js/quarter.js`, what stops you there. Called by `street.py` |
+| `rooms.py` | The home, shop, clinic and science lab, with their walls and search spots for the game. Run after `surfaces.py` |
 | `surfaces.py` | Paints the road, brick, boards, paint, rust and grass. Run after `street.py` |
 | `grenade.py` | The grenade |
 | `pack.py` | Packs the converted characters for the web |
+| `talk.py` | Faces that move: visemes, blinks and brows from Rocketbox, fitted to the game's lighter heads. Run after `pack.py` |
 | `voices.py` | Speaks every line of the story and writes `public/voice` |
+| `lips.py` | Works out the shape of the mouth twenty times a second for each recording. Run after `voices.py` |
 | `squeeze.py` | Run last, after any of the others: gzips the `.bin` files and writes `public/js/sizes.js` |
 
 The survivors, their walk and the dog come from a clone of `microsoft/Microsoft-Rocketbox`, named in `paths.py`.

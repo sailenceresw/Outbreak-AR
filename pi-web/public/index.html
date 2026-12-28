@@ -34,6 +34,7 @@
       <button id="pause" aria-label="Pause">II</button>
     </div>
     <button id="view" aria-pressed="true" aria-label="Third person view"><span>FPP</span><span>TPP</span></button>
+    <canvas id="radar" width="264" height="264" role="button" aria-label="Radar. Open the town map" hidden></canvas>
     <i id="left" class="side"></i><i id="right" class="side"></i>
     <p id="line" aria-live="polite"></p>
     <div id="heard" hidden><span>It is listening</span><i><b></b></i></div>
@@ -58,6 +59,7 @@
   </div>
 
   <div id="film" hidden><p aria-live="polite"></p><button>Skip</button></div>
+  <div id="plan" role="dialog" aria-label="Town map" hidden><canvas id="town" width="1080" height="1020"></canvas><p><i></i>The dead<i></i>The living<i></i>Useful<i></i>Go here</p><button class="slab">Close the map</button></div>
   <main id="screen"></main>
   <div id="sheet" hidden></div>
   <p id="toast" role="status"></p>

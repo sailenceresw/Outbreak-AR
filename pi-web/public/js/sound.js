@@ -1,4 +1,5 @@
 // Every sound but the voices is made here, so there is little to download and nothing to license.
+import { LIPS } from './lips.js';
 import { SAID } from './said.js';
 
 const VOICES = window.outbreakVoices || '/voice/';
@@ -58,10 +59,18 @@ export const sound = {
   // says a line. Resolves with its length in seconds as it starts, or 0 when there is nothing to hear
   async say(who, words) {
     this.hush();
-    if (!audio) return 0;
+    const lips = LIPS[SAID[`${who}|${words}`]];
+    // with nothing to hear, the mouth still tells the story in its own time
+    const mime = () => {
+      if (!lips) return 0;
+      talking = { lips, since: performance.now() };
+      return lips.length / 20;
+    };
+    if (!audio) return mime();
     const mine = (talking = {}), wait = new Promise((resolve) => setTimeout(resolve, 2500));
     const clip = await Promise.race([load([who, words]), wait]);
-    if (!clip || talking !== mine) return 0;
+    if (talking !== mine) return 0;
+    if (!clip) return mime();
     const voice = audio.createBufferSource(), level = audio.createGain();
     voice.buffer = clip;
     level.gain.value = 0.85;
@@ -71,14 +80,23 @@ export const sound = {
     voice.connect(ear);
     voice.start();
     mine.speaking = true;
+    Object.assign(mine, { lips, since: performance.now() });
     mine.stop = () => voice.stop();
     score?.level.gain.setTargetAtTime(0.35, audio.currentTime, 0.2);
     voice.onended = () => { mine.speaking = false; score?.level.gain.setTargetAtTime(1, audio.currentTime, 0.8); };
     return clip.duration;
   },
   hush() { talking?.stop?.(); talking = null; },
+  // which shape the mouth has right now, as a letter from lips.js, or null when nobody is speaking
+  mouth() {
+    if (!talking?.lips) return null;
+    // lips are there a moment before the sound is
+    const at = Math.floor(((performance.now() - talking.since) / 1000 + 0.045) * 20);
+    return talking.lips[at] || null;
+  },
   // how open a mouth should be right now, 0 to 1
   loud() {
+    if (talking?.lips && !talking.speaking) return this.mouth() && this.mouth() !== '.' ? 0.7 : 0;
     if (!talking?.speaking || !ear) return 0;
     ear.getByteTimeDomainData(heard);
     let sum = 0;

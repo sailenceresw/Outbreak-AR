@@ -31,20 +31,20 @@ export async function buildWorld(scene, renderer) {
   const build = (parts, into = world) => Promise.all(parts.map(async ({ name, geometry }) => {
     let material = glow[name] || made[name];
     if (!material) {
-      const lit = name === 'lit' || name === 'dim', bare = name in PLAIN && !lit;
-      const map = bare ? null : await picture(`s-${lit ? 'lit' : name}`, { repeat: true });
-      if (lit) material = new THREE.MeshBasicMaterial({ map, color: new THREE.Color(name === 'dim' ? '#4d443c' : '#ffffff').multiplyScalar(name === 'dim' ? 1 : 1.9) });
+      const lit = name === 'lit' || name === 'dim' || name === 'sign', bare = name in PLAIN && !lit;
+      const map = bare ? null : await picture(`s-${lit && name !== 'sign' ? 'lit' : name}`, { repeat: true });
+      if (lit) material = new THREE.MeshBasicMaterial({ map, color: new THREE.Color(name === 'dim' ? '#4d443c' : '#ffffff').multiplyScalar({ dim: 1, sign: 1.25 }[name] || 1.9) });
       else {
         material = new THREE.MeshStandardMaterial({ map, normalScale: new THREE.Vector2(...(SOFT[name] || [1, 1])), vertexColors: true, color: PLAIN[name] || '#ffffff', roughness: ROUGH[name] ?? 0.92, metalness: name === 'car' ? 0.12 : name === 'metal' ? 0.4 : 0 });
         if (map || WEATHER[name]) weathered(material, WEATHER[name] || 'bare', { depth: name === 'asphalt' || name === 'line' ? 1 : 0.35 });
       }
     }
-    if (!made[name] && !glow[name] && !(name in PLAIN) && !['lit', 'glass'].includes(name)) bumps.push([name, material]);
+    if (!made[name] && !glow[name] && !(name in PLAIN) && !['lit', 'glass', 'sign'].includes(name)) bumps.push([name, material]);
     if (name === 'car') rust = material;
     made[name] = material;
     const m = new THREE.Mesh(geometry, material);
     m.receiveShadow = true;
-    m.castShadow = !['asphalt', 'grass', 'stone', 'line', 'lit', 'dim'].includes(name);
+    m.castShadow = !['asphalt', 'grass', 'stone', 'line', 'lit', 'dim', 'sign'].includes(name);
     into.add(m);
   }));
   const made = {};
@@ -57,7 +57,8 @@ export async function buildWorld(scene, renderer) {
   const blink = new THREE.PointLight('#ff7a1a', 0, 7, 1.6);
   blink.position.set(3.2, 0.75, -9.2);
   world.add(blink);
-  const LAMP = [-3.78, 5.6, -14.35];
+  // two lamps are lit at a time: these on the first street, those on the back road
+  const LAMP = [-3.78, 5.6, -14.35], LAMPS = [[LAMP, [13.9, 5.6, -14.35]], [[-27.4, 3.1, -44], [-13.2, 3.6, -47.8]], [[15.6, 4.4, -44.8], [-4.98, 5.6, -40.95]]];
   const lamp = new THREE.PointLight('#ffb463', 60, 20, 1.6);
   lamp.position.set(...LAMP);
   world.add(lamp);
@@ -109,7 +110,7 @@ export async function buildWorld(scene, renderer) {
   scene.add(sky);
 
   const moonlight = new THREE.DirectionalLight('#8fb2dd', 1);
-  scene.add(moonlight);
+  scene.add(moonlight, moonlight.target);
   // the moon never moves, so its shadows are drawn once and kept
   moonlight.position.set(9, 17, -17);
   Object.assign(moonlight.shadow.camera, { left: -44, right: 44, top: 34, bottom: -34, near: 1, far: 90 });
@@ -161,7 +162,21 @@ export async function buildWorld(scene, renderer) {
   specks.frustumCulled = false;
   scene.add(specks);
 
-  const mirrors = {}, rooms = {};
+  const mirrors = {}, rooms = {}, quarter = new THREE.Group();
+  world.add(quarter);
+  let part = 0;
+  // the lamps and the moon's shadows belong to the part of town you are in
+  function near(next) {
+    part = next;
+    const [a, b] = LAMPS[part];
+    lamp.position.set(...a);
+    far.position.set(...b);
+    cone.visible = !part;
+    moonlight.position.set(9, 17, part ? -57 : -17);
+    moonlight.target.position.set(0, 0, part ? -40 : 0);
+    moonlight.target.updateMatrixWorld();
+    moonlight.shadow.needsUpdate = moonlight.castShadow;
+  }
   let within = null;
   let look = SKIES.fog, weather = 'fog', dawn = 0, flash = 0, nextFlash = 6, inRoom = false, daylight = 0.5;
   const api = {
@@ -177,8 +192,7 @@ export async function buildWorld(scene, renderer) {
       inRoom = on;
       within = null;
       for (const r of Object.values(rooms)) r.visible = false;
-      lamp.position.set(...LAMP);
-      far.position.set(13.9, 5.6, -14.35);
+      near(part);
       world.visible = sky.visible = specks.visible = !on;
       api.dress(weather);
     },
@@ -242,12 +256,21 @@ export async function buildWorld(scene, renderer) {
     // the roughness of brick, wood and tar: worth having, not worth waiting for
     town: async () => {
       await build(await place('town'));
+      const north = await place('quarter');
+      layGround(north.filter(({ name }) => ['asphalt', 'grass', 'stone'].includes(name)).map(({ geometry }) => ({ position: geometry.attributes.position.array, index: geometry.index.array })));
+      await build(north, quarter);
       moonlight.shadow.needsUpdate = moonlight.castShadow;
     },
+    // under a roof the rain is only a sound
+    sheltered(yes) { rain.visible = !yes && !inRoom && !within && (weather === 'rain' || weather === 'storm'); },
     // keeps the sky and the rain round somebody who walks
     follow(x, z) {
       sky.position.set(x, 0, z);
       rain.position.set(x, 0, z + 8);
+      // from your own porch the houses hide it
+      quarter.visible = z < -5;
+      const next = z > -26 ? 0 : x < 1 ? 1 : 2;
+      if (next !== part && !within) near(next);
     },
     detail: () => Promise.all(bumps.map(async ([name, material]) => {
       material.normalMap = await picture(`s-${name}-n`, { data: true, repeat: true });

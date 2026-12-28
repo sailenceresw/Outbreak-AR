@@ -28,7 +28,9 @@ The names in these pictures are made up, and the room is a stand-in for a phone 
 - Each night has a twist, such as a power cut or a hard frost, and three goals. Goals earn medals, and medals unlock torch colours. All of it is free and kept on the phone.
 - Three headshots in a row fill the magazine.
 - Seven houses on the street open, with a home, a shop or a clinic behind the door. Search the furniture for bandages, grenades, boards and sixteen keepsakes.
-- The story opens, turns and ends in scenes played by the game's own characters. Callers show their face, and mouths move with the voices.
+- The story is played as films by the game's own characters. Whoever speaks is seen where they are: Mira and Suraj in the locked science lab, Asha in the clinic, you in the street. Lips follow each recording, eyes blink, hands move, and a touch goes to the next line.
+- A radar shows the dead, the living, supplies and where to go. Touch it for a map of the whole town.
+- Two roads to explore. Lanes between the houses lead to the back road, with a fuel station, market, shop, playground and field station.
 - Three times a night somebody knocks. The living knock three times and you can see their breath. The dead miscount, or stand there without breathing. Open, or stay silent.
 - After the third hour the lights go out and something listens. The way through is to take your hands off the screen.
 - If you fall, you walk through other players' games that night as one of the dead, with your Pi username and last words over your head.
@@ -78,6 +80,8 @@ Node 22 or newer, with nothing to install. `npx --yes esbuild --version && node 
 | `public/js/walk.js`, `town.js` | Going outside: walking, what blocks the way, the dead that roam and hear you, things to find |
 | `public/js/story.js` | Five chapters, one a night, seven choices and five endings. Kept on the player's phone |
 | `public/js/models.js` | Loads the packed bodies and plays motion clips on them |
+| `public/js/talkie.js`, `film.js`, `face.js`, `lips.js` | The director that turns lines into shots, the camera, and faces that speak |
+| `public/js/radar.js`, `quarter.js` | The radar and town map, and what stops you on the back road |
 | `public/js/surface.js`, `air.js`, `lens.js` | How things look: roughness and wet on every surface, shade where things meet, light in the mist, glow and film colour |
 | `public/js/particles.js`, `marks.js` | Sparks, blood, smoke, splashes and dust in one draw call, and what bullets leave behind |
 | `public/js/world.js`, `gun.js`, `room.js`, `sound.js` | Street and sky, pistol and hands, camera mode, and sound made in code |

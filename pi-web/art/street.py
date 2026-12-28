@@ -94,6 +94,9 @@ def tube(mat, a, b, r0, r1=None, sides=8, where=W, tint=(1, 1, 1), scale=1.0):
 
 
 # ---------- one house ----------
+WAYS_IN = []  # in front of every front door: x, z, heading
+
+
 def window(H, x, y, z, w, h, kind, trim):
     t = trim
     quad(
@@ -176,6 +179,7 @@ def house(x, z, yaw, w, h, d, wall, tint, trim, roofs, kinds, porch=True, chimne
         box('brick', (0.65, 1.7, 0.6), (w * 0.22, top - 0.15, -0.5), H, tint=(0.75, 0.7, 0.7))
         box('stone', (0.8, 0.12, 0.75), (w * 0.22, top + 0.72, -0.5), H)
     dx = rng.choice([-1, 1]) * w * 0.2
+    WAYS_IN.append([*H([(dx, 0, f + 1.9)])[0][[0, 2]].round(2).tolist(), yaw])
     quad('door', (dx - 0.5, 0.5, f + 0.03), (dx + 0.5, 0.5, f + 0.03), (dx + 0.5, 2.6, f + 0.03), (dx - 0.5, 2.6, f + 0.03), where=H, tint=rng.uniform(0.6, 1, 3))
     for sx in (-1, 1):
         box('paint', (0.12, 2.25, 0.1), (dx + sx * 0.56, 1.6, f + 0.03), H, tint=trim, grain=1)
@@ -213,7 +217,7 @@ def sheet(mat, x0, x1, z0, z1, y, scale, n=2.2, bumps=0, tint=(1, 1, 1)):
 
 
 sheet('asphalt', -40, 40, -14.5, -7.5, 0, 0.28)
-sheet('grass', -40, 40, -44, -16.2, 0.1, 0.3, 3, 0.22)
+sheet('grass', -40, 40, -32.4, -16.2, 0.1, 0.3, 3, 0.22)
 sheet('grass', -40, 40, -5.9, 12, 0.06, 0.3, 1.5, 0.1)
 sheet('stone', -40, 40, -7.5, -5.9, 0.12, 0.5)
 sheet('stone', -40, 40, -16.2, -14.5, 0.12, 0.5)
@@ -267,8 +271,9 @@ def picket(x0, z0, x1, z1, gap=()):
 
 picket(-19, -5.75, -11.5, -5.75)
 picket(11.5, -5.75, 19, -5.75)
-picket(-24, -16.4, -11, -16.4)
-picket(3.4, -16.4, 7.5, -16.4)
+# gaps are left for the lanes that lead north to the back road
+picket(-19.8, -16.4, -11, -16.4)
+picket(5.8, -16.4, 7.5, -16.4)
 
 
 def tree(x, z, s, seed):
@@ -657,7 +662,12 @@ for sd in (-1, 1):
     box('tail', (0.05, 0.2, 0.2), (-3.33, 0.95, sd * 0.8), Y)
 picket(-8.0, -5.75, -3.4, -5.75)
 picket(3.4, -5.75, 8.0, -5.75)
-TOWN, M, rng = M, {}, kept
+TOWN, M = M, {}
+from quarter import raise_quarter  # noqa: E402
+
+rng = np.random.default_rng(19)
+raise_quarter(globals())
+QUARTER, M, rng = M, {}, kept
 
 
 # ---------- pictures of the windows; surfaces.py paints everything else ----------
@@ -704,7 +714,7 @@ s = bpy.context.scene
 s.render.engine = 'CYCLES'
 s.cycles.samples = 48
 made = {}
-for mat, items in [(m, i) for m, i in STREET.items()] + [(m + '+', i) for m, i in TOWN.items()]:
+for mat, items in [(m, i) for m, i in STREET.items()] + [(m + '+', i) for m, i in TOWN.items()] + [(m + '*', i) for m, i in QUARTER.items()]:
     P_, U_, F_, T_ = [], [], [], []
     n = 0
     for p, uv, f, t, sm in items:
@@ -728,13 +738,13 @@ w = bpy.data.worlds.new('w')
 s.world = w
 w.light_settings.distance = 1.6
 s.render.bake.target = 'VERTEX_COLORS'
-for file, mine in (('street', [m for m in made if not m.endswith('+')]), ('town', [m for m in made if m.endswith('+')])):
+for file, mine in (('street', [m for m in made if m[-1] not in '+*']), ('town', [m for m in made if m[-1] == '+']), ('quarter', [m for m in made if m[-1] == '*'])):
     index, blob = [], b''
     for key in mine:
-        mat = key.rstrip('+')
+        mat = key.rstrip('+*')
         o, P_, U_, F_, T_ = made[key]
         ao = np.ones(len(P_))
-        if mat not in ('lit', 'dim', 'bulb', 'blink', 'tail', 'line'):
+        if mat not in ('lit', 'dim', 'bulb', 'blink', 'tail', 'line', 'sign'):
             bpy.ops.object.select_all(action='DESELECT')
             o.select_set(True)
             bpy.context.view_layer.objects.active = o

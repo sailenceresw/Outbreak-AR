@@ -12,6 +12,11 @@ export const PLACES = {
   desk: { x: 10.4, z: 3.1, name: 'Karki Sir’s house' },
   step: { x: 8.3, z: -17.6, look: [9.4, -22], name: 'The wrong house' },
   road: { x: -1.5, z: -12.2, name: 'The road' },
+  // on the back road
+  shop: { x: -1.6, z: -42.7, look: [-3.2, -44], name: 'Rekha’s shop' },
+  pump: { x: -27.4, z: -45.6, name: 'Fuel station' },
+  tent: { x: 17.7, z: -43.7, look: [17.4, -47], name: 'Halden’s tent' },
+  swings: { x: 4.9, z: -44.3, look: [4.8, -46], name: 'The swings' },
 };
 
 export const CHAPTERS = ['The Knock', 'The Search', 'The Noise', 'The Gun', 'The Door'];
@@ -121,11 +126,32 @@ export const BEAT_COUNT = BEATS.length;
 // They lean on nothing you chose in it, so they hold in any order of events.
 export const TALES = [
   {
+    id: 'road', name: 'The Back Road',
+    beats: [
+      {
+        place: 'pump', who: 'town4', name: 'Sagar', goal: 'An engine is coughing on the back road', take: 'Talk to him',
+        call: [['', 'An engine, coughing, beyond the back gardens. Somebody is trying to leave.'], ['', 'There are lanes between the houses. They all come out on the back road.']],
+        found: [['Sagar', 'Don’t come closer. I’ve got a lighter, and I’m standing in petrol.'], ['Sagar', 'Sorry. I say that to everyone. Nobody has ever asked to see the lighter.'], ['Sagar', 'I kept one tank back, for the school bus. Somebody has to drive those kids out.'], ['Sagar', 'Halden took the pump key. Their tent is down the road. I can’t make my legs go there.']],
+      },
+      {
+        place: 'tent', thing: 'key', goal: 'Find the pump key in Halden’s tent', take: 'Take the key',
+        call: [['Asha', 'The field station? I put that tent up myself. Don’t stay in it long.']],
+        found: [['', 'Six beds. Six wristbands. No names, only numbers.'], ['Asha', 'Number four was yours. I kept you nearest the door. I still don’t know why.'], ['', 'The pump key hangs under a list of everybody who walked in.']],
+      },
+      {
+        place: 'swings', who: 'town4', name: 'Sagar', goal: 'Meet Sagar at the swings', take: 'Give him the key',
+        call: [['Sagar', 'You found it? Meet me at the swings. They creak. It covers the engine.']],
+        found: [['Sagar', 'I used to push my sister on this one. She always said, higher.'], ['Sagar', 'The tank’s full. I can wait for the school, or I can go now, while the road’s empty.'], ['Sagar', 'Tell me what to do. I’m really asking.']],
+        choice: { id: 'road', yes: 'Wait for the school', no: 'Go while you can', after: { yes: [['Sagar', 'All right. I’ll be by the gate. Engine off, lights off.'], ['', 'He pushes the empty swing, once, and walks back to his pumps.']], no: [['Sagar', 'Thank you. I’ll leave you a can by the road.'], ['', 'You hear the engine for a long time. Then you only hear the swing.']] } },
+      },
+    ],
+  },
+  {
     id: 'ledger', name: 'Rekha’s Ledger',
     beats: [
       {
-        place: 'step', who: 'town2', name: 'Rekha', goal: 'Somebody is counting out loud', take: 'Talk to her',
-        call: [['', 'A woman’s voice, across the road, counting under her breath.']],
+        place: 'shop', who: 'town2', name: 'Rekha', goal: 'Somebody is counting out loud', take: 'Talk to her',
+        call: [['', 'A woman’s voice, over on the back road, counting under her breath.']],
         found: [['Rekha', 'Don’t shoot. I’m only open until nine.'], ['', 'She keeps the shop on the corner. She has a ledger under one arm, held like a baby.'], ['Rekha', 'Everybody on this street owes me something. Find my keys and I’ll show you who.']],
       },
       {
@@ -226,7 +252,7 @@ export const TALES = [
     ],
   },
 ];
-const NO_TALES = { at: 0, beat: 0, night: 0, chosen: {} };
+const NO_TALES = { kept: 2, at: 0, beat: 0, night: 0, chosen: {} };
 
 const ENDINGS = {
   everyone: {
@@ -303,10 +329,11 @@ export function readStory(text) {
   try {
     const s = JSON.parse(text);
     if (!Number.isInteger(s.beat) || s.beat < 0 || s.beat > BEAT_COUNT || typeof s.chosen !== 'object' || !s.chosen) return newStory();
-    const t = s.tales, whole = Number.isInteger(t?.at) && t.at >= 0 && t.at <= TALES.length && Number.isInteger(t.beat) && t.beat >= 0 && t.beat < 3 && t.chosen && typeof t.chosen === 'object';
+    // a new first tale moved the others along by one, so places kept before it are not these places
+    const t = s.tales, whole = t?.kept === 2 && Number.isInteger(t?.at) && t.at >= 0 && t.at <= TALES.length && Number.isInteger(t.beat) && t.beat >= 0 && t.beat < 3 && t.chosen && typeof t.chosen === 'object';
     return {
       beat: s.beat, chosen: s.chosen, night: Number(s.night) || 0, endings: Array.isArray(s.endings) ? s.endings.filter((e) => ENDING_NAMES.includes(e)) : [],
-      ...(whole && { tales: { at: t.at, beat: t.beat, night: Number(t.night) || 0, chosen: t.chosen } }),
+      ...(whole && { tales: { kept: 2, at: t.at, beat: t.beat, night: Number(t.night) || 0, chosen: t.chosen } }),
     };
   } catch {
     return newStory();
@@ -339,7 +366,7 @@ export const nextFor = (story, night) => beatFor(story, night) || taleFor(story,
 export function advanceTale(story, choice, night) {
   const { at, beat, chosen } = talesOf(story), now = TALES[at], piece = now.beats[beat];
   const last = beat + 1 >= now.beats.length;
-  return { story: { ...story, tales: { at: last ? at + 1 : at, beat: last ? 0 : beat + 1, night, chosen: piece.choice ? { ...chosen, [piece.choice.id]: choice === 'yes' ? 'yes' : 'no' } : chosen } }, ending: null };
+  return { story: { ...story, tales: { kept: 2, at: last ? at + 1 : at, beat: last ? 0 : beat + 1, night, chosen: piece.choice ? { ...chosen, [piece.choice.id]: choice === 'yes' ? 'yes' : 'no' } : chosen } }, ending: null };
 }
 
 // after a beat: remembers the choice and moves on. Returns the new story, with an ending if that was the last one.

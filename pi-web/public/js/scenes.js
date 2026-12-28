@@ -7,7 +7,7 @@ const horde = (n, x, z, face, go, seed = 3) => Array.from({ length: n }, (_, i) 
 });
 
 export const OPENING = [
-  { place: 'home', from: [1.75, 1.42, 0.35], to: [2.2, 1.45, 1.05], look: [2.9, 1.28, 1.9], fov: 40, seconds: 4.6, light: ['#ffd9ab', 13, [2.2, 2.3, 0.4], [2.9, 1.2, 1.9]], cast: [['mira', { at: [2.95, 1.95], face: -2.55, clip: 'nervousF', turn: 0.09 }]] },
+  { place: 'home', from: [1.75, 1.42, 0.35], to: [2.2, 1.45, 1.05], look: [2.9, 1.28, 1.9], fov: 40, seconds: 4.6, light: ['#ffd9ab', 13, [2.2, 2.3, 0.4], [2.9, 1.2, 1.9]], cast: [['mira', { at: [2.95, 1.95], face: -2.55, clip: 'gladF', mood: 'glad' }]] },
   { place: 'ward', from: [-3.75, 0.9, 0.62], to: [-3.4, 1.0, 0.72], look: [-2.1, 1.34, 0.35], lookTo: [-2.2, 1.36, 0.42], fov: 54, tilt: 0.2, seconds: 6, light: ['#dff0ff', 7, [-3.3, 2.5, 1.5], [-2.0, 1.2, 0.2]], cast: [['asha', { at: [-2.15, 0.4], face: -1.75, clip: 'nervousF', rate: 0.6 }], ['dinesh', { at: [-0.4, -1.2], face: -0.9, clip: 'still', rate: 0.3 }]] },
   { place: 'street', from: [7.4, 1.9, -11.2], to: [9.2, 4.4, -11.4], look: [24, 1.7, -11], lookTo: [27, 3, -11], fov: 52, seconds: 6.4, light: ['#ffcf98', 75, [7, 5, -10], [15, 0.8, -11]], cast: horde(8, 13.5, -11, PI / 2, [0.38, 0]) },
   { place: 'street', from: [-3.4, 1.62, -0.9], to: [-2.6, 1.6, -0.75], look: [-1.5, 1.35, 1.1], lookTo: [0.4, 1.35, 0.9], fov: 50, seconds: 5.4, light: ['#ffd9ab', 22, [-0.4, 2.7, -1.6], [-0.9, 1.2, 1.3]], knocks: [0.5, 1.02, 1.54], cast: [['town4', { at: [-1.44, 1.05], y: 0.47, face: 0.05, clip: 'knock', from: 0 }], ['girl', { at: [0.7, 0.75], y: 0.1, face: 0.35, clip: 'idle', rate: 0.6, dead: true, head: [0, 0, 0.35] }]] },
@@ -79,4 +79,35 @@ export const TURNED_SHOTS = {
     { place: 'street', from: [0.35, 1.62, -9.2], to: [0.2, 1.6, -9.5], look: [0, 1.5, -10.4], fov: 34, light: cold, cast: [you({ at: [0, -10.4], face: 0.3, head: [0.2, 0, 0.3] })] },
     { place: 'street', from: [0, 4.6, -3.4], to: [0, 3.2, -2.9], look: [0, 1, -9.6], fov: 56, light: ['#ffcf98', 60, [0, 5, -3], [0, 0, -9]], cast: horde(12, 0, -9, 0, [0, 0], 5).map(([w, p]) => [w, { ...p, clip: 'idle', rate: 0.5 }]) },
   ],
+};
+
+// Lines with a picture of their own, by the words, or by whose words they are. 'you' is whoever the player is tonight.
+// The rest are staged where they are said (talkie.js).
+const HALDEN = { place: 'street', from: [-12.6, 1.5, -6.9], to: [-13.6, 1.45, -7.4], look: [-18.2, 1.35, -10.4], fov: 50, light: ['#bcd4ea', 34, [-14.6, 3.6, -7], [-19, 1.2, -10.7]], cast: [] };
+const TENT = { place: 'street', from: [14.4, 1.7, -40.6], to: [15.2, 1.6, -41.6], look: [17.5, 1.5, -46], fov: 48, light: ['#e6efff', 40, [14.6, 4, -40.5], [17.4, 1.2, -45]], cast: [] };
+const BUS = { place: 'street', from: [11.6, 1.5, -5.7], to: [12.4, 1.6, -6.1], look: [17.2, 1.7, -8.6], fov: 50, light: ['#ffcf98', 40, [11.5, 4, -5], [16.5, 1.4, -8.6]], cast: [] };
+const LETTER = { place: 'home', from: [-2.2, 1.25, 1.55], to: [-2.4, 1.2, 1.8], look: [-3.0, 0.95, 3.2], fov: 44, light: ['#ffd9ab', 7, [-1.9, 2.1, 1.9], [-3, 0.9, 3.2]], cast: [['town1', { at: [-3.0, 3.2], face: PI - 0.25, head: [0.3, 0, 0], clip: 'sitF', mood: 'sad' }]] };
+const COUNTER = { place: 'store', from: [-3.3, 1.55, 1.9], to: [-3.6, 1.5, 2.3], look: [-4.2, 1.35, 3.95], fov: 42, light: ['#ffd9ab', 12, [-3, 2.3, 1.9], [-4.2, 1.2, 3.9]], cast: [['town2', { at: [-4.2, 3.95], face: PI - 0.3, clip: 'listenF', mood: 'plain' }]] };
+const HILL = { place: 'street', from: [-13, 13, 6], to: [-8, 12, 6], look: [0, 0, -13], lookTo: [4, 0, -14], fov: 54, steady: true, light: ['#ffcf98', 60, [0, 7, -8], [0, 0, -12]], cast: horde(6, 0, -11, 0.6, [0.2, 0], 12) };
+const lit = (power, at, to, colour = '#dff0ff') => [colour, power, at, to];
+export const CUTS = {
+  Halden: { radio: true, shots: [HALDEN] },
+  Bishnu: { radio: true, shots: [BUS] },
+  'Bishnu’s note': { shots: [BUS] },
+  'Old Tamang': { radio: true, shots: [HILL] },
+  'Kamala’s note': { shots: [LETTER] },
+  'Rekha’s ledger': { shots: [COUNTER] },
+  'Halden’s clipboard': { shots: [TENT] },
+  'The clipboard man': { shots: [TENT] },
+  'Halden. You know that name. You signed their form.': { shots: [{ place: 'ward', from: [1.5, 1.6, 2.7], to: [1.0, 1.55, 2.3], look: [-0.3, 1.35, 0.7], fov: 46, light: lit(16, [1.4, 2.5, 2.4], [-0.3, 1.2, 0.8]), cast: [['you', { at: [-0.75, 0.95], face: 0.85, clip: 'rest', mood: 'worry' }], ['asha', { at: [0.1, 0.35], face: -0.5, clip: 'listenF', mood: 'sad' }]] }] },
+  'Slippers, dragging on the road. It is Hari, looking for his own front door.': { shots: [{ place: 'street', from: [4.4, 0.5, -11.4], to: [4.9, 0.7, -11.8], look: [6.6, 0.8, -14.6], fov: 50, light: lit(40, [3.6, 3, -11], [6.6, 0.6, -14.6], '#ffcf98'), cast: [['jogger', { at: [5.6, -13.8], face: 0.7, clip: 'walk', rate: 0.8, go: [0.2, 0.24], dead: true }]] }] },
+  'Three knocks, then two. From inside the gym.': { shots: [{ place: 'street', from: [19.4, 1.5, -10.6], to: [21, 1.55, -10.9], look: [30, 3.2, -11.4], fov: 52, knocks: [0.3, 0.8, 1.3, 2.3, 2.8], light: lit(80, [19, 5, -10], [27, 1.5, -11], '#ffcf98'), cast: [] }] },
+  'You wake and the chain is off your door. Kamala is gone.': { shots: [{ place: 'home', from: [0.4, 1.45, 0.4], to: [0.25, 1.4, 1.5], look: [0, 1.2, 4], fov: 46, light: lit(7, [0.4, 2.3, 1.2], [0, 1.1, 3.8], '#cfe0ff'), cast: [] }] },
+  'Day 9. My legs moved today. Asha cried. So did I.': { shots: [{ place: 'ward', from: [1.7, 1.45, 2.9], to: [1.2, 1.45, 2.5], look: [-0.35, 1.35, 0.6], fov: 46, light: lit(17, [1.5, 2.5, 2.6], [-0.3, 1.2, 0.7]), cast: [['karki', { at: [-0.7, 0.35], face: 1.0, clip: 'rest', mood: 'glad' }], ['asha', { at: [0.25, 1.0], face: -2.2, clip: 'gladF', mood: 'glad' }]] }] },
+  'Day 11. I climbed the stairs to my lab. Forty-two. I counted.': { shots: [{ place: 'lab', from: [0.35, 1.2, 1.4], to: [0.3, 1.35, 2.6], look: [0, 1.3, -2], fov: 48, steady: true, light: lit(20, [1, 2.5, 1.2], [0, 1, -1.4], '#e9e2c4'), cast: [['karki', { at: [-0.1, -2.6], face: 0, clip: 'stroll', rate: 0.6, go: [0, 0.62], mood: 'glad' }]] }] },
+  'Day 14. The fever won’t break. If I change, keep me away from the school.': { shots: [{ place: 'ward', from: [2.0, 1.2, -3.1], to: [1.6, 1.15, -3.3], look: [-0.1, 0.85, -4.6], fov: 46, tilt: 0.08, light: lit(9, [1.4, 2.2, -3.2], [-0.2, 0.7, -4.7], '#a9c9dc'), cast: [['karki', { at: [-0.2, -4.7], face: 0.6, clip: 'crouch', mood: 'sad' }]] }] },
+  'He walks to your wall, sits down against it, and goes on counting.': { shots: [{ place: 'street', from: [0.7, 1.5, -2.7], to: [0.4, 1.4, -2.9], look: [-1.3, 1.15, -6.4], fov: 50, light: lit(26, [1.4, 3.2, -2.6], [-1.4, 0.9, -6.2], '#ffd9ab'), cast: [['dinesh', { at: [-1.4, -7.3], face: -0.2, clip: 'stroll', rate: 0.55, go: [-0.1, 0.5], mood: 'plain' }]] }] },
+  'He falls with one hand held out, as if there was a door there.': { shots: [{ place: 'street', from: [1.6, 0.8, -10.1], to: [1.3, 0.6, -10.3], look: [-1.4, 0.8, -12.4], fov: 48, light: lit(34, [2, 3, -9.6], [-1.4, 0.6, -12.4], '#ffd9ab'), cast: [['dinesh', { at: [-1.5, -12.6], face: 0.6, clip: 'death', from: 0, rate: 0.8, mood: 'sad' }]] }] },
+  'Six beds. Six wristbands. No names, only numbers.': { shots: [{ place: 'ward', from: [0, 1.75, 5.2], to: [0, 1.6, 3.2], look: [0, 1.0, -1.6], fov: 54, steady: true, light: lit(24, [0, 2.5, 3.4], [0, 0.6, -0.6]), cast: [] }] },
+  'You open your own door. The dead are all facing it.': { shots: [{ place: 'street', from: [0.5, 1.95, -2.4], to: [0.4, 1.8, -3.4], look: [0, 1.1, -10], fov: 58, light: ['#ffcf98', 60, [0.6, 4.4, -3.4], [0, 0.6, -9]], cast: horde(12, 0, -9, 0, [0, 0], 5).map(([w, p]) => [w, { ...p, clip: 'idle', rate: 0.5 }]) }] },
 };

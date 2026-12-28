@@ -365,6 +365,55 @@ def ward():
     return r
 
 
+def lab():
+    """The science lab Mira and her class are locked in. Nobody walks here: the camera does."""
+    r = Room('lab', 10, 9, [-1.6, 2.35, 0.6], [2.6, 2.35, -2.6])
+    r.shell((0.66, 0.7, 0.6), (0.7, 0.68, 0.62), 'tile')
+    r.lamp(-1.6, 0.6, 2.4)
+    r.lamp(2.6, -2.6, 2.4)
+    # the board, with thirteen names on it and a line through none of them
+    r.box('wood', (3.7, 1.5, 0.05), (0, 1.55, -4.4), PINE)
+    r.box('rubber', (3.5, 1.32, 0.05), (0, 1.55, -4.37), (0.62, 0.86, 0.72))
+    for k in range(13):
+        x, y = -1.5 + (k % 5) * 0.68, 2.02 - (k // 5) * 0.34
+        for j in range(3):
+            r.box('gloss', (rng.uniform(0.08, 0.16), 0.022, 0.01), (x + j * 0.15, y + rng.normal(0, 0.012), -4.34), (0.95, 0.95, 0.9), 0, 0)
+    r.box('wood', (3.7, 0.05, 0.12), (0, 0.85, -4.34), PINE)
+    # benches: dark tops, taps, stools, and what a class leaves on them
+    for x, z in ((-2.7, -1.7), (2.2, -1.2), (-3.0, 1.7), (2.5, 1.9)):
+        r.box('wood', (2.1, 0.8, 0.8), (x, 0.42, z), PINE)
+        r.box('stone', (2.2, 0.06, 0.92), (x, 0.86, z), (0.2, 0.21, 0.22))
+        r.block(x, z, 2.2, 0.92)
+        r.box('metal', (0.03, 0.34, 0.03), (x + 0.7, 1.05, z), STEEL)
+        r.box('metal', (0.03, 0.03, 0.2), (x + 0.7, 1.21, z + 0.09), STEEL)
+        for _ in range(4):
+            h = rng.uniform(0.1, 0.24)
+            r.box('glass', (0.07, h, 0.07), (x + rng.uniform(-0.9, 0.5), 0.89 + h / 2, z + rng.uniform(-0.3, 0.3)), (1, 1, 1), rng.uniform(0, 1))
+        for _ in range(3):
+            r.box('gloss', (0.21, 0.02, 0.29), (x + rng.uniform(-0.8, 0.5), 0.9, z + rng.uniform(-0.2, 0.2)), rng.uniform(0.2, 0.8, 3), rng.uniform(-1, 1))
+        for k in (-0.6, 0.35):
+            r.box('wood', (0.32, 0.04, 0.32), (x + k, 0.6, z + 0.78), DARK, rng.uniform(0, 1))
+            r.box('metal', (0.05, 0.58, 0.05), (x + k, 0.3, z + 0.78), STEEL)
+    # shelves of bottles, a skeleton of a chart, blankets on the floor
+    r.shelves(-4.72, -0.4, 3.4, np.pi / 2, 0.75, ((0.06, 0.14), (0.12, 0.3)), 2.1, 0.36)
+    r.find('the bottles', -4.1, -0.4, 1.1)
+    r.cabinet(4.7, -2.4, 1.8, 0.42, 1.95, -np.pi / 2, 2, 2, 'gloss', (0.66, 0.68, 0.62))
+    r.find('the chemical cupboard', 4.0, -2.4, 1.1)
+    for x, col in ((-3.2, (0.62, 0.3, 0.24)), (3.1, (0.3, 0.42, 0.52))):
+        r.box('gloss', (0.9, 1.2, 0.015), (x, 1.6, -4.41), (0.8, 0.78, 0.7))
+        for k in range(12):
+            r.box('gloss', (0.15, 0.13, 0.012), (x - 0.3 + (k % 4) * 0.2, 1.98 - (k // 4) * 0.2, -4.395), np.array(col) * rng.uniform(0.7, 1.3))
+    for x, z, t, col in ((-0.7, 3.4, 0.2, (0.42, 0.2, 0.18)), (0.35, 3.0, -0.4, (0.24, 0.3, 0.42)), (0.1, 1.4, 1.2, (0.36, 0.4, 0.26))):
+        r.box('cloth', (0.75, 0.05, 1.7), (x, 0.03, z), col, t)
+        r.box('cloth', (0.4, 0.12, 0.26), (x + 0.1, 0.09, z - 0.65), PALE, t)
+    r.window(-5, 2.9, (1, 0), True)
+    r.window(5, 0.6, (-1, 0), True)
+    r.window(5, 2.8, (-1, 0))
+    r.litter(20)
+    r.spawn = [[-0.4, -2.8], [0.3, 0.4], [4.0, 0.4], [-4.0, 3.6]]
+    return r
+
+
 def parts_lift(self, count, up):
     """Moves the last cabinet up the wall, and lets feet pass under it."""
     for mat, items in self.parts.items():
@@ -437,7 +486,7 @@ def write(room):
 
 if __name__ == '__main__':
     rooms = {}
-    for make in (home, store, ward):
+    for make in (home, store, ward, lab):
         r = make()
         write(r)
         tidy = lambda rows: [[round(float(v), 2) if not isinstance(v, str) else v for v in row] for row in rows]

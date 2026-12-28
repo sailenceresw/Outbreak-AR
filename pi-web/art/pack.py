@@ -53,7 +53,7 @@ if __name__ == '__main__':
         im = cv2.imread(O + n + '-colour.png', -1)
         h, w = im.shape[:2]
         print(n, write(n, np.load(O + n + '.npz', allow_pickle=True)), picture(n + '-colour.png', n), picture(n + '-normal.png', n + '-n', (w // 2, h // 2), 80))
-    for a, b in (('town1', 'neighbour'), ('town2', 'shopkeeper'), ('town4', 'student')):
+    for a, b in (('town1', 'neighbour'), ('town2', 'shopkeeper'), ('town4', 'student'), ('karki', 'dinesh')):
         print(a, picture(a + '-colour.png', b + '-alive'))
     for n in SURVIVORS:
         print(n, write(n, np.load(O + n + '.npz', allow_pickle=True)), picture(n + '-colour.png', n, q=80), picture(n + '-normal.png', n + '-n', (1536, 768), 76))

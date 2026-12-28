@@ -172,8 +172,17 @@ const hud = {
     return answer;
   },
   // ---------- scenes ----------
-  scene(on) { document.body.classList.toggle('scene', on); $('film').hidden = !on || playing; },
-  caption(words) { const p = $('film').firstElementChild; p.textContent = words; p.classList.remove('on'); void p.offsetWidth; if (words) p.classList.add('on'); },
+  // skippable: a touch goes to the next line, and the button to the end
+  scene(on, skippable = !playing) { document.body.classList.toggle('scene', on); $('film').hidden = !on || !skippable; if (on) this.map(false); },
+  caption(words, who) { const p = $('film').firstElementChild; p.replaceChildren(...(who ? [el('b', {}, who)] : []), words); p.classList.remove('on'); void p.offsetWidth; if (words) p.classList.add('on'); },
+  radar(on) { if ($('radar').hidden === on) $('radar').hidden = !on; },
+  // the whole town on one page. Alone, the street waits while you read it; with others it cannot
+  map(on) {
+    if ($('plan').hidden === !on) return;
+    if (on && !stage.map()) return;
+    $('plan').hidden = !on;
+    if (!stage.shared) stage.pause(on);
+  },
   call(who) { $('call').hidden = !who; if (who) $('call').firstElementChild.textContent = who; },
   searching(part) { $('act').classList.toggle('busy', part !== null); $('act').style.setProperty('--part', part ?? 0); },
   found(thing) { this.line(thing.name, thing.words, 5); },
@@ -859,7 +868,10 @@ function pause() {
 // ---------- opening ----------
 // a phone only lets sound start inside a touch, and may stop it again after a call: every touch asks
 for (const kind of ['pointerup', 'touchend', 'click']) addEventListener(kind, () => { if (!document.hidden && $('sheet').querySelector('.paused') === null) { sound.wake(); if (document.body.classList.contains('home')) sound.music(true); } }, { capture: true, passive: true });
-$('film').lastElementChild.addEventListener('click', () => stage.skip());
+$('film').lastElementChild.addEventListener('click', (e) => { e.stopPropagation(); stage.skip(); });
+$('film').addEventListener('click', () => stage.next());
+$('radar').addEventListener('click', () => hud.map(true));
+$('plan').addEventListener('click', () => hud.map(false));
 $('pause').addEventListener('click', pause);
 $('view').addEventListener('click', () => {
   const behind = $('view').getAttribute('aria-pressed') !== 'true';

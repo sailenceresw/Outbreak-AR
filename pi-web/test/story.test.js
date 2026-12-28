@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { SAID } from '../public/js/said.js';
 import { BEAT_COUNT, CHAPTERS, ENDING_NAMES, PLACES, TALES, advance, advanceTale, beatFor, everyLine, finished, newStory, nextFor, readStory, taleFor, talesOf, waiting } from '../public/js/story.js';
-import { ARRIVE, LOOT, clear, isFree, slide } from '../public/js/town.js';
+import { ARRIVE, ARRIVE_NORTH, DOORS, LOOT, LOOT_NORTH, OUTSIDE, clear, isFree, slide } from '../public/js/town.js';
 
 // plays the whole story with these answers, one chapter a night
 function tell(answers) {
@@ -56,14 +56,18 @@ test('everything in the street can be walked to from the door', () => {
     }
   }
   const reached = [...seen].map((k) => k.split(',').map((n) => n / 4));
-  for (const at of [...Object.values(PLACES), ...LOOT, ...ARRIVE]) assert.ok(reached.some(([x, z]) => Math.hypot(x - at.x, z - at.z) < 0.6), JSON.stringify(at));
+  for (const at of [...Object.values(PLACES), ...LOOT, ...ARRIVE, ...LOOT_NORTH, ...ARRIVE_NORTH, ...DOORS]) assert.ok(reached.some(([x, z]) => Math.hypot(x - at.x, z - at.z) < 0.6), JSON.stringify(at));
 });
 
 test('walls stop feet and eyes, and nobody leaves the street', () => {
   assert.equal(clear({ x: -10.5, z: 2 }, { x: -16, z: 2 }), false);
   assert.equal(clear({ x: 0, z: -4 }, { x: 0, z: -12 }), true);
   const p = slide({ x: 900, z: -900 }, 0.3);
-  assert.ok(p.x < 24 && p.z > -21);
+  assert.ok(p.x < 35 && p.z > -57);
+  // the first street has no way out at its ends, only through the lanes behind the houses
+  assert.ok(slide({ x: 25.5, z: -11 }, 0.3).x < 24 && slide({ x: -25, z: -11 }, 0.3).x > -23.6);
+  assert.equal(isFree({ x: 30, z: -37 }), true);
+  for (const [name, x, z] of OUTSIDE) assert.ok(Math.hypot(slide({ x, z }, 0.3).x - x, slide({ x, z }, 0.3).z - z) < 1.2, `${name} can be reached`);
 });
 
 test('every line of the story has a voice', () => {

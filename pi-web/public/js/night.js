@@ -1,7 +1,7 @@
 // One night at the door, from midnight to dawn. Runs the fight, the knocks, the quiet hour and both endings.
 import * as THREE from 'three';
 import { GRENADES, GUNS, HOURS, KINDS, KNOCK_AFTER, QUIET_AFTER, STORY_NAMES, buildNight, buildVisitors, dice, scoreOf, skillsOf, turnedFace } from './rules.js';
-import { Body, LOOKS, allFiles, bodyOf, everybody, isLoaded, loadCast, mesh, personFor, picture, watch } from './models.js';
+import { Body, LOOKS, allFiles, bodyOf, everybody, isLoaded, loadCast, loadFaces, mesh, personFor, picture, watch } from './models.js';
 import { createRoom } from './room.js';
 import { buildGun } from './gun.js';
 import { buildWorld } from './world.js';
@@ -13,6 +13,7 @@ import { SUPPLIES, TORCHES, finds, newFacts, newKit, take, twistOf } from './ext
 import { sound } from './sound.js';
 import { createWalk } from './walk.js';
 import { createCall, createFilm } from './film.js';
+import { createRadar } from './radar.js';
 import { createUndead } from './undead.js';
 import { createOnline } from './online.js';
 import { createSelf } from './self.js';
@@ -109,7 +110,7 @@ export async function createStage(canvas, hud, progress) {
   async function bringEverything() {
     // the three on the title first, so the street isn't empty for long
     await loadCast(ON_TITLE.map(([look]) => LOOKS.walker[look]));
-    const [made, bomb, paint] = await Promise.all([buildGun(), mesh('grenade'), picture('grenade'), loadCast(everybody), world.town().then(world.rooms).then(world.detail)]);
+    const [made, bomb, paint] = await Promise.all([buildGun(), mesh('grenade'), picture('grenade'), loadCast(everybody).then(() => loadFaces(everybody)), world.town().then(world.rooms).then(world.detail)]);
     grenadeMesh = bomb;
     grenadeLook.map = paint;
     grenadeLook.needsUpdate = true;
@@ -161,6 +162,7 @@ export async function createStage(canvas, hud, progress) {
   scene.add(blast);
   const film = createFilm({ scene, view: camera, world, sound, key: porchLight, fill: blast });
   const call = createCall({ renderer, sound });
+  const radar = createRadar({ canvas: document.getElementById('radar'), page: document.getElementById('town') });
 
   const bits = createParticles(scene), marks = createMarks(scene);
   const muzzleAt = new THREE.Vector3(), way = new THREE.Vector3(), UPWARD = new THREE.Vector3(0, 1, 0);
@@ -1006,6 +1008,11 @@ export async function createStage(canvas, hud, progress) {
         muzzle.intensity = arm.quiet ? 0 : 7;
       },
       film,
+      perform,
+      finish,
+      you: () => (isLoaded(bodyOf(self.who)) ? bodyOf(self.who) : null),
+      // whoever a scene needs; it is played without waiting long for them
+      fetch: (names) => Promise.race([loadCast(names).then(() => loadFaces(names)).catch(() => {}), new Promise((resolve) => setTimeout(resolve, 4000))]),
       call(who) {
         call.show(who);
         hud.call(call.on ? who : null);
@@ -1052,6 +1059,8 @@ export async function createStage(canvas, hud, progress) {
     self.want(behind);
     dog.owned(comes);
     await Promise.all([gun.wear(who), self.wear(who), comes && dog.bring()]);
+    // your own face, for the scenes you are in; the night does not wait for it
+    void loadFaces([bodyOf(who)]).catch(() => {});
     self.carry(gun.copy(), gunId);
   }
   // the fallen who were somebody else: their bodies may arrive during the night
@@ -1125,6 +1134,62 @@ export async function createStage(canvas, hud, progress) {
     }
   }
   const skip = () => { skipped = true; sound.hush(); };
+  let hurried = false;
+  const next = () => { hurried = true; sound.hush(); };
+  // A conversation as a film: each line is a take of one or two shots, held for as long as it takes to say.
+  // place: told whenever the picture moves indoors (its name) or back to the street (null)
+  let set = null;
+  async function perform(takes, { hold = false, place = () => {} } = {}) {
+    skipped = false;
+    // the last choice may have been made in a room
+    if (set) place(set);
+    hud.scene(true, true);
+    try {
+      for (const { black, who, words, shots, far } of takes) {
+        if (black) {
+          hud.caption('');
+          hud.dark(true);
+          hud.black(true);
+          if (!skipped) await wait(1.2);
+          continue;
+        }
+        if (skipped) continue;
+        hurried = false;
+        if (far) sound.radio();
+        const said = await sound.say(who, words);
+        if (skipped) continue;
+        const long = said ? said + 0.4 : 1.9 + words.length * 0.05;
+        hud.caption(words, who);
+        for (const [i, shot] of shots.entries()) {
+          const where = shot.place === 'street' ? null : shot.place, seconds = shots.length > 1 ? long * (i ? 0.46 : 0.54) : long;
+          if (where !== set) {
+            world.inside((set = where));
+            place(where);
+          }
+          film.begin({ ...shot, seconds });
+          hud.dark(false);
+          for (const at of shot.knocks || []) sound.knock(at);
+          await until(() => skipped || hurried || film.over);
+          if (skipped || hurried) break;
+        }
+      }
+    } catch (error) {
+      finish();
+      throw error;
+    } finally {
+      hud.caption('');
+      sound.hush();
+    }
+    // a choice is made looking at whoever asked
+    if (!hold || !film.on) finish();
+    if (set === null) place(null);
+  }
+  function finish() {
+    film.end();
+    if (set) world.inside(null);
+    set = null;
+    hud.scene(false);
+  }
 
   // a walk of its own, with no night around it and nothing to lose but the walk
   async function stroll({ story, fallen, finish, gun: carried, ...me }) {
@@ -1660,7 +1725,9 @@ export async function createStage(canvas, hud, progress) {
     if (camera.fov !== wanted) camera.fov = wanted;
     camera.updateProjectionMatrix();
     camera.position.set(walk.me.x + Math.sin(time * 0.8) * 0.006, walk.me.y + EYE_HEIGHT - view.sink * (1 - self.amount) + Math.sin(time * 1.6) * 0.006 + walk.bobbing * 0.028 + (atDoor ? -0.03 : 0), walk.me.z + (atDoor ? -0.08 : 0));
-    if (walk.on) world.follow(walk.me.x, walk.me.z);
+    // the sky and the lamps go where the picture is
+    if (film.on && !world.within) world.follow(film.camera.position.x, film.camera.position.z);
+    else if (walk.on) world.follow(walk.me.x, walk.me.z);
     // everywhere you hold a gun you can be seen holding it. The peephole and the quiet hour stay behind your own eyes
     const abroad = mode === 'out', guard = mode === 'fight' || mode === 'ready' || (mode === 'over' && Boolean(run?.result));
     const outside = self.tick(step, {
@@ -1764,12 +1831,23 @@ export async function createStage(canvas, hud, progress) {
     muzzle.intensity = Math.max(0, muzzle.intensity - step * 90);
 
     moveCamera(step);
+    look();
     const due = sleepers;
     sleepers = [];
     for (const s of due) {
       if (s.test ? s.test(step) : (s.left -= step) <= 0) s.resolve();
       else sleepers.push(s);
     }
+  }
+  // the radar: who is about, seen from above. And whether the picture is taken from under a roof
+  function look() {
+    const bare = room.on && mode !== 'out' && mode !== 'undead', eye = film.on ? film.camera.position : walk.me, on = !film.on && (mode === 'fight' || (mode === 'out' && (walk.on || online.on)) || undead.on);
+    if (mode === 'out' && !world.within) world.sheltered(indoors(eye));
+    hud.radar(on);
+    if (!on) return;
+    const marks = online.on ? online.marks() : undead.on ? undead.marks() : walk.on ? walk.marks() : [];
+    if (!online.on && !undead.on) for (const z of dead) if (z.down < 0 && !z.gone) marks.push({ x: z.body.root.position.x, z: z.body.root.position.z, kind: !z.calm && (z.free ? z.awake : z.far < 8) ? 'awake' : 'dead' });
+    radar.draw(time, { me: undead.on ? undead.state().me : walk.me, yaw: view.yaw, marks, bare, room: online.on ? online.room : walk.room });
   }
   // rain that lands, and what your own feet throw up
   let owed = 0, walked = 0, where = null;
@@ -1844,6 +1922,10 @@ export async function createStage(canvas, hud, progress) {
     stroll,
     show,
     skip,
+    next,
+    // the whole town on one page; false where there is no town to show
+    map: () => radar.open(),
+    get shared() { return Boolean(online.on); },
     home,
     // through your own eyes, or from behind
     behind: (on) => self.want(on),

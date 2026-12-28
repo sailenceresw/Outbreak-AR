@@ -4,10 +4,11 @@ import { FINISH } from './surface.js';
 import * as THREE from 'three';
 import { Body } from './models.js';
 import { sound } from './sound.js';
-import { ARRIVE, DOORS, LOOT, OUTSIDE, clear, enterRoom, ground, indoors, isFree, reach, slide, underfoot } from './town.js';
+import { ARRIVE, ARRIVE_NORTH, DOORS, LOOT, LOOT_NORTH, OUTSIDE, clear, enterRoom, ground, indoors, isFree, reach, slide, underfoot } from './town.js';
 import { ROOMS } from './rooms.js';
 import { searchResult } from './extras.js';
 import { canCall } from './film.js';
+import { actors, direct } from './talkie.js';
 import { chapterShot } from './scenes.js';
 
 const SPEED = 2.7,
@@ -15,6 +16,7 @@ const SPEED = 2.7,
   // every one of them stops before it attacks. The last chapter says why
   STARE = 1.6;
 const DOORSTEP = { x: 0, z: -2.5 };
+const ARRIVALS = [...ARRIVE, ...ARRIVE_NORTH], FINDS = [...LOOT, ...LOOT_NORTH];
 const between = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const clamp = (v, low, high) => Math.max(low, Math.min(high, v));
 
@@ -24,13 +26,59 @@ const block = (w, h, d, material, y = 0, x = 0) => {
   m.position.set(x, y, 0);
   return m;
 };
-// small things, made of a few boxes each
+// paper with writing on it: lines that wander, and never quite reach the edge
+let ruled = null;
+function written() {
+  if (ruled) return ruled;
+  const c = document.createElement('canvas');
+  c.width = 128;
+  c.height = 168;
+  const ink = c.getContext('2d');
+  ink.fillStyle = '#e9dfcb';
+  ink.fillRect(0, 0, 128, 168);
+  ink.strokeStyle = '#38424f';
+  ink.lineWidth = 1.7;
+  for (let row = 0; row < 11; row++) {
+    ink.beginPath();
+    for (let x = 14; x < 74 + ((row * 37) % 42); x += 2) {
+      if ((x * 7 + row * 13) % 46 < 5) ink.moveTo(x, 22 + row * 12.6);
+      else ink.lineTo(x, 22 + row * 12.6 + Math.sin(x * 1.9 + row) * 2.6 + Math.sin(x * 0.7) * 1.4);
+    }
+    ink.stroke();
+  }
+  ruled = new THREE.CanvasTexture(c);
+  ruled.colorSpace = THREE.SRGBColorSpace;
+  return ruled;
+}
+const page = (w, d, y) => {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), paint('#ffffff', { map: written(), side: THREE.DoubleSide }));
+  m.rotation.x = -Math.PI / 2;
+  m.position.y = y;
+  return m;
+};
+const turned = (m, x = 0, y = 0, z = 0) => { m.rotation.set(x, y, z); return m; };
+const rod = (r, long, material) => new THREE.Mesh(new THREE.CylinderGeometry(r, r, long, 14), material);
+const put = (m, x, y, z) => { m.position.set(x, y, z); return m; };
+// small things, seen from as near as you would hold them
 const THINGS = {
-  radio: () => [block(0.24, 0.16, 0.08, paint('#3b4038')), block(0.1, 0.1, 0.09, paint('#15120f'), 0.01), block(0.008, 0.3, 0.008, paint('#b9b4a8'), 0.2, 0.1)],
-  key: () => [block(0.09, 0.012, 0.02, paint('#c9a24a', { metalness: 0.6 })), block(0.07, 0.006, 0.05, paint('#e6dccb'), 0, -0.08)],
-  ring: () => [new THREE.Mesh(new THREE.TorusGeometry(0.022, 0.005, 8, 20), paint('#e0b34e', { metalness: 0.8, roughness: 0.3 }))],
-  note: () => [block(0.16, 0.005, 0.21, paint('#e6dccb'))],
-  diary: () => [block(0.17, 0.04, 0.23, paint('#5a1f18')), block(0.16, 0.03, 0.232, paint('#ddd2bd'), 0.001)],
+  radio: () => {
+    const shell = paint('#3d4a40'), dark = paint('#14110f'), steel = paint('#b9b4a8', { metalness: 0.7, roughness: 0.35 });
+    const grille = Array.from({ length: 6 }, (_, i) => put(block(0.1, 0.006, 0.006, steel), -0.05, -0.035 + i * 0.014, 0.043));
+    return [block(0.24, 0.15, 0.08, shell), block(0.246, 0.012, 0.086, dark, 0.07), block(0.246, 0.012, 0.086, dark, -0.07), put(block(0.112, 0.096, 0.004, dark), -0.05, 0, 0.041), ...grille,
+      put(block(0.07, 0.026, 0.004, new THREE.MeshBasicMaterial({ color: '#ffb861' })), 0.06, 0.035, 0.041), put(block(0.002, 0.026, 0.006, paint('#a3221a')), 0.072, 0.035, 0.042),
+      put(turned(rod(0.014, 0.016, steel), Math.PI / 2), 0.04, -0.018, 0.045), put(turned(rod(0.014, 0.016, steel), Math.PI / 2), 0.084, -0.018, 0.045),
+      put(turned(rod(0.0028, 0.34, steel), 0, 0, -0.3), 0.145, 0.23, 0), put(block(0.16, 0.014, 0.02, dark), -0.01, 0.105, 0), put(block(0.014, 0.034, 0.02, dark), -0.085, 0.088, 0), put(block(0.014, 0.034, 0.02, dark), 0.065, 0.088, 0)];
+  },
+  key: () => {
+    const brass = paint('#c9a24a', { metalness: 0.8, roughness: 0.32 }), bow = new THREE.Mesh(new THREE.TorusGeometry(0.02, 0.006, 8, 22), brass);
+    return [put(turned(bow, Math.PI / 2), 0.045, 0, 0), put(turned(rod(0.0055, 0.075, brass), 0, 0, Math.PI / 2), -0.012, 0, 0), put(block(0.008, 0.006, 0.022, brass), -0.042, 0, 0.012), put(block(0.008, 0.006, 0.015, brass), -0.026, 0, 0.01), put(turned(page(0.055, 0.075, 0.001), -Math.PI / 2, 0, 0.5), 0.1, 0.002, 0.03)];
+  },
+  ring: () => [turned(new THREE.Mesh(new THREE.TorusGeometry(0.022, 0.0042, 12, 40), paint('#e0b34e', { metalness: 0.95, roughness: 0.18 })), 1.25)],
+  note: () => [put(turned(page(0.16, 0.21, 0), -Math.PI / 2 + 0.03, 0, 0.12), 0, 0.006, 0), put(block(0.07, 0.02, 0.05, paint('#6b6a64')), 0.05, 0.016, -0.07)],
+  diary: () => {
+    const cover = paint('#5a1f18', { roughness: 0.55 });
+    return [put(block(0.17, 0.008, 0.23, cover), -0.09, 0, 0), put(block(0.17, 0.008, 0.23, cover), 0.09, 0, 0), put(block(0.16, 0.018, 0.22, paint('#ddd2bd')), -0.085, 0.012, 0), put(block(0.16, 0.018, 0.22, paint('#ddd2bd')), 0.085, 0.012, 0), put(page(0.155, 0.215, 0.0225), -0.085, 0.0225, 0), put(page(0.155, 0.215, 0.0225), 0.085, 0.0225, 0), put(block(0.006, 0.002, 0.26, paint('#a3221a')), 0.004, 0.024, 0.02)];
+  },
   bandage: () => [block(0.22, 0.13, 0.16, paint('#d9d3c6')), block(0.1, 0.03, 0.162, paint('#a3221a')), block(0.03, 0.1, 0.162, paint('#a3221a'))],
   rounds: () => [block(0.16, 0.09, 0.11, paint('#4a5138')), block(0.162, 0.025, 0.112, paint('#c9a24a', { metalness: 0.6 }), 0.02)],
   // heard, not seen
@@ -69,7 +117,7 @@ export function createWalk({ scene, camera, view, hud, night }) {
     root.add(light);
     root.position.set(at.x, ground(at), at.z);
     scene.add(root);
-    const item = { root, small, light, at, use, label, reach };
+    const item = { root, small, light, at, use, label, reach, kind };
     on.items.push(item);
     return item;
   }
@@ -175,7 +223,8 @@ export function createWalk({ scene, camera, view, hud, night }) {
 
   // ---------- the dead, on their own feet ----------
   function arrive(kind, calm = false) {
-    const far = ARRIVE.filter((p) => between(p, me) > 9 && isFree(p));
+    // close enough to matter, too far to be seen appearing; and never from the other end of town
+    const free = ARRIVALS.filter((p) => between(p, me) > 10 && isFree(p)), close = free.filter((p) => between(p, me) < 27), far = close.length ? close : free;
     if (!far.length) return;
     const at = far[Math.floor(Math.random() * far.length)];
     const z = night.spawn(kind, on.fallen.length && Math.random() < 0.5 ? on.fallen.shift() : null);
@@ -350,8 +399,10 @@ export function createWalk({ scene, camera, view, hud, night }) {
     }
     if (on.searching) rummage(time);
     if (!on.room && !on.calm && !on.hush && !on.talking && now > on.nextDead) {
-      on.nextDead = now + (late ? 2.2 : 9);
-      const there = night.dead().filter((z) => z.down < 0).length;
+      on.nextDead = now + (late ? 2.2 : night.dead().some((z) => z.down < 0 && z.far < 27) ? 9 : 2.5);
+      // the ones you left behind are let go of, so there are always some where you are
+      for (const z of night.dead()) if (z.free && z.far > 36) z.gone = true;
+      const there = night.dead().filter((z) => z.down < 0 && !z.gone).length;
       if (there < (late ? 11 : on.crowd)) {
         const z = arrive(on.kinds[Math.floor(Math.random() * on.kinds.length)]);
         if (late && z) Object.assign(z, { awake: true, seen: { x: me.x, z: me.z } });
@@ -386,7 +437,7 @@ export function createWalk({ scene, camera, view, hud, night }) {
   // beat: this chapter's part of the story, or null. told(choice): called once, when it has been heard to the end.
   async function out({ beat, bell = 75, chapter = 0, fallen = [], told, hint, keep, kept, boards }) {
     const calm = Boolean(beat?.calm);
-    on = { items: [], fallen: [...fallen], time: 0, bell: calm ? 0 : bell, nextDead: 0, crowd: 4 + Math.min(3, chapter), kinds: ['walker', 'walker', 'walker', chapter > 0 ? 'runner' : 'walker', chapter > 1 ? 'crawler' : 'walker'], calm, hush: Boolean(beat?.hush), goal: null, talking: false, label: null, room: null, searching: null, keep, kept, boards, been: {} };
+    on = { items: [], fallen: [...fallen], time: 0, bell: calm || !bell ? 0 : bell + (beat ? Math.max(0, between(beat.at, DOORSTEP) - 22) * 1.4 : 0), nextDead: 0, crowd: 4 + Math.min(3, chapter), kinds: ['walker', 'walker', 'walker', chapter > 0 ? 'runner' : 'walker', chapter > 1 ? 'crawler' : 'walker'], calm, hush: Boolean(beat?.hush), goal: null, talking: false, label: null, room: null, searching: null, keep, kept, boards, been: {} };
     Object.assign(me, { ...DOORSTEP, y: 0 });
     stick.x = stick.y = 0;
     hud.walking(true);
@@ -399,7 +450,7 @@ export function createWalk({ scene, camera, view, hud, night }) {
       }
     }
     const lying = (i) => ['bandage', 'rounds', 'grenade', 'rounds', 'rounds'][i % 5];
-    const spots = LOOT.filter((p) => between(p, DOORSTEP) > 3).sort(() => Math.random() - 0.5).slice(0, calm ? 0 : 5);
+    const spots = FINDS.filter((p) => between(p, DOORSTEP) > 3).sort(() => Math.random() - 0.5).slice(0, calm ? 0 : 10);
     spots.forEach((at, i) =>
       lay(
         lying(i),
@@ -429,6 +480,13 @@ export function createWalk({ scene, camera, view, hud, night }) {
       hud.scene(false);
       on.talking = false;
     }
+    if (beat) {
+      // whoever has something to say is seen saying it, before you take a step
+      on.talking = true;
+      await act(beat.call, { goal: beat.at });
+      on.talking = false;
+      Object.assign(on, { time: 0, nextDead: 0 });
+    }
     hud.dark(false);
     const first = hint ? [['', 'Left thumb walks. Right thumb looks. Tap to shoot. Walk slowly and they won’t hear you.'], ['', 'A light by a door means it opens. Go in, and search what you find.']] : [];
     if (beat) {
@@ -438,7 +496,7 @@ export function createWalk({ scene, camera, view, hud, night }) {
       // things on tables stand a little further from your feet
       lay(beat.thing || 'sound', { ...at, z: at.z + (beat.who ? 0 : { kitchen: 0.55, desk: 0.7 }[beat.place] || 0) }, (item) => void hear(beat, item, told).catch(() => {}), beat.take, beat.who ? 2.4 : 1.9).first = true;
       hud.goal((on.words = beat.goal));
-      void say([...first, ...beat.call]).catch(() => {});
+      void say(first).catch(() => {});
     } else {
       hud.goal((on.words = 'Look around'));
       void say(first).catch(() => {});
@@ -491,35 +549,63 @@ export function createWalk({ scene, camera, view, hud, night }) {
     if (on?.speech === mine) night.call(null);
   }
 
+  // plays these lines as a film, with you, whoever is here and whoever is far away. hold: stay on the last picture
+  async function act(lines, { person = null, thing = null, goal = null, hold = false } = {}) {
+    const mine = on, back = [];
+    const hide = (what) => { if (what.visible) back.push(what); what.visible = false; };
+    on.show?.();
+    on.show = null;
+    const takes = direct(lines, { you: night.you(), me: { x: me.x, z: me.z }, face: view.toYaw + Math.PI, person, thing, goal });
+    await night.fetch(actors(takes));
+    if (on !== mine) return;
+    if (on.person) hide(on.person.root);
+    for (const item of on.items) hide(item.light);
+    // nobody stands between you and the camera
+    for (const z of night.dead()) if (between(z.at || z.body.root.position, me) < 3.4) hide(z.body.root);
+    const others = [...on.items.map((i) => i.root), ...night.dead().map((z) => z.body.root)].filter((r) => r.visible);
+    try {
+      await night.perform(takes, { hold, place: (name) => { for (const r of others) r.visible = !name; } });
+    } finally {
+      const show = () => { for (const r of [...others, ...back]) r.visible = true; };
+      // while the last picture is held, whoever is in it must not stand there twice
+      if (hold && night.film.on && on === mine) on.show = show;
+      else show();
+    }
+  }
+
   // stands still and listens; the dead wait too, because nobody can read and run
   async function hear(beat, item, told) {
-    lift(item);
     on.goal = null;
     on.talking = true;
     hud.act(null);
     if (beat.at.look) face(...beat.at.look);
-    if (beat.thing && beat.thing !== 'sound' && beat.thing !== 'door') sound.take();
     if (beat.place === 'gate') for (const at of [0, 0.5, 1, 2, 2.5]) sound.knock(at);
     if (beat.place === 'gate') await night.wait(3.2);
     if (on.person) {
       turnTo(on.person);
       face(on.person.root.position.x, on.person.root.position.z);
-      await night.wait(0.5);
-      night.face(on.person);
+      await night.wait(0.3);
     }
-    await say(beat.found);
+    const here = {
+      person: on.person && { who: beat.who, name: on.name, x: on.person.root.position.x, z: on.person.root.position.z },
+      thing: beat.thing && beat.thing !== 'sound' && beat.thing !== 'door' ? { x: item.at.x, y: item.root.position.y + item.small.position.y, z: item.at.z } : null,
+    };
+    await act(beat.found, { ...here, hold: Boolean(beat.choice) });
+    if (here.thing) sound.take();
+    lift(item);
     let choice = null;
     if (beat.choice) {
       choice = await hud.choose(beat.choice.yes, beat.choice.no, (check) => night.until(check));
       if (beat.choice.shot === choice) {
-        night.face(null);
         night.fire();
         on.person?.play('death', { rate: 1.3 });
-        await night.wait(1.6);
+        await night.wait(0.4);
       }
-      await say(beat.choice.after[choice]);
+      await act(beat.choice.after[choice], { person: here.person, hold: true });
+      night.finish();
+      on.show?.();
+      on.show = null;
     }
-    night.face(null);
     const ending = told(choice);
     if (ending) {
       on.over = ending;
@@ -584,6 +670,15 @@ export function createWalk({ scene, camera, view, hud, night }) {
     out,
     tick,
     roam,
+    // what the radar shows of the walk itself
+    marks() {
+      const here = on.items.map((i) => ({ x: i.at.x, z: i.at.z, kind: i.kind === 'door' && !i.first ? 'door' : ['bandage', 'rounds', 'grenade'].includes(i.kind) ? 'loot' : null })).filter((m) => m.kind);
+      if (on.person?.root.visible) here.push({ x: on.person.root.position.x, z: on.person.root.position.z, kind: 'alive' });
+      const to = on.room ? null : on.goal || (on.calm ? null : DOORSTEP);
+      if (to) here.push({ x: to.x, z: to.z, kind: 'goal' });
+      return here;
+    },
+    get room() { return on?.room || null; },
     shotHeard,
     // a wall stops a bullet
     sees: (z) => clear(me, z.at),

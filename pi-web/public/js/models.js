@@ -110,6 +110,24 @@ export const mesh = (name) => once(`${name}.bin`, async () => {
   return { geometry, heading: h };
 });
 
+// a head's own shapes: which of its points move, and how far, for each
+const faceShapes = (name) => once(`${name}-face.bin`, async () => {
+  const { heading: h, take } = open(await bytes(`${name}-face.bin`)), { geometry } = await mesh(name);
+  const points = take(Uint16Array, h.points), moves = take(Int8Array, h.shapes.length * h.points * 3), all = geometry.attributes.position.count;
+  // its own copy of the body, sharing every array: the many who never speak should not carry these about
+  const speaking = new THREE.BufferGeometry();
+  for (const [key, value] of Object.entries(geometry.attributes)) speaking.setAttribute(key, value);
+  speaking.setIndex(geometry.index);
+  speaking.boundingSphere = geometry.boundingSphere;
+  speaking.morphTargetsRelative = true;
+  speaking.morphAttributes.position = h.shapes.map((_, s) => {
+    const to = new Float32Array(all * 3), by = h.scale[s] / 127;
+    for (let i = 0; i < h.points; i++) for (let k = 0; k < 3; k++) to[points[i] * 3 + k] = moves[(s * h.points + i) * 3 + k] * by;
+    return new THREE.BufferAttribute(to, 3);
+  });
+  return { geometry: speaking, shapes: h.shapes };
+});
+
 export const place = (name) => once(`place:${name}`, async () => {
   const { heading, seek, take } = open(await bytes(`${name}.bin`));
   return heading.map(({ m, v, t, at, big }) => {
@@ -139,6 +157,8 @@ const CAST = {
   seven: { tall: 1.8, later: true, hair: true },
   // the neighbours, before
   town1: { body: 'neighbour', skin: 'neighbour-alive', tall: 1.7, plain: true, woman: true }, town2: { body: 'shopkeeper', skin: 'shopkeeper-alive', tall: 1.68, plain: true, woman: true }, town4: { body: 'student', skin: 'student-alive', tall: 1.76, plain: true },
+  // Dinesh, before the fever
+  karki: { body: 'dinesh', skin: 'dinesh-alive', tall: 1.86 },
 };
 for (const who of ['gardener', 'lumber', 'builder', 'medic', 'riot', 'fire']) CAST[`${who}-dead`] = { ...CAST[who], body: who, skin: `${who}-dead` };
 // which body a survivor is, breathing or not
@@ -163,9 +183,15 @@ const load = (who) => once(`who:${who}`, async () => {
   const top = heading.low[1] + heading.size[1];
   ready[who] = { ...c, name: who, lifts: {}, geometry, heading, material, scale: c.tall / top, aligned: {} };
 });
+// Gives these people faces that move. Best tried before a scene; without it they still act, with their jaws
+const HEADS = ['mira', 'suraj', 'asha', 'neighbour', 'shopkeeper', 'student', 'dinesh', 'seven', 'gardener', 'medic', 'builder', 'lumber', 'fire', 'riot'];
+export const loadFaces = (names) => Promise.all(names.filter((who) => HEADS.includes(CAST[who]?.body || who) && !CAST[who]?.skin?.endsWith('-dead')).map(async (who) => {
+  await load(who);
+  ready[who].speaking = await faceShapes(CAST[who].body || who);
+}));
 export const loadCast = (names) => Promise.all([loadMotion(), ...names.map(load)]);
 // the bought and earned guns wait until somebody carries one
-const waits = new RegExp(`^(arm-|dog\\.|hands-(?!n\\.)|(${Object.keys(CAST).filter((who) => CAST[who].later && !CAST[who].body).join('|')})[-.])`);
+const waits = new RegExp(`^(arm-|(${['seven', 'gardener', 'medic', 'builder', 'lumber', 'fire', 'riot'].join('|')})-face|dog\\.|hands-(?!n\\.)|(${Object.keys(CAST).filter((who) => CAST[who].later && !CAST[who].body).join('|')})[-.])`);
 export const allFiles = Object.keys(SIZES).filter((name) => !waits.test(name));
 export const everybody = Object.keys(CAST).filter((who) => !CAST[who].later);
 
@@ -265,6 +291,20 @@ export class Body {
     this.hold = null;
     this.curls = {};
     this.real = names.map(() => new THREE.Quaternion());
+  }
+  // a face that can speak, if this one has arrived. Returns whether it has
+  wake() {
+    const { speaking } = this.model;
+    if (!speaking || this.skin.geometry === speaking.geometry) return Boolean(speaking);
+    this.skin.geometry = speaking.geometry;
+    this.skin.updateMorphTargets();
+    return true;
+  }
+  // how much of each shape, from 0 to 1; the ones left out rest
+  shapes(much) {
+    const { speaking } = this.model, set = this.skin.morphTargetInfluences;
+    if (!speaking || !set) return;
+    for (let i = 0; i < speaking.shapes.length; i++) set[i] = much[speaking.shapes[i]] || 0;
   }
   get woman() { return Boolean(this.model.woman); }
 

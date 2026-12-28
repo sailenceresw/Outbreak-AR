@@ -1,6 +1,7 @@
 // Scenes played by the game's own people in the game's own places: where the camera goes, who stands where, what is said.
 // Also the faces on the phone, whose mouths move with the voice.
 import * as THREE from 'three';
+import { Face } from './face.js';
 import { Body } from './models.js';
 
 const ease = (k) => k * k * (3 - 2 * k);
@@ -17,15 +18,19 @@ export function createFilm({ scene, view, world, sound, key, fill }) {
     }
     cast = [];
   }
-  function enter([who, part]) {
-    const body = new Body(who);
-    body.play(part.clip || 'idle', { rate: part.rate ?? 1, from: part.from ?? Math.random() * 2 });
+  // whoever was in the last shot too plays on, so a cut changes the picture and not the person
+  function enter([who, part], before) {
+    const kept = before.findIndex((c) => c.body.who === who && c.part.clip === part.clip);
+    const was = kept < 0 ? null : before.splice(kept, 1)[0], body = was?.body || new Body(who);
+    if (!was) body.play(part.clip || 'idle', { rate: part.rate ?? 1, from: part.from ?? Math.random() * 2 });
+    const face = was ? was.face : !part.dead && body.wake() ? new Face(body) : null;
+    if (face) Object.assign(face, { mood: part.mood || 'plain', tilt: part.head || [0, 0, 0] });
     body.root.position.set(part.at[0], part.y ?? 0, part.at[1]);
     body.root.rotation.y = part.face ?? 0;
     if (part.head) body.bend('head', ...part.head);
     if (part.down) body.root.rotation.x = part.down;
     scene.add(body.root);
-    cast.push({ body, part });
+    cast.push({ body, part, face });
   }
   function frame(k) {
     const e = shot.steady ? k : ease(k);
@@ -43,7 +48,8 @@ export function createFilm({ scene, view, world, sound, key, fill }) {
     get on() { return Boolean(shot || close); },
     // one shot: { from, to, look, lookTo, fov, cast, light, seconds }. The clock is moved by tick.
     begin(next) {
-      dismiss();
+      const before = cast;
+      cast = [];
       shot = next;
       time = 0;
       from.fromArray(shot.from);
@@ -51,7 +57,11 @@ export function createFilm({ scene, view, world, sound, key, fill }) {
       lookFrom.fromArray(shot.look);
       lookTo.fromArray(shot.lookTo || shot.look);
       camera.fov = shot.fov || 50;
-      for (const part of shot.cast || []) enter(part);
+      for (const part of shot.cast || []) enter(part, before);
+      for (const { body } of before) {
+        scene.remove(body.root);
+        body.drop();
+      }
       if (shot.light) {
         const [colour, power, at, towards] = shot.light;
         key.color.set(colour);
@@ -64,6 +74,9 @@ export function createFilm({ scene, view, world, sound, key, fill }) {
       frame(0);
     },
     lengthen(seconds) { if (shot) shot.seconds = Math.max(shot.seconds || 0, seconds); },
+    // how far through the shot we are, in seconds
+    get time() { return time; },
+    get shot() { return shot; },
     get over() { return !shot || time >= (shot.seconds || 4); },
     end() {
       dismiss();
@@ -86,12 +99,13 @@ export function createFilm({ scene, view, world, sound, key, fill }) {
       if (shot) {
         time += step;
         frame(Math.min(1, time / (shot.seconds || 4)));
-        for (const { body, part } of cast) {
+        for (const { body, part, face } of cast) {
           if (part.go) {
             body.root.position.x += part.go[0] * step;
             body.root.position.z += part.go[1] * step;
           }
-          if (part.talks) body.jaw = sound.loud() * 0.24;
+          if (face) face.tick(step, part.talks ? sound.mouth() || '.' : null, part.talks ? sound.loud() : 0);
+          else if (part.talks) body.jaw = sound.loud() * 0.24;
           if (part.dead) body.jaw = 0.2 + Math.sin(drift * 3 + part.at[0]) * 0.1;
           if (part.turn) body.root.rotation.y += part.turn * step;
           body.tick(step);
@@ -136,6 +150,7 @@ export function createCall({ renderer, sound }) {
       if (!faces[who]) {
         faces[who] = new Body(who);
         faces[who].play('still', { rate: 0.7 });
+        if (faces[who].wake()) faces[who].life = new Face(faces[who]);
         booth.add(faces[who].root);
       }
       faces[who].root.visible = true;
@@ -145,8 +160,9 @@ export function createCall({ renderer, sound }) {
       if (!who) return;
       time += step;
       const body = faces[who], loud = sound.loud();
-      body.jaw = loud * 0.26;
-      body.bend('head', -0.05 + Math.sin(time * 1.1) * 0.03 - loud * 0.07, Math.sin(time * 0.7) * 0.09, Math.sin(time * 0.5) * 0.04);
+      if (body.life) body.life.tick(step, sound.mouth() || '.', loud);
+      else body.jaw = loud * 0.26;
+      if (!body.life) body.bend('head', -0.05 + Math.sin(time * 1.1) * 0.03 - loud * 0.07, Math.sin(time * 0.7) * 0.09, Math.sin(time * 0.5) * 0.04);
       body.tick(step);
       body.root.updateWorldMatrix(true, true);
       body.head.localToWorld(head.copy(body.face));

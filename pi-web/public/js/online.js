@@ -496,6 +496,14 @@ export function createOnline({ scene, hud, world, night, view, walk }) {
     fired() { if (on?.arena) on.arena.me.n++; },
     get on() { return Boolean(on?.arena) && on.arena.state.phase !== 'wait'; },
     get dead() { return Boolean(on?.body); },
+    get room() { return on.house ? ROOMS[DOORS[on.house - 1].room] : null; },
+    // the radar shows your own side always, and the other side as red or as something warm
+    marks() {
+      const { me, state } = on.arena, here = me.r || 0;
+      const people = on.arena.others().filter((one) => !one.down && (one.r || 0) === here).map((one) => ({ x: one.x, z: one.z, kind: one.s === 'h' ? 'alive' : me.s === 'h' ? 'awake' : 'dead' }));
+      const doors = here ? [{ x: 0, z: ROOMS[DOORS[here - 1].room].deep / 2, kind: 'door' }] : DOORS.map((d) => ({ x: d.x, z: d.z, kind: 'door' }));
+      return [...people, ...doors, ...(me.s === 'h' && !here ? state.crates.map((c) => ({ x: c.x, z: c.z, kind: 'loot' })) : [])];
+    },
     // nobody shoots between rounds
     get resting() { return Boolean(on) && on.arena?.state.phase !== 'play'; },
     state: () => on && { rounds: on.rounds, best: on.best, points: on.points, hosting: on.arena?.hosting, peers: on.arena?.peers, me: on.arena && { ...on.arena.me }, ...(on.arena && structuredClone(on.arena.state)), others: on.arena?.others().map(({ id, s, x, z, hp, name, down }) => ({ id, s, x, z, hp, name, down })), label: on.label },

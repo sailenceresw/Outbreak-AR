@@ -26,6 +26,7 @@ CAST = {
     'Kamala’s note': ('bf_emma', 0.82, False),
     'Dinesh': ('bm_lewis', 0.72, False),
     'Dinesh’s diary': ('bm_lewis', 0.86, False),
+    'Sagar': ('am_liam', 1.0, False),
     'Rekha': ('bf_alice', 0.98, False),
     'Rekha’s ledger': ('bf_alice', 0.88, False),
     'Bishnu': ('bm_daniel', 0.88, True),

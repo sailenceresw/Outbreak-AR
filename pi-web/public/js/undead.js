@@ -5,7 +5,7 @@ import { Body, LOOKS } from './models.js';
 import { FINISH } from './surface.js';
 import { createShoulder } from './shoulder.js';
 import { sound } from './sound.js';
-import { ARRIVE, clear, ground, isFree, reach, slide, underfoot } from './town.js';
+import { ARRIVE, clear, ground, isFree, slide, underfoot } from './town.js';
 import { ENDS, LEFT, NEED, bite, endOf, fade, newSelf, remember, said, sees, shot, slips } from './afterwards.js';
 
 const SPEED = 1.75,
@@ -43,7 +43,7 @@ export function createUndead({ scene, view, hud, world, night, stick }) {
 
   const somewhere = (from, low) => {
     for (let i = 0; i < 30; i++) {
-      const p = { x: THREE.MathUtils.lerp(reach().left, reach().right, Math.random()), z: THREE.MathUtils.lerp(-15.5, -4, Math.random()) };
+      const p = { x: THREE.MathUtils.lerp(-21, 22, Math.random()), z: THREE.MathUtils.lerp(-15.5, -4, Math.random()) };
       if (isFree(p, 0.4) && between(p, from) > low) return p;
     }
     return { x: 0, z: -11 };
@@ -371,6 +371,7 @@ export function createUndead({ scene, view, hud, world, night, stick }) {
     run, tick, camera, clearUp,
     get on() { return Boolean(on); },
     get mind() { return on?.self.mind ?? 1; },
+    marks: () => [...on.things.map((t) => ({ ...t.at, kind: 'loot' })), ...on.living.map((p) => ({ ...p.at, kind: 'alive' })), ...on.others.map((o) => ({ ...o.at, kind: 'dead' })), ...(on.homeward || on.self.found >= NEED ? [{ ...HOME, kind: 'goal' }] : [])],
     // for the tests
     state: () => on && { me: { ...on.me }, self: { ...on.self }, label: on.label, things: on.things.map((t) => t.at), living: on.living.map((p) => ({ ...p.at, noticed: p.noticed })), quiet: on.quiet },
     to(x, z) { Object.assign(on.me, slide({ x, z }, 0.3)); },

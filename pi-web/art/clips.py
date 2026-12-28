@@ -36,6 +36,22 @@ CLIPS = {
     'strollF': (X_ + 'f_walk_neutral.max.fbx', 0, 1, 1),
     'jog': (X_ + 'm_run_neutral.max.fbx', 0, 1, 1),
     'jogF': (X_ + 'f_run_neutral.max.fbx', 0, 1, 1),
+    # acting: what hands and shoulders do while somebody speaks, and while they listen
+    'talk': (I_ + 'm_gestic_talk_neutral_01.max.fbx', 0, 7, 1),
+    'talkF': (I_ + 'f_gestic_talk_neutral_01.max.fbx', 0, 7, 1),
+    'plead': (I_ + 'm_gestic_talk_nervous_01.max.fbx', 0, 6, 1),
+    'pleadF': (I_ + 'f_gestic_talk_nervous_01.max.fbx', 0, 6, 1),
+    'sad': (I_ + 'm_gestic_talk_sad_01.max.fbx', 0, 6, 1),
+    'sadF': (I_ + 'f_gestic_talk_sad_01.max.fbx', 0, 6, 1),
+    'gladF': (I_ + 'f_gestic_talk_excited_01.max.fbx', 0, 5, 1),
+    'listen': (I_ + 'm_gestic_listen_neutral_01.max.fbx', 0, 6, 1),
+    'listenF': (I_ + 'f_gestic_listen_neutral_01.max.fbx', 0, 6, 1),
+    'phone': (I_ + 'm_cell_phone_talk_01.max.fbx', 0, 6, 1),
+    'hears': (I_ + 'm_cell_phone_listen_01.max.fbx', 0, 6, 1),
+    'sit': (I_ + 'm_sit_chair_idle_neutral_01.max.fbx', 0, 5, 1),
+    'sitF': (I_ + 'f_sit_chair_idle_neutral_01.max.fbx', 0, 5, 1),
+    'crouch': (I_ + 'm_crouch_idle.max.fbx', 0, 4, 1),
+    'search': (I_ + 'm_idle_look_around_01.max.fbx', 0, 5, 1),
 }
 RATE = 15
 out = {}
@@ -55,6 +71,10 @@ for name, (path, start, seconds, loops) in CLIPS.items():
     base = {k: (Y @ (arm.matrix_world @ arm.data.bones[v].matrix_local).to_3x3().normalized()) for k, v in table.items()}
     floor = min(rest[f'toe{s}'][1] for s in 'LR')
     hip = rest['hips'][1] - floor
+    # sitting files rest sitting down: measure against the legs, or everybody would sit on air
+    reach = rest['footL'][1] - floor + np.linalg.norm(rest['thighL'] - rest['shinL']) + np.linalg.norm(rest['shinL'] - rest['footL']) + rest['hips'][1] - rest['thighL'][1]
+    if hip < reach * 0.85:
+        hip = reach
     turns = np.zeros((count, len(BONES), 4))
     hips = np.zeros((count, 3))
     for i, t in enumerate(times):
