@@ -100,6 +100,8 @@ export async function buildGun() {
       flash.scale.setScalar({ shotgun: 1, revolver: 0.7, smg: 0.4, rifle: 0.45, crossbow: 0.001 }[id] || 0.65);
       dress();
     },
+    // where the barrel ends, in the world
+    barrel: (to) => flash.getWorldPosition(to),
     // struck: used as a hammer, with no shot in it
     fire(struck) {
       kick = 1;

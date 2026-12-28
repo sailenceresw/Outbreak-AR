@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { dice } from './rules.js';
 import { picture, place } from './models.js';
 import { ROOMS } from './rooms.js';
-import { FINISH, reflections, weathered, wetness } from './surface.js';
+import { FINISH, clock, reflections, weathered, wetness } from './surface.js';
 
 const SKIES = {
   fog: { fog: '#28343a', near: '#28343a', high: '#0b1216', density: 0.062, moon: 0.5 },
@@ -17,7 +17,7 @@ const SKIES = {
 const ROUGH = { asphalt: 0.72, glass: 0.12, car: 0.32, metal: 0.45, stone: 0.85, paint: 0.7, gloss: 0.42 };
 const SOFT = { metal: [0.7, 0.7] };
 // what the weather has got at, and how
-const WEATHER = { siding: 'wall', brick: 'wall', paint: 'wall', door: 'wall', asphalt: 'ground', stone: 'ground', line: 'ground', car: 'car', plaster: 'inner' };
+const WEATHER = { siding: 'wall', brick: 'wall', paint: 'wall', door: 'wall', asphalt: 'ground', stone: 'ground', line: 'ground', car: 'car', plaster: 'inner', roof: 'roof' };
 const PLAIN = { car: '#ffffff', rubber: '#0b0b0c', gloss: '#e8e4da', bulb: null, blink: null, tail: null, line: '#6f6c60', dim: null };
 
 export async function buildWorld(scene, renderer) {
@@ -35,7 +35,7 @@ export async function buildWorld(scene, renderer) {
       if (lit) material = new THREE.MeshBasicMaterial({ map, color: new THREE.Color(name === 'dim' ? '#4d443c' : '#ffffff').multiplyScalar(name === 'dim' ? 1 : 1.9) });
       else {
         material = new THREE.MeshStandardMaterial({ map, normalScale: new THREE.Vector2(...(SOFT[name] || [1, 1])), vertexColors: true, color: PLAIN[name] || '#ffffff', roughness: ROUGH[name] ?? 0.92, metalness: name === 'car' ? 0.12 : name === 'metal' ? 0.4 : 0 });
-        if (WEATHER[name]) weathered(material, WEATHER[name], { depth: name === 'asphalt' || name === 'line' ? 1 : 0.35 });
+        if (map || WEATHER[name]) weathered(material, WEATHER[name] || 'bare', { depth: name === 'asphalt' || name === 'line' ? 1 : 0.35 });
       }
     }
     if (!made[name] && !glow[name] && !(name in PLAIN) && !['lit', 'glass'].includes(name)) bumps.push([name, material]);
@@ -193,7 +193,12 @@ export async function buildWorld(scene, renderer) {
       fill.intensity = 0.16;
       scene.fog.color.set('#0b0c0d');
       scene.fog.density = 0.05;
+      wetness.value = 0;
     },
+    // the brightest lamp and how much mist there is to catch its light
+    lamp,
+    get mist() { return within ? [0.05, 0.004] : { fog: [0.2, 0.02], rain: [0.13, 0.014], storm: [0.14, 0.014], clear: [0.07, 0.008] }[weather]; },
+    get raining() { return rain.visible; },
     get within() { return within?.name || null; },
     brightness(value) {
       daylight = value;
@@ -247,6 +252,7 @@ export async function buildWorld(scene, renderer) {
     })),
     // returns true on the frame lightning strikes
     tick(time, step) {
+      clock.value = time;
       const buzz = api.lampOn && !(Math.sin(time * 1.7) > 0.93 && Math.sin(time * 47) > -0.2) ? 1 : 0.06;
       lamp.intensity = 60 * buzz * (1 - dawn * 0.8);
       far.intensity = api.lampOn ? 40 * (1 - dawn * 0.8) : 0;

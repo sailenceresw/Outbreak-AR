@@ -6,7 +6,9 @@ import { createRoom } from './room.js';
 import { buildGun } from './gun.js';
 import { buildWorld } from './world.js';
 import { createLens } from './lens.js';
-import { FINISH } from './surface.js';
+import { createMarks } from './marks.js';
+import { createParticles } from './particles.js';
+import { fineSurfaces, wetness } from './surface.js';
 import { SUPPLIES, TORCHES, finds, newFacts, newKit, take, twistOf } from './extras.js';
 import { sound } from './sound.js';
 import { createWalk } from './walk.js';
@@ -16,7 +18,7 @@ import { createSelf } from './self.js';
 import { Hero } from './hero.js';
 import { Dog, createDog } from './dog.js';
 import { BEAT_COUNT, nextFor } from './story.js';
-import { ground } from './town.js';
+import { ground, indoors, strikeAt } from './town.js';
 
 const EYE_HEIGHT = 1.62,
   RAIL = 1.85;
@@ -42,11 +44,11 @@ const clamp = (v, low, high) => Math.max(low, Math.min(high, v));
 
 // how much each phone is asked to draw, best first; one that really can't keep up is moved down
 const LEVELS = [
-  { ratio: 2, samples: 4, moon: true, shadow: true },
-  { ratio: 1.6, samples: 4, moon: true, shadow: true },
-  { ratio: 1.35, samples: 2, moon: true, shadow: true },
-  { ratio: 1.15, samples: 2, moon: false, shadow: true },
-  { ratio: 1, samples: 0, moon: false, shadow: false },
+  { ratio: 2, samples: 4, moon: true, shadow: true, deep: true, bits: 1 },
+  { ratio: 1.6, samples: 4, moon: true, shadow: true, deep: true, bits: 1 },
+  { ratio: 1.35, samples: 2, moon: true, shadow: true, deep: true, bits: 0.7 },
+  { ratio: 1.15, samples: 2, moon: false, shadow: true, deep: false, bits: 0.5 },
+  { ratio: 1, samples: 0, moon: false, shadow: false, deep: false, bits: 0.35 },
 ];
 // a phone that saves battery, or shows the game in a frame, draws 30 pictures a second however light they are,
 // so only fewer than this count as too slow
@@ -156,62 +158,16 @@ export async function createStage(canvas, hud, progress) {
   const film = createFilm({ scene, view: camera, world, sound, key: porchLight, fill: blast });
   const call = createCall({ renderer, sound });
 
-  // blood, breath and dust share one pool of soft dots
-  const DOTS = 260;
-  const dots = { at: new Float32Array(DOTS * 3), tint: new Float32Array(DOTS * 4), size: new Float32Array(DOTS), life: [], next: 0 };
-  for (let i = 0; i < DOTS; i++) dots.life.push(null);
-  const dotShape = new THREE.BufferGeometry();
-  dotShape.setAttribute('position', new THREE.BufferAttribute(dots.at, 3));
-  dotShape.setAttribute('tint', new THREE.BufferAttribute(dots.tint, 4));
-  dotShape.setAttribute('size', new THREE.BufferAttribute(dots.size, 1));
-  const dotCloud = new THREE.Points(
-    dotShape,
-    new THREE.ShaderMaterial({
-      transparent: true,
-      depthWrite: false,
-      uniforms: { scale: { value: 500 } },
-      vertexShader:
-        'attribute vec4 tint; attribute float size; uniform float scale; varying vec4 c; void main(){ c = tint; vec4 p = modelViewMatrix * vec4(position,1.); gl_PointSize = size * scale / max(.2,-p.z); gl_Position = projectionMatrix * p; }',
-      fragmentShader: `varying vec4 c; void main(){ float d = length(gl_PointCoord - .5) * 2.; gl_FragColor = vec4(c.rgb, c.a * smoothstep(1., .2, d));${FINISH} }`,
-    }),
-  );
-  dotCloud.frustumCulled = false;
-  scene.add(dotCloud);
-  function dot(where, speed, size, seconds, colour, alpha, weight = 7, grow = 0) {
-    dots.life[dots.next] = { p: where.clone(), v: speed, size, seconds, left: seconds, colour, alpha, weight, grow };
-    dots.next = (dots.next + 1) % DOTS;
-  }
-  function moveDots(step) {
-    dots.life.forEach((d, i) => {
-      if (!d) return;
-      d.left -= step;
-      d.v.y -= d.weight * step;
-      d.p.addScaledVector(d.v, step);
-      if (d.weight && d.p.y < 0.03) {
-        d.p.y = 0.03;
-        d.v.set(0, 0, 0);
-      }
-      const fade = Math.max(0, d.left / d.seconds);
-      dots.at.set([d.p.x, d.p.y, d.p.z], i * 3);
-      dots.tint.set([...d.colour, d.alpha * Math.min(1, fade * 2)], i * 4);
-      dots.size[i] = fade > 0 ? d.size + d.grow * (1 - fade) : 0;
-      if (!fade) dots.life[i] = null;
-    });
-    for (const name of ['position', 'tint', 'size']) dotShape.attributes[name].needsUpdate = true;
-  }
-  const BLOOD = [0.05, 0.002, 0.0015],
-    MIST = [0.2, 0.22, 0.26];
-  const spatter = (where, count, force) => {
-    for (let i = 0; i < count; i++)
-      dot(
-        where,
-        new THREE.Vector3((Math.random() - 0.5) * force, Math.random() * force * 0.7, (Math.random() - 0.65) * force),
-        0.02 + Math.random() * 0.05,
-        0.5 + Math.random() * 0.7,
-        BLOOD,
-        0.95,
-      );
-    dot(where, new THREE.Vector3(0, 0.1, -0.3), 0.2, 0.35, BLOOD, 0.5, 0, 0.35);
+  const bits = createParticles(scene), marks = createMarks(scene);
+  const muzzleAt = new THREE.Vector3(), way = new THREE.Vector3(), UPWARD = new THREE.Vector3(0, 1, 0);
+  // thrown away from whoever fired, and what falls stays on the ground
+  const spatter = (from, count, force) => {
+    const where = from.clone();
+    way.subVectors(where, camera.position).setY(0).normalize();
+    way.y = 0.25;
+    const floor = ground(where);
+    bits.blood(where, way.normalize(), count * 2, force * 1.7, floor);
+    if (!room.on || mode === 'out') for (let i = count > 12 ? 3 : 2; i--;) marks.blood(spot.set(where.x + way.x * (0.3 + Math.random()) + (Math.random() - 0.5) * 0.5, floor, where.z + way.z * (0.3 + Math.random()) + (Math.random() - 0.5) * 0.5), UPWARD, 0.16 + Math.random() ** 2 * 0.5);
   };
 
   // ---------- the player ----------
@@ -573,12 +529,31 @@ export async function createStage(canvas, hud, progress) {
     // pellets reach everybody in front of the barrel; a bolt goes through; a bullet stops in the first
     const hits = arm.cone ? all.filter((h) => h.away < arm.reach * 2) : all.slice(0, arm.through || 1);
     for (const hit of hits) wound(hit, arm.cone ? clamp(1.25 - hit.away / arm.reach, 0.2, 1) : 1);
+    leavesBarrel();
+    if (!hits.length || arm.cone) for (let i = arm.cone ? 5 : 1; i--;) strikes(arm.cone ? 0.07 : 0);
     const best = hits.find((h) => h.part === 'head') || hits[0];
     if (best) facts.hits++;
     hud.shot(x, y, best?.part, hits.some((h) => h.z.down >= 0));
     hud.ammo(ammo, false);
     if (ammo < 1) startReload();
     return best?.part === 'head';
+  }
+  // fire and smoke at the barrel, whichever way you are looked at
+  function leavesBarrel() {
+    if (self.shown) self.barrel(muzzleAt);
+    else gun.barrel(muzzleAt);
+    bits.muzzle(muzzleAt, ray.ray.direction, Boolean(arm.cone), arm.quiet);
+  }
+  // where a round ends that met nobody: a hole, and whatever the thing was made of
+  function strikes(wide) {
+    if (room.on && mode !== 'out') return;
+    way.copy(ray.ray.direction);
+    if (wide) way.add(spot.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(wide * 2)).normalize();
+    const end = strikeAt(camera.position, way, self.distance);
+    if (!end) return;
+    const at = new THREE.Vector3().copy(end.at), face = new THREE.Vector3().copy(end.face), { low } = end, flat = face.y > 0.5, wet = flat && wetness.value > 0.6;
+    bits.impact(spot.copy(at).addScaledVector(face, 0.02), face, low ? 'metal' : wet ? 'wet' : flat ? 'ground' : 'wall', ground(at));
+    if (!wet) marks.hole(at, face, low ? 0.06 : 0.09);
   }
   // headshots one after another: every third fills the magazine
   function count(head) {
@@ -680,17 +655,8 @@ export async function createStage(canvas, hud, progress) {
     blast.intensity = 80;
     view.shake = 1;
     sound.blast(pan(at.x, at.z), clamp(1.2 - at.distanceTo(camera.position) / 14, 0.3, 1));
-    for (let i = 0; i < 46; i++)
-      dot(
-        at,
-        new THREE.Vector3((Math.random() - 0.5) * 9, Math.random() * 7, (Math.random() - 0.5) * 9),
-        0.04 + Math.random() * 0.07,
-        0.4 + Math.random() * 0.6,
-        i % 3 ? [1, 0.45, 0.12] : [0.07, 0.06, 0.05],
-        1,
-      );
-    for (let i = 0; i < 12; i++)
-      dot(at, new THREE.Vector3((Math.random() - 0.5) * 1.5, 0.6 + Math.random(), (Math.random() - 0.5) * 1.5), 0.6, 1.6 + Math.random(), [0.02, 0.018, 0.018], 0.4, 0, 2.2);
+    bits.blast(at, ground(at));
+    if (!room.on || mode === 'out') marks.hole(spot.copy(at).setY(ground(at)), UPWARD, 2.6);
     let caught = 0;
     for (const z of dead) {
       if (z.down >= 0) continue;
@@ -1236,6 +1202,7 @@ export async function createStage(canvas, hud, progress) {
     if (visitor) remove(visitor.body);
     for (const g of flying) scene.remove(g.m);
     flying = [];
+    marks.clear();
     if (quiet) remove(quiet.listener);
     visitor = quiet = null;
     sleepers = [];
@@ -1461,16 +1428,18 @@ export async function createStage(canvas, hud, progress) {
     ceiling = 0,
     level = startLevel();
   function size() {
-    const { ratio, samples, moon, shadow } = LEVELS[level], dots = Math.min(devicePixelRatio, ratio);
+    const { ratio, samples, moon, shadow, deep, bits: rate } = LEVELS[level], dots = Math.min(devicePixelRatio, ratio);
     renderer.setPixelRatio(dots);
     renderer.setSize(innerWidth, innerHeight, false);
-    lens.size(canvas.width, canvas.height, samples);
+    lens.size(canvas.width, canvas.height, samples, deep);
+    bits.rate = rate;
+    fineSurfaces(deep);
     world.shadows(moon);
     torch.castShadow = shadow;
     world.specks.material.uniforms.tall.value = canvas.height;
     camera.aspect = innerWidth / innerHeight;
     film.size(camera.aspect);
-    dotCloud.material.uniforms.scale.value = innerHeight * dots * 0.8;
+    bits.uniforms.tall.value = canvas.height * 0.83;
   }
   addEventListener('resize', size);
   size();
@@ -1532,8 +1501,7 @@ export async function createStage(canvas, hud, progress) {
     if (visitor.guest.breath && time > visitor.breathAt) {
       visitor.breathAt = time + 2.1;
       visitor.body.head.localToWorld(spot.copy(visitor.body.face)).add(new THREE.Vector3(0, -0.075, 0.05));
-      for (let i = 0; i < 9; i++)
-        dot(spot, new THREE.Vector3((Math.random() - 0.5) * 0.09, 0.03 + Math.random() * 0.07, 0.12 + Math.random() * 0.14), 0.03, 1.3 + Math.random() * 0.6, MIST, 0.16, 0, 0.16);
+      bits.breath(spot, way.set(0, 0, 1));
     }
   }
   // it walks along the rail, stops in front of the player, and leaves if nobody makes a sound
@@ -1669,7 +1637,9 @@ export async function createStage(canvas, hud, progress) {
       view.roll = k * k * 0.75;
     }
     if (world.tick(time, step) && mode !== 'home') sound.thunder();
-    moveDots(step);
+    weatherBits(step);
+    marks.tick(time);
+    marks.shown = !(room.on && mode !== 'out');
     moveGrenades(step);
     blast.intensity = Math.max(0, blast.intensity - step * 190);
     muzzle.intensity = Math.max(0, muzzle.intensity - step * 90);
@@ -1682,9 +1652,59 @@ export async function createStage(canvas, hud, progress) {
       else sleepers.push(s);
     }
   }
+  // rain that lands, and what your own feet throw up
+  let owed = 0, walked = 0, where = null;
+  const feet = new THREE.Vector3();
+  function weatherBits(step) {
+    const outdoors = mode !== 'door' && !(room.on && mode !== 'out');
+    if (outdoors && world.raining) for (owed = Math.min(12, owed + step * 170); owed >= 1; owed--) {
+      const far = 0.8 + Math.random() ** 0.7 * 9, turn = view.yaw + (Math.random() - 0.5) * 1.9;
+      spot.set(walk.me.x - Math.sin(turn) * far, 0, walk.me.z - Math.cos(turn) * far);
+      if (indoors(spot)) continue;
+      bits.splash(spot.setY(ground(spot) + 0.015));
+    }
+    // a room is another place: what lies on the street must not show up on its floor
+    if (where !== world.within) marks.clear();
+    where = world.within;
+    const { me } = walk, moved = Math.hypot(me.x - feet.x, me.z - feet.z);
+    if (moved > 1.5) walked = 0;
+    else if ((walked += moved) > 0.78) {
+      walked = 0;
+      if (outdoors) bits.step(spot.set(me.x, ground(me) + 0.03, me.z), world.raining);
+    }
+    feet.set(me.x, 0, me.z);
+    bits.tick(time);
+  }
+  // where the lights are, as this camera sees them
+  const beamEdge = Math.cos(0.5);
+  function light(a, eye) {
+    const back = eye.matrixWorldInverse, lit = torch.intensity / TORCH, [beam, halo] = world.mist;
+    a.torchAt.value.setFromMatrixPosition(torch.matrixWorld).applyMatrix4(back);
+    a.torchTo.value.setFromMatrixPosition(torch.target.matrixWorld).applyMatrix4(back).sub(a.torchAt.value).normalize();
+    a.torchPower.value.set(lit, beamEdge);
+    a.lampAt.value.setFromMatrixPosition(world.lamp.matrixWorld);
+    if (a.moist) {
+      a.lampAt.value.applyMatrix4(back);
+      // from your own eyes the beam is only a veil; from behind you it is a shape
+      a.moist.value.set(beam * (0.12 + 0.4 * (film.on ? 0.5 : self.amount)), halo, 0);
+    }
+    a.lampPower.value = world.lamp.intensity / 60;
+  }
+  function lightBits(eye) {
+    const u = bits.uniforms;
+    light(u, eye);
+    u.torchPower.value.x *= 2.4;
+    u.lampPower.value *= 7;
+    const big = blast.intensity > 1;
+    u.burstAt.value.copy(big ? blast.position : muzzleAt);
+    u.burstPower.value = big ? blast.intensity * 0.05 : muzzle.intensity * 0.12;
+  }
   const callBox = document.getElementById('call');
   const draw = () => {
-    lens.draw(scene, film.on ? film.camera : camera, { time, hurt: undead.on ? clamp(0.95 - undead.mind, 0, 0.9) : run?.result ? clamp(1 - health / 45, 0, 1) : 0, through: room.on && mode !== 'out' && mode !== 'film' && mode !== 'undead' });
+    const eye = film.on ? film.camera : camera;
+    eye.updateMatrixWorld();
+    lightBits(eye);
+    lens.draw(scene, eye, { time, light, hurt: undead.on ? clamp(0.95 - undead.mind, 0, 0.9) : run?.result ? clamp(1 - health / 45, 0, 1) : 0, through: room.on && mode !== 'out' && mode !== 'film' && mode !== 'undead' });
     if (call.on) call.draw(callBox.getBoundingClientRect());
   };
   function loop(now) {

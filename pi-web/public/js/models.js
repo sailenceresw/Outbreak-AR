@@ -159,7 +159,7 @@ const ready = {};
 const load = (who) => once(`who:${who}`, async () => {
   const c = CAST[who], body = c.body || who;
   const [{ geometry, heading }, map, normalMap] = await Promise.all([mesh(body), picture(c.skin || who), c.plain ? null : picture(`${body}-n`, { data: true })]);
-  const material = weathered(new THREE.MeshStandardMaterial({ map, normalMap, roughness: c.later && !c.skin ? 0.86 : 0.7, metalness: 0, alphaTest: 0.42, color: c.shade || '#ffffff', side: THREE.DoubleSide }), !c.later || c.skin ? 'skin' : c.hair ? 'haired' : 'living');
+  const material = weathered(new THREE.MeshStandardMaterial({ map, normalMap, roughness: c.later && !c.skin ? 0.86 : 0.7, metalness: 0, alphaTest: 0.42, ...(c.plain && { bumpMap: map, bumpScale: 1.6 }), color: c.shade || '#ffffff', side: THREE.DoubleSide }), !c.later || c.skin ? 'skin' : c.hair ? 'haired' : 'living');
   const top = heading.low[1] + heading.size[1];
   ready[who] = { ...c, geometry, heading, material, scale: c.tall / top, aligned: {} };
 });

@@ -333,6 +333,7 @@ export class Hero {
   }
   // where the left hand is, for whatever leaves it
   hand(to) { return this.body.at.L20.getWorldPosition(to); }
+  barrel(to) { return this.flash.getWorldPosition(to); }
   drop() {
     this.root.removeFromParent();
     this.flash.material.dispose();

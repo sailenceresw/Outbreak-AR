@@ -53,6 +53,7 @@ export function createSelf({ scene }) {
     },
     // where a grenade leaves the hand
     hand: (to) => hero.hand(to),
+    barrel: (to) => hero.barrel(to),
     bitten() { hero?.bitten(); },
     get shown() { return shown; },
     // how much of the picture is third person by now, 0 to 1

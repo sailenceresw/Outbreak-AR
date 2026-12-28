@@ -81,6 +81,25 @@ export function clear(a, b) {
   for (let i = 1; i < steps; i++) if (inside(a.x + ((b.x - a.x) * i) / steps, a.z + ((b.z - a.z) * i) / steps)) return false;
   return true;
 }
+// what a bullet meets first: { at, face, low }, low for cars, bins and other things below shoulder height, or null for the sky.
+// skip: how far in front of the camera the shooter stands
+export function strikeAt(from, way, skip = 0) {
+  const at = { x: 0, y: 0, z: 0 }, boxes = indoorsNow?.solid || SOLID;
+  for (let far = skip + 0.5; far < 30; far += 0.06) {
+    at.x = from.x + way.x * far;
+    at.y = from.y + way.y * far;
+    at.z = from.z + way.z * far;
+    if (at.y <= ground(at)) return { at: { ...at, y: ground(at) }, face: { x: 0, y: 1, z: 0 }, low: false };
+    for (const b of boxes) {
+      const dx = at.x - b.x, dz = at.z - b.z, lx = dx * b.c - dz * b.s, lz = dx * b.s + dz * b.c, ox = b.w - Math.abs(lx), oz = b.d - Math.abs(lz);
+      if (ox < 0 || oz < 0 || at.y > (b.low ? 1.1 : 5)) continue;
+      const nx = ox < oz ? Math.sign(lx) : 0, nz = ox < oz ? 0 : Math.sign(lz), push = Math.min(ox, oz);
+      const x = nx * b.c + nz * b.s, z = -nx * b.s + nz * b.c;
+      return { at: { x: at.x + x * push, y: at.y, z: at.z + z * push }, face: { x, y: 0, z }, low: Boolean(b.low) };
+    }
+  }
+  return null;
+}
 export const isFree = (p, r = 0.3) => {
   const q = slide({ x: p.x, z: p.z }, r);
   return Math.hypot(q.x - p.x, q.z - p.z) < 0.01;

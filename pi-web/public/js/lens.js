@@ -2,6 +2,7 @@
 // The street is drawn into a deep-colour picture first, then finished in one pass. A phone without room for that
 // skips it and draws straight to the screen.
 import * as THREE from 'three';
+import { AIR, SOFTEN, airUniforms } from './air.js';
 
 const VERTEX = 'varying vec2 at; void main(){ at = position.xy * .5 + .5; gl_Position = vec4(position.xy, 0., 1.); }';
 const pass = (fragmentShader, uniforms, blending = THREE.NoBlending) =>
@@ -25,14 +26,18 @@ export function createLens(renderer) {
     void main(){ vec2 h = px * .5; vec3 c = texture2D(from, at + vec2(px.x,0.)).rgb + texture2D(from, at - vec2(px.x,0.)).rgb + texture2D(from, at + vec2(0.,px.y)).rgb + texture2D(from, at - vec2(0.,px.y)).rgb;
       c += 2. * (texture2D(from, at + h).rgb + texture2D(from, at - h).rgb + texture2D(from, at + vec2(h.x,-h.y)).rgb + texture2D(from, at + vec2(-h.x,h.y)).rgb);
       gl_FragColor = vec4(c / 12. * power, 1.); }`, { from: { value: null }, px: texel(), power: { value: 0.85 } }, THREE.AdditiveBlending);
-  const last = pass(`uniform sampler2D street, glow; uniform float exposure, time, hurt, through; uniform vec2 size;
+  const air = pass(AIR, airUniforms()), soften = pass(SOFTEN, { from: { value: null }, px: texel() });
+  const last = pass(`uniform sampler2D street, glow, mist; uniform float exposure, time, hurt, through, airy; uniform vec2 size;
     vec3 film(vec3 x){ // the ACES curve, fitted by Stephen Hill, as three.js has it
       const mat3 a = mat3(.59719,.07600,.02840, .35458,.90834,.13383, .04823,.01566,.83777), b = mat3(1.60475,-.10208,-.00327, -.53108,1.10813,-.07276, -.07367,-.00605,1.07602);
       x = a * x; x = (x * (x + .0245786) - .000090537) / (x * (.983729 * x + .4329510) + .238081); return clamp(b * x, 0., 1.); }
     void main(){
       vec2 mid = at - .5; float off = dot(mid, mid);
       vec4 seen = texture2D(street, at);
-      vec3 c = seen.rgb + texture2D(glow, at).rgb * .55;
+      vec3 c = seen.rgb;
+      // shade lies on surfaces, never on what shines by itself
+      if (airy > .5) { vec4 a = texture2D(mist, at); c = c * mix(a.a, 1., smoothstep(.6, 2.4, max(c.r, max(c.g, c.b)))) + a.rgb; }
+      c += texture2D(glow, at).rgb * .55;
       c = film(c * exposure / .6);
       float l = dot(c, vec3(.2126,.7152,.0722));
       c = mix(vec3(l), c, .92 - hurt * .5);
@@ -45,9 +50,10 @@ export function createLens(renderer) {
       // in the player's own room the camera picture lies behind, so only what is there may cover it
       float solid = mix(1., clamp(max(seen.a, l), 0., 1.), through);
       gl_FragColor = vec4(c + grain * (.034 - .02 * l) * solid, solid);
-    }`, { street: { value: null }, glow: { value: null }, exposure: { value: 1 }, time: { value: 0 }, hurt: { value: 0 }, through: { value: 0 }, size: texel() });
+    }`, { street: { value: null }, glow: { value: null }, mist: { value: null }, airy: { value: 0 }, exposure: { value: 1 }, time: { value: 0 }, hurt: { value: 0 }, through: { value: 0 }, size: texel() });
 
-  let street = null, steps = [];
+  let street = null, steps = [], haze = [], proven = false, refused = false;
+  const gl = renderer.getContext();
   const draw = (material, to) => {
     page.material = material;
     renderer.setRenderTarget(to);
@@ -55,28 +61,46 @@ export function createLens(renderer) {
   };
   function clear() {
     street?.dispose();
-    steps.forEach((s) => s.dispose());
+    street?.depthTexture?.dispose();
+    for (const s of [...steps, ...haze]) s.dispose();
     street = null;
     steps = [];
+    haze = [];
   }
   return {
     able,
     // sides: how many times each edge is sampled to smooth it; none turns the lens off
-    size(width, height, samples) {
+    // deep: whether shade and lit mist are worked out as well
+    size(width, height, samples, deep = false) {
       clear();
       if (!able || !samples) return;
       street = new THREE.WebGLRenderTarget(width, height, { type: THREE.HalfFloatType, samples });
       let w = width >> 1, h = height >> 1;
+      if (deep && !refused) {
+        street.depthTexture = new THREE.DepthTexture(width, height, THREE.UnsignedIntType);
+        haze = [0, 1].map(() => new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, depthBuffer: false }));
+      }
       for (let i = 0; i < DEPTH && Math.min(w, h) > 6; i++, w >>= 1, h >>= 1) steps.push(new THREE.WebGLRenderTarget(Math.max(1, w >> 1), Math.max(1, h >> 1), { type: THREE.HalfFloatType, depthBuffer: false }));
       last.uniforms.size.value.set(width, height);
     },
-    draw(scene, camera, { time = 0, hurt = 0, through = false } = {}) {
+    draw(scene, camera, { time = 0, hurt = 0, through = false, light = null } = {}) {
       if (!street) {
         renderer.setRenderTarget(null);
         return renderer.render(scene, camera);
       }
       renderer.setRenderTarget(street);
       renderer.render(scene, camera);
+      // some phones will not hand over how deep the picture is. Asked once, and then done without
+      if (haze.length && !proven) {
+        const sound = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+        renderer.setRenderTarget(null);
+        proven = true;
+        if (!sound || gl.getError() !== gl.NO_ERROR) {
+          refused = true;
+          this.size(street.width, street.height, street.samples);
+          return this.draw(scene, camera, { time, hurt, through });
+        }
+      }
       const { calls, triangles } = renderer.info.render, auto = renderer.autoClear;
       renderer.autoClear = false;
       let from = street;
@@ -92,6 +116,23 @@ export function createLens(renderer) {
         up.uniforms.px.value.set(1 / steps[i].width, 1 / steps[i].height);
         draw(up, steps[i - 1]);
       }
+      const airy = haze.length > 0 && Boolean(light) && !through;
+      if (airy) {
+        const a = air.uniforms, p = camera.projectionMatrix.elements;
+        a.depth.value = street.depthTexture;
+        a.lens.value.set(p[0], p[5]);
+        a.ends.value.set(camera.near, camera.far);
+        a.px.value.set(2 / street.width, 2 / street.height);
+        a.stand.value.copy(camera.matrixWorld);
+        a.time.value = time;
+        light(a, camera);
+        draw(air, haze[0]);
+        soften.uniforms.from.value = haze[0].texture;
+        soften.uniforms.px.value.set(1 / haze[0].width, 1 / haze[0].height);
+        draw(soften, haze[1]);
+        last.uniforms.mist.value = haze[1].texture;
+      }
+      last.uniforms.airy.value = airy ? 1 : 0;
       last.uniforms.street.value = street.texture;
       last.uniforms.through.value = through ? 1 : 0;
       last.uniforms.glow.value = steps[0].texture;

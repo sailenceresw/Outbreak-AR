@@ -77,6 +77,8 @@ Node 22 or newer, with nothing to install. `npx --yes esbuild --version && node 
 | `public/js/walk.js`, `town.js` | Going outside: walking, what blocks the way, the dead that roam and hear you, things to find |
 | `public/js/story.js` | Five chapters, one a night, seven choices and five endings. Kept on the player's phone |
 | `public/js/models.js` | Loads the packed bodies and plays motion clips on them |
+| `public/js/surface.js`, `air.js`, `lens.js` | How things look: roughness and wet on every surface, shade where things meet, light in the mist, glow and film colour |
+| `public/js/particles.js`, `marks.js` | Sparks, blood, smoke, splashes and dust in one draw call, and what bullets leave behind |
 | `public/js/world.js`, `gun.js`, `room.js`, `sound.js` | Street and sky, pistol and hands, camera mode, and sound made in code |
 | `public/voice/`, `said.js` | The story's voices and which line each one says |
 | `art/` | The Blender scripts that make everything in `public/models` |
