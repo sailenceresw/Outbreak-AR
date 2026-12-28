@@ -24,7 +24,7 @@ export function world() {
     async notify(list) { if (pi.broken) throw new Error('down'); pi.told.push(...list); },
     async adStatus(id) { return { mediator_ack_status: id === 'seen' ? 'granted' : null }; },
   };
-  const handle = createApp({ store, pi, secret: 'a-test-secret-of-some-length', now: () => time });
+  const handle = createApp({ store, pi, secret: 'a-test-secret-of-some-length', live: { url: 'https://x.supabase.co', key: 'public' }, now: () => time });
   const w = {
     store, pi, payments,
     wait(ms) { time += ms; },

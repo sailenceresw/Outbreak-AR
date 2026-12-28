@@ -37,7 +37,7 @@ const pi = {
   adStatus: async () => null,
   notify: async (list) => console.info('Pi would now show:', list.map((one) => `${one.title}. ${one.body}`)),
 };
-const handle = createApp({ store, pi, secret: 'preview-only-not-a-secret' });
+const handle = createApp({ store, pi, secret: 'preview-only-not-a-secret', live: { url: 'nearby', key: '' } });
 window.outbreakCall = async (method, path, body, token) => {
   people();
   const answer = await handle({ method, path, body, token });

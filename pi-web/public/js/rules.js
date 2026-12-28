@@ -65,7 +65,7 @@ export const FRAMES = {
   'frame-gold': { name: 'First light', about: 'Survive seven nights in a row.', streak: 7 },
   'frame-ember': { name: 'Ember', about: 'Still burning at the edges.' },
   'frame-marigold': { name: 'Marigold', about: 'From Kamala’s step.' },
-  'frame-pioneer': { name: 'Pioneer', about: 'Violet and gold, for those who were here first.' },
+  'frame-pioneer': { name: 'Pioneer', about: 'Teal and copper, for those who were here first.' },
 };
 const turnedFaces = Object.keys(FACES).filter((id) => id.endsWith('-dead'));
 
@@ -88,7 +88,7 @@ export const PRODUCTS = {
   midnight: { kind: 'finish', price: 5, name: 'Midnight finish', about: 'Deep blue, polished like glass.' },
   rust: { kind: 'finish', price: 3, name: 'Rust finish', about: 'It has been in the rain as long as they have.' },
   jade: { kind: 'finish', price: 5, name: 'Jade finish', about: 'Green stone with a light a long way down.' },
-  violet: { kind: 'finish', price: 7, name: 'Pioneer finish', about: 'Violet and gold, for those who were here first.' },
+  violet: { kind: 'finish', price: 7, name: 'Pioneer finish', about: 'Teal and copper, for those who were here first.' },
   marigold: { kind: 'finish', price: 7, name: 'Marigold finish', about: 'The colour of the flowers on Kamala’s step.' },
 
   gardener: { kind: 'survivor', price: 4, name: SURVIVORS.gardener.name },
@@ -122,6 +122,10 @@ export const FREE_FINISHES = {
   steel: { name: 'Steel finish', about: 'The one from the drawer.', streak: 0 },
   firstlight: { name: 'First Light finish', about: 'Gold. Survive seven nights in a row.', streak: 7 },
 };
+// the day the terms last changed. Players accept them again when this changes, before they play with others
+export const TERMS_VERSION = '2026-12-28';
+// one piece a night for a whole round with others; this many make an antidote
+export const PIECES = 3;
 export const ANTIDOTE_EVERY = 3;
 
 // The fallen choose from these, so nobody can write anything cruel over a stranger's head.

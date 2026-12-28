@@ -36,6 +36,7 @@ The names in these pictures are made up, and the room is a stand-in for a phone 
 - An antidote brings a fallen player back and gives them the night again.
 - You choose who you are: the neighbour, a gardener, a woodcutter, a builder, a paramedic, a riot officer or a firefighter. Each is better at one thing and worse at another. You play in third person, on the porch, the street, inside the houses and in camera mode, and a switch on screen goes to first person. At dawn the camera turns to your survivor. If you fall, other players meet you as that person, turned.
 - Up to twelve friends guard your street. You see how each other's night went and can bring each other back, and a newcomer's first counted night earns both an antidote.
+- Play with others online: up to four people share a street, as the living or the dead, for rounds of two and a half minutes. Bitten players turn and hunt for the other side. The computer plays whoever is missing. Meet anybody, or only the friends who guard your street.
 - Sheru, a dog, walks the street with you, warns you, and once each hour pulls one of the dead off your porch.
 - Rounds are limited: what is in your pocket, one box after each hour, and what you find outside. Out of rounds, the gun is still a hammer.
 
@@ -55,9 +56,9 @@ The names in these pictures are made up, and the room is a stand-in for a phone 
 | Pi adverts between nights | Full screen, at most after every third night, never for anybody who has bought something |
 | Pi Notification Center | A friend fell, somebody brought you back, a friend joined, and one reminder a day while a streak is at risk. Off until the player asks. Pi limits a new app to 20 receivers until it approves more |
 | Pi share sheet | Inviting friends, and asking them to bring you back before dawn |
-| PiNet | `/pinet/meta` and page tags supply the title, text and picture. `/with/CODE`, `/fallen`, `/board`, `/friends`, `/shop` and `/story` open those screens |
+| PiNet | `/pinet/meta` and page tags supply the title, text and picture. `/with/CODE`, `/fallen`, `/board`, `/friends`, `/shop`, `/online` and `/story` open those screens |
 
-Players also earn an antidote for every third night survived in a row. The game never pays out Pi, and it has no wagers or random boxes. Prices are in `public/js/rules.js`.
+Players also earn an antidote for every third night survived in a row. A whole round with others gives one piece of an antidote, once a night and whoever wins, and three pieces make one. The game never pays out Pi, online play costs nothing and has no Pi prize, and there are no wagers or random boxes. Prices are in `public/js/rules.js`.
 
 ## Try it
 
@@ -85,11 +86,15 @@ Node 22 or newer, with nothing to install. `npx --yes esbuild --version && node 
 | `public/js/afterwards.js`, `public/js/undead.js` | The walk after you fall: its words and rules, and the scene |
 | `public/js/shop.js` | The shop's four shelves |
 | `public/js/friends.js`, `links.js`, `server/friends.js` | Friends, invitations, addresses that open a screen, and messages |
+| `public/js/arena.js`, `wire.js` | A round with others: the rules, and the notes between phones |
+| `public/js/online.js`, `together.js` | The shared street as you see it; the terms and the choice of side |
 | `public/js/net.js` | Pi sign-in, payments, adverts and sharing |
 | `server/app.js` | Every rule that matters: who you are, prices, delivery, streaks, cures |
 | `server/store-supabase.js`, `db/schema.sql` | Storage. Players' browsers have no access to the tables |
 
 The server works out every score again and refuses nights that could not have happened. A payment is matched on player, price and product before approval, and its goods are handed over once even if Pi repeats the call. Two people curing the same player at once costs one antidote, not two.
+
+Online play has no referee in the middle: each phone decides about its own player and one of them moves the computer's. An altered copy could cheat or use a false name, which is another reason why nothing of value hangs on a round. Supabase's free plan carries 100 messages a second, enough for a few streets at once.
 
 A determined cheater can still send a believable result. The leaderboard has no prize for that reason.
 
@@ -105,6 +110,7 @@ A determined cheater can still send a believable result. The leaderboard has no 
 | `PI_VALIDATION_KEY` | The domain key from the Pi console. It is served at `/validation-key.txt` |
 | `SUPABASE_URL` | Supabase > Project settings > API |
 | `SUPABASE_SECRET_KEY` | The secret key from the same page. Never the publishable one |
+| `SUPABASE_PUBLISHABLE_KEY` | Optional. Switches online play on. This one is meant to be public and can read no table |
 | `SESSION_SECRET` | Optional, 32 or more random characters. Without it the server derives one from its keys |
 | `PINET_URL` | Optional. The game's PiNet address, used in invitations so they also open outside Pi Browser |
 | `SITE_URL` | Optional. Without it the server uses the address Vercel gives the project |
@@ -118,7 +124,7 @@ Use a separate Vercel project for Testnet and Mainnet, and separate tables, so t
 
 ## Pi Next entry
 
-Final submissions close on 5 January 2027 at 11:59 PM Pacific (6 January, 07:59 in the UK). The entry has to be a Mainnet app. Checked against the [Pi Next page](https://minepi.com/pi-next/), the Mainnet listing requirements, the trademark guidelines and the developer terms on 25 December 2026:
+Final submissions close on 5 January 2027 at 11:59 PM Pacific (6 January, 07:59 in the UK). The entry has to be a Mainnet app. Checked against the [Pi Next page](https://minepi.com/pi-next/), the Mainnet listing requirements, the trademark guidelines and the developer terms on 28 December 2026:
 
 | Rule | How the game meets it |
 | --- | --- |
@@ -128,6 +134,8 @@ Final submissions close on 5 January 2027 at 11:59 PM Pacific (6 January, 07:59 
 | Names are not shared without consent | Players are "A pioneer" to others until they say yes |
 | No sending players elsewhere | Every link stays inside the game |
 | Trademarks | No "Pi" in the name or address, no Pi logo or colours, and a notice in the game and terms |
+| Accepting the terms | Before the first shared street a player reads the terms to the end and ticks both lines. The server keeps the version and the day, and refuses online play without them |
+| No gambling | No stake, no Pi prize and no Pi loot. Online rewards do not depend on who wins and cannot leave the game |
 | PiNet | Playable without signing in, with a link preview at `/pinet/meta` |
 | Privacy policy, English name and description | `/privacy.html`, `/pinet/meta` |
 

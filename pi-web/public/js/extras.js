@@ -92,7 +92,7 @@ export const TORCHES = {
   warm: { name: 'Warm', colour: '#ffe9cc', medals: 0 },
   cold: { name: 'Cold white', colour: '#cfe4ff', medals: 2 },
   green: { name: 'Marsh green', colour: '#b6ffb0', medals: 4 },
-  violet: { name: 'Violet', colour: '#d3b0ff', medals: 6 },
+  violet: { name: 'Ice', colour: '#b4e4ff', medals: 6 },
   red: { name: 'Emergency red', colour: '#ff8f7a', medals: 8 },
 };
 

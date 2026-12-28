@@ -7,7 +7,7 @@
     { "source": "/api/:path*", "destination": "/api/index" },
     { "source": "/pinet/meta", "destination": "/api/index" },
     { "source": "/validation-key.txt", "destination": "/api/index" },
-    { "source": "/:screen(fallen|board|friends|shop|story)", "destination": "/index.html" },
+    { "source": "/:screen(fallen|board|friends|shop|story|online)", "destination": "/index.html" },
     { "source": "/with/:code", "destination": "/index.html" }
   ],
   "headers": [

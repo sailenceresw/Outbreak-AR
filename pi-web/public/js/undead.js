@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { Body, LOOKS } from './models.js';
 import { FINISH } from './surface.js';
+import { createShoulder } from './shoulder.js';
 import { sound } from './sound.js';
 import { ARRIVE, clear, ground, isFree, reach, slide } from './town.js';
 import { ENDS, LEFT, NEED, bite, endOf, fade, newSelf, remember, said, sees, shot, slips } from './afterwards.js';
@@ -17,8 +18,7 @@ const round = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 export function createUndead({ scene, view, hud, world, night, stick }) {
   let on = null,
     now = 0;
-  const eye = new THREE.Vector3(),
-    aim = new THREE.Vector3();
+  const over = createShoulder(view.turn);
   // the light somebody carries, drawn as a cone: it turns from yellow to red when it has found you
   const coneShape = new THREE.ConeGeometry(1.9, 6.4, 20, 1, true).translate(0, -3.2, 0).rotateX(-Math.PI / 2);
   const coneLook = () => new THREE.ShaderMaterial({
@@ -347,30 +347,9 @@ export function createUndead({ scene, view, hud, world, night, stick }) {
     } else if (near) on.use = near[1];
   }
 
-  // over the shoulder, closer when there is a wall behind you
   function camera(cam, time) {
-    const { me } = on, yaw = view.turn.yaw, high = ground(me) + 1.62;
-    let back = on.homely ? 2.1 : 3;
-    const p = { x: 0, z: 0 };
-    for (let far = 0.5; far <= back; far += 0.2) {
-      p.x = me.x + Math.sin(yaw) * far;
-      p.z = me.z + Math.cos(yaw) * far;
-      if (!clear(me, p) || Math.hypot(p.x, p.z) < 1.7) {
-        back = Math.max(0.75, far - 0.3);
-        break;
-      }
-    }
-    // in at once, so it never ends up inside a wall, and out again slowly
-    on.back = back < (on.back ?? back) ? back : (on.back ?? back) + (back - (on.back ?? back)) * Math.min(1, time * 3);
-    const side = 0.3, pitch = view.turn.pitch;
-    eye.set(me.x + Math.sin(yaw) * on.back + Math.cos(yaw) * side, high + 0.12 - Math.sin(pitch) * on.back, me.z + Math.cos(yaw) * on.back - Math.sin(yaw) * side);
-    // a dragging step sways the picture
-    eye.y += Math.sin(now * 2.2) * 0.012;
-    cam.position.copy(eye);
-    aim.set(me.x - Math.sin(yaw) * 3 + Math.cos(yaw) * side * 0.6, high - 0.2 + Math.sin(pitch) * 3, me.z - Math.cos(yaw) * 3 - Math.sin(yaw) * side * 0.6);
-    cam.lookAt(aim);
-    cam.rotateZ(Math.sin(now * 0.7) * 0.02 * (1.2 - on.self.mind));
-    world.follow(me.x, me.z);
+    over(cam, time, { me: on.me, now, far: on.homely ? 2.1 : 3, sway: 1.2 - on.self.mind });
+    world.follow(on.me.x, on.me.z);
   }
 
   function clearUp() {

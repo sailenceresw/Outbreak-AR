@@ -11,7 +11,7 @@ export const FINISHES = {
   midnight: { body: '#3a62c8', grip: '#0a0d18', glow: '#3f7cff' },
   rust: { body: '#b0623a', grip: '#2a1710' },
   jade: { body: '#3f9a72', grip: '#0c1a14', glow: '#28e08a' },
-  violet: { body: '#8a5bd6', grip: '#d9a441', glow: '#7a3cff' },
+  violet: { body: '#2f8f8a', grip: '#b8683a', glow: '#2fd6c8' },
   marigold: { body: '#f0912a', grip: '#4a2408', glow: '#ff9a1a' },
 };
 

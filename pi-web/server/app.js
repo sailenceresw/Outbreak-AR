@@ -1,13 +1,14 @@
 // Everything the game asks of its server, kept apart from any web framework so tests can call it directly.
 // The browser is never trusted: who you are comes from Pi, prices come from here, and scores are worked out again.
 import {
-  ANTIDOTE_EVERY, DOG, FACES, FRAMES, FREE_FINISHES, GUNS, LAST_WORDS, PRODUCTS, SURVIVORS,
+  ANTIDOTE_EVERY, DOG, FACES, FRAMES, FREE_FINISHES, GUNS, LAST_WORDS, PIECES, PRODUCTS, SURVIVORS, TERMS_VERSION,
   keeps, nextNightAt, nightNumber, scoreOf, whyImpossible,
 } from '../public/js/rules.js';
 import { createFriends, newCode } from './friends.js';
 
 const SESSION_MS = 12 * 3600e3;
 const RUN_MS = 3600e3;
+const TOGETHER_MS = 3 * 3600e3, WHOLE_ROUND = 140e3;
 const STARTS_PER_NIGHT = 3;
 
 export class Refused extends Error {
@@ -17,7 +18,7 @@ export class Refused extends Error {
   }
 }
 
-export function createApp({ store, pi, secret, now = Date.now, validationKey = '', site = {} }) {
+export function createApp({ store, pi, secret, now = Date.now, validationKey = '', site = {}, live = null }) {
   if (!secret || secret.length < 16) throw new Error('SESSION_SECRET must be at least 16 characters');
   const tickets = createTickets(secret, now);
 
@@ -25,7 +26,7 @@ export function createApp({ store, pi, secret, now = Date.now, validationKey = '
     uid, rev: 0, name, hidden: true, asked: false, streak: 0, best: 0, nights: 0, last: 0,
     night: 0, starts: 0, tries: 0, fallenId: null, savedBy: null,
     antidotes: 1, agains: 0, pass: 0, cured: 0, gun: 'pistol', finish: 'steel', who: 'neighbour', face: 'face-neighbour', frame: 'frame-plain', owned: [], paid: [], ads: [], adNight: 0,
-    code: newCode(), friends: [], notify: false,
+    code: newCode(), friends: [], notify: false, terms: null, pieces: 0, pieceNight: 0,
   });
 
   // a new night gives everyone one try that counts
@@ -85,6 +86,7 @@ export function createApp({ store, pi, secret, now = Date.now, validationKey = '
     adReady: player.adNight !== player.night,
     // whoever has paid for anything never sees an advert they did not ask for
     noAds: player.paid.length > 0, notify: Boolean(player.notify), code: player.code || null,
+    agreed: player.terms?.version === TERMS_VERSION, pieces: player.pieces || 0, pieceReady: player.pieceNight !== player.night,
   });
 
   async function tonight(uid) {
@@ -306,6 +308,45 @@ export function createApp({ store, pi, secret, now = Date.now, validationKey = '
       await friends.leave(signedIn(uid), body.code);
       return { tonight: await tonight(uid) };
     },
+    // read and accepted by the player, never for them; the day is kept with the version
+    'POST terms': async ({ uid, body }) => {
+      signedIn(uid);
+      if (body.version !== TERMS_VERSION || body.adult !== true || body.accept !== true) throw new Refused(400, 'Please read the terms and tick both lines.');
+      await change(uid, (player) => { player.terms = { version: TERMS_VERSION, at: new Date(now()).toISOString() }; });
+      return { tonight: await tonight(uid) };
+    },
+
+    // a place on a shared street: with anyone, or on a friend's street by their code
+    'POST online/join': async ({ uid, body }) => {
+      const player = await change(signedIn(uid), () => {});
+      if (player.terms?.version !== TERMS_VERSION) throw new Refused(403, 'Please accept the terms first.');
+      if (!live) throw new Refused(503, 'Online play is not switched on yet.');
+      const { code } = body, night = player.night;
+      if (code && code !== player.code && !(await friends.listFor(player, night)).some((one) => one.code === code)) throw new Refused(403, 'You are not on that street.');
+      return {
+        live, only: Boolean(code), night, name: shownName(player), ...looks(player),
+        // nobody can guess the name of a street, so nobody can listen to it without signing in
+        room: await tickets.name(code ? `street ${code} ${night}` : `open ${night}`),
+        visit: await tickets.write({ visit: uid, night, begun: now() }, TOGETHER_MS),
+      };
+    },
+    'POST online/done': async ({ uid, body }) => {
+      signedIn(uid);
+      const visit = await tickets.read(body.visit);
+      if (!visit || visit.visit !== uid) throw new Refused(400, 'This visit has ended.');
+      if (now() - visit.begun < WHOLE_ROUND) throw new Refused(422, 'That was not a whole round.');
+      // for being there, whoever won: there is nothing to win and nothing to lose
+      const got = await change(uid, (player) => {
+        if (player.pieceNight === player.night) return {};
+        player.pieceNight = player.night;
+        player.pieces = (player.pieces || 0) + 1;
+        if (player.pieces < PIECES) return { piece: true };
+        player.pieces = 0;
+        player.antidotes++;
+        return { piece: true, antidote: true };
+      });
+      return { ...got, tonight: await tonight(uid) };
+    },
     // called once a day by the host. It decides by itself whether anybody is due
     'GET remind': () => friends.remind(),
 
@@ -381,6 +422,8 @@ function createTickets(secret, now) {
   const pack = (bytes) => btoa(String.fromCharCode(...new Uint8Array(bytes))).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '');
   const unpack = (value) => Uint8Array.from(atob(value.replaceAll('-', '+').replaceAll('_', '/')), (c) => c.charCodeAt(0));
   return {
+    // a name only this server can work out
+    async name(what) { return pack(await crypto.subtle.sign('HMAC', await key, text.encode(`name ${what}`))).slice(0, 24); },
     async write(data, life) {
       const body = pack(text.encode(JSON.stringify({ ...data, until: now() + life })));
       return `${body}.${pack(await crypto.subtle.sign('HMAC', await key, text.encode(body)))}`;

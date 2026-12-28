@@ -85,6 +85,10 @@ export const net = {
       return false;
     }
   },
+  // the player's own yes to the terms, and then a place on a shared street
+  accept: (version) => ask('POST', 'terms', { version, adult: true, accept: true }),
+  joinOnline: (code) => ask('POST', 'online/join', { code }),
+  doneOnline: (visit) => ask('POST', 'online/done', { visit }),
   lookFriend: (code) => ask('POST', 'friend/look', { code }),
   joinFriend: (code) => ask('POST', 'friend/join', { code }),
   leaveFriend: (code) => ask('POST', 'friend/leave', { code }),

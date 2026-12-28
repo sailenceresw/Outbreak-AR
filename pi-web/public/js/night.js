@@ -14,6 +14,7 @@ import { sound } from './sound.js';
 import { createWalk } from './walk.js';
 import { createCall, createFilm } from './film.js';
 import { createUndead } from './undead.js';
+import { createOnline } from './online.js';
 import { createSelf } from './self.js';
 import { Hero } from './hero.js';
 import { Dog, createDog } from './dog.js';
@@ -214,7 +215,9 @@ export async function createStage(canvas, hud, progress) {
   const pan = (x, z) => clamp(Math.sin(Math.atan2(x - walk.me.x, walk.me.z - z) + view.yaw) * 1.1, -1, 1);
   // in camera mode the phone itself turns the head, but nobody walks through their own walls: outside is always the street
   const phoneTurns = () => room.turning && mode !== 'out' && mode !== 'undead';
-  const armed = () => !film.on && mode === 'fight' || (mode === 'out' && !walk.state()?.talking);
+  const armed = () => !film.on && mode === 'fight' || (mode === 'out' && !walk.state()?.talking && !online.resting);
+  // on your own feet in the street, alone or with others
+  const afoot = () => walk.on || online.on;
 
   function clearDead() {
     for (const z of dead) remove(z.body);
@@ -233,8 +236,8 @@ export async function createStage(canvas, hud, progress) {
   }
 
   // a name over a fallen pioneer's head, with their last words when they are close
-  const RIM = { 'frame-gold': '#e9b44a', 'frame-ember': '#ff5a1f', 'frame-marigold': '#ffb52a', 'frame-pioneer': '#8a5bd6' };
-  function nameTag({ name, words, face = 'face-neighbour', frame }) {
+  const RIM = { 'frame-gold': '#e9b44a', 'frame-ember': '#ff5a1f', 'frame-marigold': '#ffb52a', 'frame-pioneer': '#2f9c96' };
+  function nameTag({ name, words, face = 'face-neighbour', frame, alive = false }) {
     const c = document.createElement('canvas');
     c.width = 640;
     c.height = 128;
@@ -259,7 +262,7 @@ export async function createStage(canvas, hud, progress) {
       if (RIM[frame]) Object.assign(ink, { strokeStyle: RIM[frame], lineWidth: 8 }).strokeRect(14, 12, 104, 104);
       tag.material.map.needsUpdate = true;
     };
-    picture.src = `${window.outbreakPictures ?? '/img/'}faces/${turnedFace(face)}.webp`;
+    picture.src = `${window.outbreakPictures ?? '/img/'}faces/${alive ? face : turnedFace(face)}.webp`;
     return tag;
   }
 
@@ -362,7 +365,7 @@ export async function createStage(canvas, hud, progress) {
     }
   }
   function sidestep(step) {
-    if (walk.on) return;
+    if (afoot()) return;
     const { me, stick } = walk;
     if (guarding() && health > 0) me.x = clamp(me.x + stick.x * SIDESTEP * skill.pace * step, -PORCH, PORCH);
     else me.x += (0 - me.x) * Math.min(1, step * 6);
@@ -373,7 +376,8 @@ export async function createStage(canvas, hud, progress) {
     z.hit = Math.max(0, z.hit - step * 2.2);
     if (z.down >= 0) return void lieDown(z, step);
     if (z.free) {
-      walk.roam(z, step, time);
+      // somebody else's phone moves it
+      if (!z.remote) walk.roam(z, step, time);
       return void seem(z, step);
     }
     // hauls itself up on the rail
@@ -471,7 +475,7 @@ export async function createStage(canvas, hud, progress) {
     const near = dead.filter((z) => z.down < 0 && !z.calm && z.far < 2.7 && (!z.free || walk.sees(z))).sort((a, b) => a.far - b.far)[0];
     if (!near) return void hud.line('', 'No rounds left. Let them come close, and hit them.', 2.2);
     wound({ z: near, part: 'body', away: near.far, where: near.body.hips.getWorldPosition(new THREE.Vector3()).setY(1.2) }, (1.2 * skill.strike) / (arm.body * kit.body));
-    if (near.down >= 0) return;
+    if (near.down >= 0 || near.remote) return;
     if (near.free) for (let i = 0; i < 4; i++) walk.knockBack(near);
     else near.far += 0.9;
     near.attack = -1;
@@ -524,6 +528,7 @@ export async function createStage(canvas, hud, progress) {
     // the head follows the hand a little, so a tap near the edge also turns you
     turn(aim.x * -0.13, aim.y * 0.02);
     if (!arm.quiet) walk.shotHeard();
+    online.fired();
     ray.setFromCamera(aim, camera);
     const all = inLine(arm.cone || 0);
     // pellets reach everybody in front of the barrel; a bolt goes through; a bullet stops in the first
@@ -573,6 +578,7 @@ export async function createStage(canvas, hud, progress) {
     }
   }
   function wound({ z, part, where, away }, power = 1) {
+    if (z.remote) return void strikeOther(z, part === 'head' ? 3 : power, where);
     z.hp -= (part === 'head' ? arm.head : arm.body * kit.body) * power;
     z.hit = 1;
     z.attack = -1;
@@ -593,6 +599,14 @@ export async function createStage(canvas, hud, progress) {
       return;
     }
     fell(z, part, where);
+  }
+  // one of the dead whom another phone keeps: that one decides what comes of it
+  function strikeOther(z, amount, where) {
+    z.hit = 1;
+    spatter(where, amount > 2 ? 16 : 8, 1.8);
+    sound.hit(pan(where.x, where.z), amount > 2);
+    z.body.play('hit', { rate: 2.1, from: 0.12, fade: 0.07 });
+    online.struck(z, amount);
   }
   function fell(z, part, where) {
     z.down = 0;
@@ -663,6 +677,10 @@ export async function createStage(canvas, hud, progress) {
       const away = z.body.root.position.distanceTo(at);
       if (away > 3.4) continue;
       caught++;
+      if (z.remote) {
+        strikeOther(z, away < 2.2 ? 3 : 1, z.body.hips.getWorldPosition(new THREE.Vector3()));
+        continue;
+      }
       z.hp -= away < 2.2 ? 7 : 3;
       z.hit = 1;
       z.attack = -1;
@@ -945,6 +963,21 @@ export async function createStage(canvas, hud, progress) {
     if (quiet && quiet.left < 9.1) quiet.heard = Math.min(1, quiet.heard + amount);
   }
 
+  // something found, in a box or a drawer
+  function gain(what) {
+    if (what === 'boards') {
+      hud.boards(++kit.boards);
+      return void hud.line('', 'Boards and nails. The door will hold one more bite.', 2.4);
+    }
+    if (what === 'rounds') {
+      found(arm.box);
+      return void hud.line('', `${arm.box} rounds.`, 1.8);
+    }
+    if (what === 'grenade') hud.grenades(++grenades);
+    else hud.health((health = Math.min(100, health + 25)));
+    hud.line('', what === 'grenade' ? 'One more grenade.' : 'You bind the worst of it.', 1.8);
+  }
+
   // ---------- outside ----------
   const walk = createWalk({
     scene,
@@ -982,19 +1015,7 @@ export async function createStage(canvas, hud, progress) {
         world.inside(name, lit);
         sound.weather(name ? null : dressed);
       },
-      gain(what) {
-        if (what === 'boards') {
-          hud.boards(++kit.boards);
-          return void hud.line('', 'Boards and nails. The door will hold one more bite.', 2.4);
-        }
-        if (what === 'rounds') {
-          found(arm.box);
-          return void hud.line('', `${arm.box} rounds.`, 1.8);
-        }
-        if (what === 'grenade') hud.grenades(++grenades);
-        else hud.health((health = Math.min(100, health + 25)));
-        hud.line('', what === 'grenade' ? 'One more grenade.' : 'You bind the worst of it.', 1.8);
-      },
+      gain: (what) => gain(what),
     },
   });
   const self = createSelf({ scene });
@@ -1188,7 +1209,78 @@ export async function createStage(canvas, hud, progress) {
   }
   let torchColour = TORCHES.warm.colour;
 
+  // a street with other players on it. Everybody carries the same pistol and is equally strong: nothing bought helps here
+  const online = createOnline({
+    scene, hud, world, view, walk,
+    night: {
+      until, wait, nameTag, eyes: eyeshine,
+      gun: () => gun.copy(),
+      health: () => health,
+      spawn: (look, pioneer) => spawn({ kind: 'walker', angle: 0, look }, pioneer),
+      take(z) {
+        remove(z.body);
+        dead = dead.filter((other) => other !== z);
+      },
+      falls: (z) => fell(z, 'body', z.body.hips.getWorldPosition(new THREE.Vector3())),
+      hurt(amount, from, left) {
+        hurt(amount, pan(from.x, from.z));
+        health = left;
+      },
+      gain: (what) => gain(what),
+      side(side) {
+        const living = side === 'h';
+        mode = living ? 'out' : 'undead';
+        health = 100;
+        hud.fighting(false);
+        hud.undead(!living);
+        if (living) {
+          hud.walking(true);
+          hud.fighting(true);
+        }
+        torch.color.set(living ? torchColour : '#a9c9dc');
+      },
+      refill() {
+        reload = -1;
+        ammo = kit.magazine;
+        spare = arm.spare;
+        grenades = 1;
+        hud.kit(kit.magazine, grenades, 100, 0);
+        hud.spare(spare);
+      },
+    },
+  });
+  async function together({ night, finish, who, behind, ...match }) {
+    await prepare();
+    await carry('pistol');
+    await dress({ who, behind });
+    skill = skillsOf('neighbour');
+    tidy();
+    run = { result: { hour: 0, survived: false, health: 0, knocks: 0, heads: 0, kills: {} }, roll: Math.random, met: new Map(), fallen: [] };
+    gun.finish(finish);
+    world.dress((dressed = buildNight(night).weather));
+    sound.weather(dressed);
+    hud.start(kit.magazine, grenades, spare);
+    hud.match({ left: null, living: 0, dead: 0 });
+    try {
+      return await online.run(match);
+    } catch (reason) {
+      if (!(reason instanceof Stopped)) throw reason;
+      return online.state();
+    } finally {
+      online.clearUp();
+      hud.match(null);
+      hud.turned(false);
+      hud.undead(false);
+      hud.fighting(false);
+      hud.stop();
+      hud.dark(false);
+      sound.weather(null);
+      torch.color.set(torchColour);
+    }
+  }
+
   function tidy() {
+    online.clearUp();
     walk.clearUp();
     undead.clearUp();
     // somebody may have left in the middle of a scene
@@ -1568,15 +1660,15 @@ export async function createStage(canvas, hud, progress) {
     // eyes adapt: a pale face or a bare wall at arm's length would be nothing but glare
     if (mode === 'fight' || mode === 'out' || mode === 'home') {
       const closest = dead.reduce((low, z) => (z.down < 0 ? Math.min(low, z.far) : low), 9);
-      const full = walk.on ? (walk.indoors() ? clamp(walk.ahead() / 14, 0.025, 0.3) : 0.85) : 1;
-      if (walk.on) near.intensity += ((film.on ? 0.35 : walk.indoors() ? clamp(walk.ahead() / 3, 0.15, 0.8) : NEAR) - near.intensity) * follow * 0.4;
+      const full = afoot() ? (walk.indoors() ? clamp(walk.ahead() / 14, 0.025, 0.3) : 0.85) : 1;
+      if (afoot()) near.intensity += ((film.on ? 0.35 : walk.indoors() ? clamp(walk.ahead() / 3, 0.15, 0.8) : NEAR) - near.intensity) * follow * 0.4;
       if (film.on) torch.intensity += (5 - torch.intensity) * follow * 0.6;
       else torch.intensity += (TORCH * Math.min(full, clamp((closest - 0.6) / 8, 0.1, 1)) - torch.intensity) * follow * 0.4;
     }
     // the torch leans towards the last place you touched
     torch.target.position.lerp(spot.set(aim.x * 1.6, aim.y * 2 - 0.1, -6), follow * 0.5);
-    if (undead.on) {
-      undead.camera(camera, step);
+    if (undead.on || online.dead) {
+      (undead.on ? undead : online).camera(camera, step);
       // dead eyes need little light, and what there is of it is cold
       torch.intensity = film.on ? 0 : 60;
       near.intensity = 0.7;
@@ -1601,8 +1693,9 @@ export async function createStage(canvas, hud, progress) {
     }
     walk.tick(step, time);
     undead.tick(step);
+    online.tick(step);
     // he waits inside while somebody is at the door, and while something listens
-    dog.stay(film.on ? null : mode === 'out' ? 'walk' : mode === 'fight' || mode === 'ready' ? 'porch' : null);
+    dog.stay(film.on || online.on ? null : mode === 'out' ? 'walk' : mode === 'fight' || mode === 'ready' ? 'porch' : null);
     dog.tick(step, time);
     sidestep(step);
     film.tick(step);
@@ -1735,6 +1828,7 @@ export async function createStage(canvas, hud, progress) {
     throwGrenade,
     prepare,
     turned,
+    together,
     torch: (id) => torch.color.set((torchColour = (TORCHES[id] || TORCHES.warm).colour)),
     room,
     pause(on) {
@@ -1770,6 +1864,7 @@ export async function createStage(canvas, hud, progress) {
         result: run?.result,
         walk: walk.state(),
         undead: undead.state(),
+        online: online.state(),
         dog: dog.state(),
         self: { who: self.who, back: self.distance },
       }),
@@ -1785,7 +1880,7 @@ export async function createStage(canvas, hud, progress) {
         return [((p.x + 1) / 2) * innerWidth, ((1 - p.y) / 2) * innerHeight];
       },
       shoot,
-      to: (x, z) => (undead.on ? undead.to(x, z) : walk.to(x, z)),
+      to: (x, z) => (online.on ? online.to(x, z) : undead.on ? undead.to(x, z) : walk.to(x, z)),
       stick: walk.stick,
       look(yaw) {
         view.toYaw = view.yaw = yaw;

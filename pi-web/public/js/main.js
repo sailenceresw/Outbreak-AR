@@ -5,6 +5,7 @@ import { net } from './net.js';
 import { ENDS, END_COUNT, WAKING, readEnds } from './afterwards.js';
 import { createShop } from './shop.js';
 import { createFriendsScreen } from './friends.js';
+import { createTogether } from './together.js';
 import { readLink } from './links.js';
 import { sound } from './sound.js';
 import { ENDING_SHOTS, OPENING, TURNED_SHOTS, WAKING_SHOTS } from './scenes.js';
@@ -32,7 +33,7 @@ const remembered = {
   set(key, value) { try { localStorage.setItem(`knocks.${key}`, value); } catch { /* private window */ } },
 };
 
-let tonight = null, stage, toastTimer, lineTimer, answerAsk = null, actNow = null, playing = false, starting = false, signing = false;
+let tonight = null, stage, toastTimer, lineTimer, answerAsk = null, actNow = null, playing = false, online = false, starting = false, signing = false;
 
 function toast(text) {
   $('toast').textContent = text;
@@ -200,6 +201,14 @@ const hud = {
     this.walking(on);
     document.querySelector('.bottom').classList.toggle('on', on);
     if (on) { $('hour').textContent = 'After'; $('way').lastElementChild.hidden = false; }
+  },
+  // with others: the clock, who is left on each side, and your points
+  match(now) {
+    document.body.classList.toggle('online', Boolean(now));
+    if (!now) return;
+    const left = Math.max(0, Math.ceil(now.left ?? 0));
+    $('hour').textContent = now.left === null ? '' : `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
+    this.goal(now.left === null ? 'The next round is close' : `${now.living} living, ${now.dead} dead`);
   },
   mind(part) { $('mind').firstElementChild.style.transform = `scaleX(${part})`; $('mind').parentElement.classList.toggle('low', part < 0.3); },
   knocked(count) { $('knocks').textContent = count || ''; $('knocks').classList.remove('on'); void $('knocks').offsetWidth; if (count) $('knocks').classList.add('on'); },
@@ -430,7 +439,7 @@ function home() {
       me && el('button', { className: `plain twist${me.friends?.some((one) => one.state === 'fell') ? ' alarm' : ''}`, onclick: friends.show }, el('u', {}, friends.line())),
       el('div', { className: 'where' }, [['The street', false], ['My room', true]].map(([label, inRoom]) => el('button', { 'aria-pressed': stage.room.on === inRoom, onclick: (e) => choosePlace(inRoom, e.currentTarget) }, label))),
       // whichever has something new tonight comes first
-      ...inOrder((look) => el('button', { className: look, id: 'walk', onclick: (e) => wander(e.currentTarget) }, storyFirst ? (story.beat ? 'Go on with the story' : 'Begin the story') : 'Walk the street', el('small', {}, stage.room.on ? 'This part is out on the 3D street' : chapterLine()))),
+      ...((both) => [both[0], el('div', { className: 'pair' }, both[1], el('button', { className: 'slab dim', id: 'together', onclick: together.show }, 'Play with others', el('small', {}, 'Online, as the living or the dead')))])(inOrder((look) => el('button', { className: look, id: 'walk', onclick: (e) => wander(e.currentTarget) }, storyFirst ? (story.beat ? 'Go on with the story' : 'Begin the story') : 'Walk the street', el('small', {}, stage.room.on ? 'This part is out on the 3D street' : chapterLine())))),
       hasTurned() && el('button', { className: 'plain', onclick: (e) => walkOn(e.currentTarget) }, el('u', {}, `Walk as one of them, ${ends.length} of ${END_COUNT} endings`)),
       !me && !signing && el('button', { className: 'plain', onclick: (e) => signIn(e.currentTarget) }, el('u', {}, 'Sign in with Pi')),
       el('div', { className: 'row' },
@@ -740,10 +749,37 @@ const friends = createFriendsScreen({
   home: () => home(),
 });
 
+const together = createTogether({
+  el, sheet, back, foot, attempt, toast, net, shop, remembered,
+  now: () => tonight,
+  take: (answer) => { tonight = answer.tonight; },
+  home: () => home(),
+  signIn: (button) => signIn(button),
+  async play(button, match) {
+    if (playing || starting || !(await setOut(button))) return undefined;
+    playing = online = true;
+    stage.room.stop();
+    hud.room(false);
+    closeSheet();
+    document.body.classList.remove('home');
+    $('screen').replaceChildren();
+    let light;
+    try { light = await navigator.wakeLock?.request('screen'); } catch { /* the phone may say no */ }
+    try {
+      return await stage.together({ ...match, behind: going(false).behind, who: match.me.who, finish: tonight.me?.finish || 'steel' });
+    } finally {
+      light?.release();
+      playing = online = false;
+      closeSheet();
+      stage.home(buildNight(tonight.night).weather);
+    }
+  },
+});
+
 // where the address or a notification wanted to go; an invitation waits until its reader has signed in
 async function follow(link) {
   if (playing || starting || !$('sheet').hidden) return;
-  const screens = { fallen: showFallen, board: showBoard, friends: friends.show, shop: () => shop.show(), story: showStory };
+  const screens = { online: together.show, fallen: showFallen, board: showBoard, friends: friends.show, shop: () => shop.show(), story: showStory };
   const code = link.code || remembered.get('with');
   if (code && tonight.me) return void (await friends.ask(code));
   if (code) return void toast('Sign in with Pi to join your friend’s street.');
@@ -794,6 +830,12 @@ function confirmForget() {
 
 function pause() {
   if (!playing || !$('sheet').hidden) return;
+  // the others play on, so this street can't be stopped, only left
+  if (online) {
+    if (document.hidden) return;
+    return void sheet(el('h2', { className: 'paused' }, 'Leave this street?'), el('p', {}, 'The others are still playing.'), soundSwitch(),
+      foot(el('button', { className: 'slab', onclick: closeSheet }, 'Play on'), el('button', { className: 'slab dim', onclick: () => stage.leave() }, 'Leave')));
+  }
   stage.pause(true);
   const go = () => { closeSheet(); stage.pause(false); };
   sheet(el('h2', { className: 'paused' }, 'Paused'), el('p', {}, 'The dead are waiting.'), soundSwitch(),

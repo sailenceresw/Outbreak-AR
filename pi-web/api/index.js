@@ -31,12 +31,14 @@ export default (req, res) => {
   if (path === '/pinet/meta') return json(res, 200, preview({ url: site }));
   const missing = NEEDED.filter((name) => !env[name]);
   // which settings are still to be made: names only, never values
-  if (path === '/api/setup') return json(res, 200, { ready: !missing.length, missing, validationKey: Boolean(env.PI_VALIDATION_KEY) });
+  if (path === '/api/setup') return json(res, 200, { ready: !missing.length, missing, validationKey: Boolean(env.PI_VALIDATION_KEY), online: Boolean(env.SUPABASE_PUBLISHABLE_KEY) });
   if (missing.length) return json(res, 503, { error: 'Sign-in is not switched on yet. Practice nights work.' });
   handler ||= nodeHandler({
     store: supabaseStore({ url: env.SUPABASE_URL.trim(), key: env.SUPABASE_SECRET_KEY.trim(), schema: env.DB_SCHEMA?.trim() || 'public' }),
     pi: piPlatform({ apiKey: env.PI_API_KEY.trim() }),
     secret: secret(),
+    // passes notes between players' phones. The publishable key is meant to be seen; the tables stay closed to it
+    live: env.SUPABASE_PUBLISHABLE_KEY ? { url: env.SUPABASE_URL.trim(), key: env.SUPABASE_PUBLISHABLE_KEY.trim() } : null,
     site: { url: site, home: env.PINET_URL?.trim() || site },
   });
   return handler(req, res);

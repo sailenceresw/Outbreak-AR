@@ -13,7 +13,7 @@ function get(url) {
 
 test('before it is set up the server says what is missing, by name only', () => {
   const setup = JSON.parse(get('/api/setup').text);
-  assert.deepEqual(setup, { ready: false, missing: ['PI_API_KEY', 'SUPABASE_URL', 'SUPABASE_SECRET_KEY'], validationKey: true });
+  assert.deepEqual(setup, { ready: false, missing: ['PI_API_KEY', 'SUPABASE_URL', 'SUPABASE_SECRET_KEY'], validationKey: true, online: false });
   assert.equal(get('/api/tonight').statusCode, 503);
 });
 

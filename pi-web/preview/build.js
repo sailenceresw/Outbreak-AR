@@ -25,6 +25,7 @@ const page = readFileSync(join(site, 'index.html'), 'utf8')
 const out = process.argv[2] || join(here, 'out');
 mkdirSync(out, { recursive: true });
 writeFileSync(join(out, 'index.html'), inline(page));
+cpSync(join(site, 'terms.html'), join(out, 'terms.html'));
 writeFileSync(join(out, 'preview.js'), pack(join(here, 'preview.js')));
 writeFileSync(join(out, 'game.js'), inline(pack(join(site, 'js/main.js'))));
 for (const part of ['models', 'voice']) cpSync(join(site, part), join(out, part), { recursive: true });
