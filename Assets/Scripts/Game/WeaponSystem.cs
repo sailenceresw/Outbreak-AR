@@ -844,6 +844,7 @@ public class WeaponSystem : GameSystem
         if (shownWeapon == id) return;
         shownWeapon = id;
         aimOffsetKnown = false;
+        motion.Weight = ActiveWeapon.weight;
 
         if (WeaponModels.HasOwnModel(id) && !heldModels.ContainsKey(id))
         {
