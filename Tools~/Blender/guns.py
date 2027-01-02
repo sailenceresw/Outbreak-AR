@@ -4,6 +4,7 @@
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from kit import *
+from guns_view import side_view
 
 
 # ---------- looks ----------
@@ -213,27 +214,6 @@ def crossbow():
     parts.append(rod((0.035, -0.44, 0.0), (0.035, -0.5, -0.04), 0.004, steel))
     parts.append(rod((-0.035, -0.5, -0.04), (0.035, -0.5, -0.04), 0.004, steel))
     return parts
-
-
-def side_view(obj, name):
-    # the shop's weapon picture: a side view on a clear background, muzzle to the right, like the others
-    import kit
-    scene = bpy.context.scene
-    scene.render.resolution_x, scene.render.resolution_y = 512, 256
-    scene.render.film_transparent = True
-    corners = [obj.matrix_world @ Vector(c) for c in obj.bound_box]
-    centre = sum(corners, Vector()) / 8
-    cam = bpy.data.cameras.new("side")
-    cam.type = 'ORTHO'
-    cam.ortho_scale = obj.dimensions.y * 1.08
-    cam.clip_start = 0.001
-    c = bpy.data.objects.new("side", cam)
-    c.location = centre + Vector((-2.0, 0, 0))
-    c.rotation_euler = Vector((1, 0, 0)).to_track_quat('-Z', 'Y').to_euler()
-    scene.collection.objects.link(c)
-    scene.camera = c
-    scene.render.filepath = os.path.join(kit.out, name + "_side.png")
-    bpy.ops.render.render(write_still=True)
 
 
 run({"Sniper": sniper, "Crossbow": crossbow}, "GUNS", side_view)

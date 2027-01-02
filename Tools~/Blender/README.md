@@ -11,6 +11,7 @@ is one set of models:
 | `story.py` | Keycard, AcidSample, Diary (story items found during fights) | `Assets/Resources/StoryItems/` |
 | `walls.py` | Pipes, BoardedWindow, Poster, Vent (fixed to the ruined room's walls) | `Assets/Resources/WallProps/` |
 | `fx.py` | Casing, ShotgunShell, Grenade, Trap (spent shells, the thrown grenade and capture trap) | `Assets/Resources/FX/Models/` |
+| `pistol.py` | Pistol, the H7 the player starts with, with a 1024 px picture and its side view | `Assets/Resources/Weapons/` |
 | `guns.py` | Sniper, Crossbow, with side views for the shop (`<name>_side.png` becomes `Resources/WeaponIcons/<name>.png`) | `Assets/Resources/Weapons/` |
 | `gadgets.py` | TurretBase, TurretHead, Mine, Decoy, Wire (the gadgets set down in a fight) | `Assets/Resources/Gadgets/` |
 | `zombie_gear.py` | RiotHelmet, RiotVest, BloaterSac (worn by the Riot and Bloater zombies) | `Assets/Resources/ZombieGear/` |
@@ -18,6 +19,8 @@ is one set of models:
 Run one with:
 
     blender -b --factory-startup -P props.py -- <output folder>
+
+or, without installing Blender, `pip install bpy` and `python3 props.py -- <output folder>`.
 
 For each model it builds the mesh, bakes its look into one 512 px picture, exports an FBX for Unity
 and renders a 256 px icon with a see-through background. Copy the results into the game:

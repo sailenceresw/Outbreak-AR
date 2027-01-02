@@ -233,7 +233,7 @@ def icon(obj, name):
 
 
 
-def run(items, tag, after=None):
+def run(items, tag, after=None, size=512):
     """Builds, bakes, exports and draws every item: items maps a name to a function returning its parts.
     after(obj, name), if given, runs last for each item, e.g. to draw another picture."""
     global out
@@ -248,7 +248,7 @@ def run(items, tag, after=None):
         mid = sum(corners, Vector()) / 8
         obj.location -= Vector((mid.x, mid.y, low))
         bpy.ops.object.transform_apply(location=True)
-        bake(obj, name)
+        bake(obj, name, size)
         export(obj, name)
         icon(obj, name)
         if after is not None:

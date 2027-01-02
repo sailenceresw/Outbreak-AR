@@ -10,8 +10,8 @@ Each of these can get the game refused or taken down.
 | --- | --- | --- |
 | Map pictures | `MapScreen` loads Esri's tiles without an account. Esri asks revenue-earning apps to use an ArcGIS Location Platform account and its access tokens | Get an account and key, use another map supplier, or ship without the world map |
 | Backup map and park search | `tile.openstreetmap.org` and `overpass-api.de` are shared public servers run on donations, with limits on heavy use | Read both usage policies, then use a paid supplier for a public release |
-| PT-9M pistol, first zombie pack, music, gunshot | The README says others own them. Nothing in the project shows the licence | Find the receipt or licence for each, keep a copy, and replace what you can't show |
-| Source files of paid packs | This repository is public. Most paid packs may be used in a game but not handed on | Check the PT-9M licence. If it says so, take the pack out of the public repository and its history |
+| Old files in the history | The PT-9M pistol, the first zombie pack, an ammo box and three downloaded sounds are gone from the game, but anyone can still fetch them from this public repository's history | Make the repository private, or have the history rewritten once every branch is merged |
+| Mixamo zombies | Adobe lets its characters be used in games, but this repository also hands out the model files themselves | Read Adobe's Mixamo terms. A private repository avoids the question |
 | Old app icon | The icon on `main` is a picture with no known source | Merge #41, which brings its own icon |
 | Soldier zombie's uniform | It reads as a Nazi uniform (#55) | Merge #57 |
 | Warning before play | Players walk around looking at a screen | It is in #65, which waits for #59 and #61 |

@@ -50,7 +50,7 @@ public static class Arsenal
     {
         new WeaponDefinition
         {
-            id = WeaponId.Pistol, magazineSize = 12, reloadSeconds = 1.2f, name = "PT-9 Pistol", ammoName = "AMMO", slot = WeaponSlot.Sidearm,
+            id = WeaponId.Pistol, magazineSize = 12, reloadSeconds = 1.2f, name = "H7 Pistol", ammoName = "AMMO", slot = WeaponSlot.Sidearm,
             damage = 50f, fireInterval = 0.2f, recoilAngle = 8f, startAmmo = 20, ammoPerCrate = 15,
             soundPitch = 1.25f, soundVolume = 0.7f,
             description = "Reliable sidearm. Two body shots or one headshot drops a walker.",

@@ -121,7 +121,7 @@ Chapter 1 runs in `Level1.unity` and chapters 2-6 in `Level2.unity`. Levels foll
 - Zombies curve in from the sides, stagger and react when shot, and roar before their first attack lands.
 
 **Combat**
-- Nine guns: PT-9 Pistol, Magnum Revolver, Pump Shotgun, Vector SMG, Hunter's Crossbow, Assault Rifle, M14 Marksman Rifle, Auto Shotgun and Longshot Sniper. Hold FIRE on automatic weapons; the DMR, crossbow and sniper pierce. The crossbow is silent, so it barely draws the horde. Carry a sidearm and a heavy gun and tap the other gun, over the health bar, to switch.
+- Nine guns: H7 Pistol, Magnum Revolver, Pump Shotgun, Vector SMG, Hunter's Crossbow, Assault Rifle, M14 Marksman Rifle, Auto Shotgun and Longshot Sniper. Hold FIRE on automatic weapons; the DMR, crossbow and sniper pierce. The crossbow is silent, so it barely draws the horde. Carry a sidearm and a heavy gun and tap the other gun, over the health bar, to switch.
 - Magazines: guns reload by themselves when they run dry, or tap RELOAD first. Tap AIM to bring the gun up for tighter shots and stronger headshots, fired a little slower.
 - Survivor perks: after each level or Endless wave, pick one of three upgrades that last for the run (Shock Rounds, Piercing Rounds, Blast Kills, Headhunter, Fast Hands, Thick Skin, Scavenger, Patch Up).
 - Grenades, headshots, combos, hit-stop on kills and slow motion on a level's final kill.
@@ -228,4 +228,4 @@ GitHub Actions runs these on every pull request (`.github/workflows/logic-tests.
 - Fonts: [Oswald](https://github.com/googlefonts/OswaldFont) and [Barlow Condensed](https://github.com/jpt/barlow), SIL Open Font License 1.1. The licence is in `Assets/Resources/Fonts/OFL.txt`.
 - Icons: [game-icons.net](https://game-icons.net) by Lorc, Delapouite, Skoll, sbed, Guard13007 and Zeromancer, licensed [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Per-icon credits are in `Assets/Resources/Icons/CREDITS.txt`.
 - Map tiles: © Esri, HERE, Garmin; map data © OpenStreetMap contributors.
-- The original zombie pack, the PT-9M pistol, the music and the gunshot sound are third-party assets owned by their respective creators.
+- The H7 pistol was made for this game in Blender (`Tools~/Blender/pistol.py`), and the music, gunshot and groan in Python (`Tools~/Sounds/make.py`).

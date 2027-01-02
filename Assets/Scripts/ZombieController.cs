@@ -361,7 +361,7 @@ public partial class ZombieController : MonoBehaviour
                 break;
         }
 
-        if (modelPrefab != null) SwapModel(modelPrefab);
+        if (modelPrefab != null) GiveModel(modelPrefab);
 
         // the realistic models have proper skin textures; only hint at the type's colour on top
         if (baseTint.HasValue && realisticModels != null && System.Array.IndexOf(realisticModels, modelPrefab) >= 0)
@@ -379,7 +379,7 @@ public partial class ZombieController : MonoBehaviour
         DressForType();
     }
 
-    // realistic Mixamo characters in Resources/ZombieModels, when they've been added
+    // the Mixamo characters in Resources/ZombieModels
     static GameObject[] realisticModels;
 
     static GameObject finalBossModel;
@@ -430,35 +430,24 @@ public partial class ZombieController : MonoBehaviour
         }
     }
 
-    // replace the default model with another rigged zombie, keeping the animator setup
-    void SwapModel(GameObject modelPrefab)
+    // how tall a zombie of ordinary size stands, and how far its feet sink into the floor (metres)
+    const float StandingHeight = 1.49f, FeetHeight = -0.067f;
+
+    // the prefab has no body of its own: this gives it one, brought to the same height whatever size it was made in
+    void GiveModel(GameObject modelPrefab)
     {
-        if (animator == null) return;
+        GameObject model = Instantiate(modelPrefab, transform);
+        model.transform.localPosition = Vector3.zero;
+        model.transform.localRotation = Quaternion.identity;
 
-        Transform oldModel = animator.transform;
-        RuntimeAnimatorController controller = animator.runtimeAnimatorController;
-        Bounds oldBounds = ModelBounds(oldModel.gameObject);
-
-        GameObject newModel = Instantiate(modelPrefab, oldModel.parent);
-        newModel.transform.localPosition = oldModel.localPosition;
-        newModel.transform.localRotation = oldModel.localRotation;
-
-        // models come in different sizes and pivots: match the old one's height, then its feet
-        Bounds newBounds = ModelBounds(newModel);
-        if (oldBounds.size.y > 0.01f && newBounds.size.y > 0.01f)
+        Bounds bounds = ModelBounds(model);
+        if (bounds.size.y > 0.01f)
         {
-            newModel.transform.localScale *= oldBounds.size.y / newBounds.size.y;
-            newBounds = ModelBounds(newModel);
-            newModel.transform.position += Vector3.up * (oldBounds.min.y - newBounds.min.y);
+            model.transform.localScale *= StandingHeight / bounds.size.y;
+            bounds = ModelBounds(model);
+            model.transform.position += Vector3.up * (transform.position.y + FeetHeight - bounds.min.y);
         }
-
-        // Destroy is deferred, so detach and hide the old model before re-caching
-        oldModel.gameObject.SetActive(false);
-        oldModel.SetParent(null);
-        Destroy(oldModel.gameObject);
-
         CacheModel();
-        if (animator != null && controller != null) animator.runtimeAnimatorController = controller;
     }
 
     static Bounds ModelBounds(GameObject model)
@@ -474,7 +463,6 @@ public partial class ZombieController : MonoBehaviour
     {
         if (animator != null)
         {
-            // the Mixamo animation set replaces the pack's own clips when it has been built
             if (HasMixamoAnimations && animator.isHuman) animator.runtimeAnimatorController = mixamoController;
 
             // movement is driven from code, root motion would make zombies drift

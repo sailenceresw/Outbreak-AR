@@ -14,8 +14,6 @@ public class GameControllerScript : MonoBehaviour
     public GameObject bulletPrefab;
     public GameObject zombiePrefab;
     // alternative rigged models for the runner and brute/boss zombies
-    public GameObject runnerModel;
-    public GameObject bruteModel;
     public GameObject ammoPickupPrefab;
     public GameObject healthPickupPrefab;
 
