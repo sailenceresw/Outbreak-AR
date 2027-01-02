@@ -54,17 +54,36 @@ public class GunMotion
     const float KickSpring = 20f, KickDamping = 0.75f;
     // automatic fire adds up to this much of one shot's kick
     const float MostKick = 1.5f;
+    // the muzzle swings more freely than the hand gives, so it dips a little past level before it settles
+    const float MuzzleDamping = 0.55f;
+    // how quickly each part of a kick arrives: the gun is driven back first, then the muzzle climbs, then it twists
+    const float BackArrives = 0.006f, ClimbArrives = 0.012f, TwistArrives = 0.025f;
+    // degrees sideways and metres up for each degree the muzzle climbs
+    const float KickYaw = 0.25f, KickLift = 0.0006f;
+
+    // a hand is never quite still: slow waves that don't line up, so the drift doesn't visibly repeat
+    const float DriftAngle = 0.35f;
+
+    // how heavy the gun is next to the pistol. A heavy gun trails a turn further and is slower to come back.
+    float weight = 1f;
+    public float Weight
+    {
+        get => weight;
+        set => weight = Mathf.Max(value, 0.5f);
+    }
 
     float turnYawSpeed, turnPitchSpeed, rightSpeed, forwardSpeed;
-    float stride, breath;
+    float stride, breath, drift;
     Spring trailYaw, trailPitch, shiftRight, shiftUp, sidestep;
     Spring leanYaw, leanPitch;
-    Spring kickPitch, kickBack, kickRoll;
+    Spring kickPitch, kickBack, kickYaw, kickRoll;
 
     struct Spring
     {
         public float value;
         float speed;
+        // the part of a shove that hasn't landed yet
+        float arriving;
 
         public void Step(float target, float stiffness, float damping)
         {
@@ -76,6 +95,21 @@ public class GunMotion
         {
             value = at;
             speed = 0f;
+            arriving = 0f;
+        }
+
+        // adds a shove that arrives over the next few hundredths of a second instead of all in one frame,
+        // never taking the spring further than most from rest
+        public void Shove(float by, float most)
+        {
+            arriving = Limit(value + arriving + by, most) - value;
+        }
+
+        public void Arrive(float seconds)
+        {
+            float part = arriving * (StepSeconds / seconds);
+            value += part;
+            arriving -= part;
         }
     }
 
@@ -104,23 +138,34 @@ public class GunMotion
         rightSpeed += (right - rightSpeed) * (StepSeconds / WalkSmoothing);
         forwardSpeed += (forward - forwardSpeed) * (StepSeconds / WalkSmoothing);
 
+        float slower = 1f / Mathf.Sqrt(weight);
+        float trailSpring = TrailSpring * slower, kickSpring = KickSpring * slower;
+        float trail = 1f + (weight - 1f) * 0.35f;
+
         // the gun is left behind by a turn, so it points and sits back towards where the view came from
-        trailYaw.Step(Limit(-turnYawSpeed * TrailAngle, MostTrailAngle), TrailSpring, TrailDamping);
-        trailPitch.Step(Limit(-turnPitchSpeed * TrailAngle, MostTrailAngle), TrailSpring, TrailDamping);
-        shiftRight.Step(Limit(-turnYawSpeed * TrailShift, MostTrailShift), TrailSpring, TrailDamping);
-        shiftUp.Step(Limit(turnPitchSpeed * TrailShift, MostTrailShift), TrailSpring, TrailDamping);
+        trailYaw.Step(Limit(-turnYawSpeed * TrailAngle * trail, MostTrailAngle), trailSpring, TrailDamping);
+        trailPitch.Step(Limit(-turnPitchSpeed * TrailAngle * trail, MostTrailAngle), trailSpring, TrailDamping);
+        shiftRight.Step(Limit(-turnYawSpeed * TrailShift * trail, MostTrailShift), trailSpring, TrailDamping);
+        shiftUp.Step(Limit(turnPitchSpeed * TrailShift * trail, MostTrailShift), trailSpring, TrailDamping);
         // a step to the right tips the gun clockwise
         sidestep.Step(Limit(-rightSpeed * SidestepRoll, SidestepRoll), TrailSpring, 1f);
 
         leanYaw.Step(frame.leanYaw, LeanSpring, 1f);
         leanPitch.Step(frame.leanPitch, LeanSpring, 1f);
 
-        kickPitch.Step(0f, KickSpring, KickDamping);
-        kickBack.Step(0f, KickSpring, KickDamping);
-        kickRoll.Step(0f, KickSpring, KickDamping);
+        kickBack.Arrive(BackArrives);
+        kickPitch.Arrive(ClimbArrives);
+        kickYaw.Arrive(TwistArrives);
+        kickRoll.Arrive(TwistArrives);
+        kickBack.Step(0f, kickSpring, KickDamping);
+        kickPitch.Step(0f, kickSpring, MuzzleDamping);
+        kickYaw.Step(0f, kickSpring, MuzzleDamping);
+        kickRoll.Step(0f, kickSpring, MuzzleDamping);
 
         stride = (stride + WalkSpeed * StepSeconds / Stride) % 1f;
         breath = (breath + StepSeconds / 4f) % 1f;
+        // one turn in 100 seconds: every wave below fits into it a whole number of times, so the wrap never shows
+        drift = (drift + StepSeconds / 100f) % 1f;
     }
 
     float WalkSpeed
@@ -141,30 +186,39 @@ public class GunMotion
         // two footfalls to every cycle
         float fall = Mathf.Sin(stride * circle * 2f) * walk;
         float breathing = Mathf.Sin(breath * circle);
+        float driftYaw = (Mathf.Sin(drift * circle * 17f) * 0.6f + Mathf.Sin(drift * circle * 41f) * 0.4f) * DriftAngle;
+        float driftPitch = (Mathf.Sin(drift * circle * 23f) * 0.6f + Mathf.Sin(drift * circle * 53f) * 0.4f) * DriftAngle;
         // the sights have to stay on the crosshair, so a braced gun doesn't lean at all
         float lean = 1f - steady;
         float kick = 1f - 0.35f * steady;
 
-        Pitch = (trailPitch.value + breathing * 0.6f) * loose + leanPitch.value * lean + kickPitch.value * kick;
-        Yaw = trailYaw.value * loose + leanYaw.value * lean;
+        Pitch = (trailPitch.value + breathing * 0.4f + driftPitch) * loose + leanPitch.value * lean + kickPitch.value * kick;
+        Yaw = (trailYaw.value + driftYaw) * loose + leanYaw.value * lean + kickYaw.value * kick;
         Roll = (trailYaw.value * TrailRoll + sidestep.value - side * BobRoll) * loose + kickRoll.value * kick;
         Right = (shiftRight.value + side * BobSide) * loose;
-        Up = (shiftUp.value + fall * BobUp + breathing * 0.0012f) * loose;
+        Up = (shiftUp.value + fall * BobUp + breathing * 0.0012f) * loose - kickPitch.value * KickLift * kick;
         Forward = kickBack.value * kick;
     }
 
-    // a shot: the muzzle jumps up by the gun's recoil and the gun is driven back into the hand.
+    // a shot: the gun is driven back into the hand, then the muzzle climbs by its recoil and swings to one side.
     // twist, from -1 to 1, makes no two shots alike.
     public void Kick(float recoilAngle, float twist)
     {
         float back = 0.012f + recoilAngle * 0.0014f;
-        kickPitch.Hold(Mathf.Max(kickPitch.value - recoilAngle, -recoilAngle * MostKick));
-        kickBack.Hold(Mathf.Max(kickBack.value - back, -back * MostKick));
-        kickRoll.Hold(Limit(kickRoll.value + twist * recoilAngle * 0.35f, recoilAngle * 0.5f));
+        kickBack.Shove(-back, back * MostKick);
+        kickPitch.Shove(-recoilAngle, recoilAngle * MostKick);
+        kickYaw.Shove(twist * recoilAngle * KickYaw, recoilAngle * 0.4f);
+        kickRoll.Shove(twist * recoilAngle * 0.35f, recoilAngle * 0.5f);
     }
 
     // the muzzle starts low and comes up: another gun was just drawn
-    public void Draw() => kickPitch.Hold(25f);
+    public void Draw()
+    {
+        kickPitch.Hold(25f);
+        kickBack.Hold(0f);
+        kickYaw.Hold(0f);
+        kickRoll.Hold(0f);
+    }
 
     static float Limit(float value, float most) => Mathf.Clamp(value, -most, most);
 }

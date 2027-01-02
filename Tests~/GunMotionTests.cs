@@ -46,7 +46,8 @@ public static class GunMotionTests
         Turn(0f, 1f, 60, 1, m => furthest = Math.Max(furthest, m.Yaw), motion);
         Assert.True(furthest > 0.2f && furthest < 2f, "a small swing past the middle, got " + furthest);
         Rest(motion, 1f);
-        Near(0f, motion.Yaw, 0.05f, "then still");
+        // the hand keeps drifting, so rest is where a gun that never turned would be by now
+        Near(Turn(0f, 3f, 60).Yaw, motion.Yaw, 0.05f, "then only the hand's own drift");
     }
 
     public static void TestSlowCameraDoesNotShakeTheGun()
@@ -54,7 +55,13 @@ public static class GunMotionTests
         // 30 camera frames under 60 game frames
         float low = float.MaxValue, high = float.MinValue;
         GunMotion motion = Turn(120f, 1f, 60, 2);
-        Turn(120f, 1f, 60, 2, m => { low = Math.Min(low, m.Yaw); high = Math.Max(high, m.Yaw); }, motion);
+        GunMotion idle = Turn(0f, 1f, 60);
+        Turn(120f, 1f, 60, 2, m =>
+        {
+            idle.Advance(1f / 60f, default(GunMotion.Frame));
+            low = Math.Min(low, m.Yaw - idle.Yaw);
+            high = Math.Max(high, m.Yaw - idle.Yaw);
+        }, motion);
         Assert.True(high - low < 0.15f, "yaw wobbles by " + (high - low) + " degrees");
     }
 
@@ -125,5 +132,101 @@ public static class GunMotionTests
         float yaw = motion.Yaw;
         motion.Advance(0f, new GunMotion.Frame { turnYaw = 5f });
         Assert.Equal(yaw, motion.Yaw, "no time, no motion");
+    }
+
+    // where the muzzle is after a shot, without the drift, every thousandth of a second
+    static float[] Climb(float weight, float recoil, int milliseconds, int frameRate = 1000)
+    {
+        GunMotion fired = new GunMotion { Weight = weight }, idle = new GunMotion { Weight = weight };
+        fired.Kick(recoil, 0f);
+        float[] climb = new float[milliseconds * frameRate / 1000];
+        for (int i = 0; i < climb.Length; i++)
+        {
+            fired.Advance(1f / frameRate, default(GunMotion.Frame));
+            idle.Advance(1f / frameRate, default(GunMotion.Frame));
+            climb[i] = idle.Pitch - fired.Pitch;
+        }
+        return climb;
+    }
+
+    static int PeakAt(float[] values)
+    {
+        int peak = 0;
+        for (int i = 1; i < values.Length; i++) if (values[i] > values[peak]) peak = i;
+        return peak;
+    }
+
+    public static void TestTheMuzzleClimbsInsteadOfJumping()
+    {
+        float[] climb = Climb(1f, 8f, 400);
+        int peak = PeakAt(climb);
+        Assert.True(climb[4] < 4f, "still on its way up after 5 ms, got " + climb[4]);
+        Assert.True(peak >= 15 && peak <= 60, "there within a few frames, so it never feels late: " + peak + " ms");
+        Assert.True(climb[peak] > 5f && climb[peak] <= 8f, "most of the gun's recoil, got " + climb[peak]);
+    }
+
+    public static void TestTheMuzzleDipsPastLevelAfterAShot()
+    {
+        float lowest = 0f;
+        foreach (float value in Climb(1f, 16f, 800)) lowest = Math.Min(lowest, value);
+        Assert.True(lowest < -0.5f && lowest > -3f, "a small dip, got " + lowest);
+    }
+
+    public static void TestTheGunIsDrivenBackBeforeTheMuzzleClimbs()
+    {
+        GunMotion early = new GunMotion();
+        early.Kick(16f, 0f);
+        early.Advance(0.0085f, default(GunMotion.Frame));
+        float back = early.Forward / -(0.012f + 16f * 0.0014f), up = -early.Pitch / 16f;
+        Assert.True(back > up + 0.15f, "back " + back + " of the way, up " + up);
+    }
+
+    public static void TestAShotFeelsTheSameAtAnyFrameRate()
+    {
+        // a tenth of a second after the shot
+        float at60 = Climb(1f, 16f, 100, 60)[5];
+        Near(at60, Climb(1f, 16f, 100, 30)[2], 0.3f, "30 frames a second");
+        Near(at60, Climb(1f, 16f, 100, 120)[11], 0.3f, "120 frames a second");
+    }
+
+    public static void TestAHeavyGunTrailsFurtherAndSettlesLater()
+    {
+        float light = Turn(60f, 1.5f, 60).Yaw;
+        float heavy = Turn(60f, 1.5f, 60, 1, null, new GunMotion { Weight = 1.9f }).Yaw;
+        Assert.True(heavy < light - 0.5f, "sniper at " + heavy + ", pistol at " + light);
+        Assert.True(Climb(1.9f, 8f, 150)[149] > Climb(1f, 8f, 150)[149] + 0.2f, "and its muzzle comes down later");
+    }
+
+    public static void TestEveryAutomaticGunStaysNearTheCrosshair()
+    {
+        foreach (WeaponDefinition weapon in Arsenal.All)
+        {
+            if (!weapon.automatic) continue;
+            GunMotion motion = new GunMotion { Weight = weapon.weight };
+            float next = 0f;
+            for (float time = 0f; time < 4f; time += 1f / 60f)
+            {
+                // the fastest it can go: rapid fire halves the wait
+                if (time >= next) { motion.Kick(weapon.recoilAngle, 1f); next = time + weapon.fireInterval * 0.5f; }
+                motion.Advance(1f / 60f, default(GunMotion.Frame));
+                Assert.True(-motion.Pitch < weapon.recoilAngle * 1.5f + 1f, weapon.name + " climbed to " + -motion.Pitch);
+                Assert.True(motion.Yaw < weapon.recoilAngle * 0.4f + 1f, weapon.name + " swung to " + motion.Yaw);
+            }
+        }
+    }
+
+    public static void TestAGunHeldStillDriftsALittle()
+    {
+        float furthest = 0f, steadiest = 0f;
+        GunMotion loose = new GunMotion(), braced = new GunMotion();
+        for (int i = 0; i < 1200; i++)
+        {
+            loose.Advance(1f / 60f, default(GunMotion.Frame));
+            braced.Advance(1f / 60f, new GunMotion.Frame { steady = 1f });
+            furthest = Math.Max(furthest, Math.Abs(loose.Yaw));
+            steadiest = Math.Max(steadiest, Math.Abs(braced.Yaw));
+        }
+        Assert.True(furthest > 0.15f && furthest <= 0.36f, "enough to look alive, got " + furthest);
+        Assert.True(steadiest < 0.1f, "but the sights hold still, got " + steadiest);
     }
 }

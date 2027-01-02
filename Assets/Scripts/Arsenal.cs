@@ -25,6 +25,8 @@ public class WeaponDefinition
     // keeps firing while the button is held
     public bool automatic;
     public float recoilAngle = 8f;
+    // next to the pistol: a heavier gun lags further behind a turn and settles more slowly after a shot
+    public float weight = 1f;
     public float shake;
     // rounds fired before reloading, and how long that takes
     public int magazineSize;
@@ -57,21 +59,21 @@ public static class Arsenal
         },
         new WeaponDefinition
         {
-            id = WeaponId.Revolver, magazineSize = 6, reloadSeconds = 1.8f, name = "Magnum Revolver", ammoName = "AMMO", slot = WeaponSlot.Sidearm,
+            id = WeaponId.Revolver, weight = 1.15f, magazineSize = 6, reloadSeconds = 1.8f, name = "Magnum Revolver", ammoName = "AMMO", slot = WeaponSlot.Sidearm,
             damage = 105f, fireInterval = 0.55f, headshotMultiplier = 2.5f, recoilAngle = 16f, shake = 3f,
             startAmmo = 14, ammoPerCrate = 9, cost = 1200, requiredLevel = 4, soundPitch = 0.95f, soundVolume = 0.9f,
             description = "Slow, brutal. One shot kills walkers; headshots hit 2.5x.",
         },
         new WeaponDefinition
         {
-            id = WeaponId.Shotgun, magazineSize = 5, reloadSeconds = 1.9f, name = "Pump Shotgun", ammoName = "SHELLS", slot = WeaponSlot.Heavy,
+            id = WeaponId.Shotgun, weight = 1.5f, magazineSize = 5, reloadSeconds = 1.9f, name = "Pump Shotgun", ammoName = "SHELLS", slot = WeaponSlot.Heavy,
             damage = 22f, fireInterval = 0.85f, pellets = 8, spreadAngle = 6f, range = 12f, falloffStart = 3f,
             recoilAngle = 18f, shake = 5f, startAmmo = 6, ammoPerCrate = 3, soundPitch = 0.9f, soundVolume = 1f,
             description = "Eight pellets. Devastating up close, weak at range.",
         },
         new WeaponDefinition
         {
-            id = WeaponId.SMG, magazineSize = 30, reloadSeconds = 1.6f, name = "Vector SMG", ammoName = "SMG ROUNDS", slot = WeaponSlot.Heavy,
+            id = WeaponId.SMG, weight = 1.2f, magazineSize = 30, reloadSeconds = 1.6f, name = "Vector SMG", ammoName = "SMG ROUNDS", slot = WeaponSlot.Heavy,
             damage = 21f, fireInterval = 0.08f, spreadAngle = 2.5f, range = 20f, falloffStart = 10f,
             automatic = true, recoilAngle = 3f, shake = 1f, startAmmo = 60, ammoPerCrate = 30,
             cost = 1500, requiredLevel = 6, soundPitch = 1.45f, soundVolume = 0.55f,
@@ -79,7 +81,7 @@ public static class Arsenal
         },
         new WeaponDefinition
         {
-            id = WeaponId.Crossbow, magazineSize = 1, reloadSeconds = 1.1f, name = "Hunter's Crossbow", ammoName = "BOLTS", slot = WeaponSlot.Heavy,
+            id = WeaponId.Crossbow, weight = 1.35f, magazineSize = 1, reloadSeconds = 1.1f, name = "Hunter's Crossbow", ammoName = "BOLTS", slot = WeaponSlot.Heavy,
             damage = 140f, fireInterval = 0.3f, headshotMultiplier = 3f, spreadAngle = 0.2f, pierceCount = 1,
             range = 30f, falloffStart = 30f, recoilAngle = 6f, shake = 1f,
             startAmmo = 12, ammoPerCrate = 6, cost = 2000, requiredLevel = 8, silent = true,
@@ -87,7 +89,7 @@ public static class Arsenal
         },
         new WeaponDefinition
         {
-            id = WeaponId.Rifle, magazineSize = 25, reloadSeconds = 1.8f, name = "Assault Rifle", ammoName = "RIFLE ROUNDS", slot = WeaponSlot.Heavy,
+            id = WeaponId.Rifle, weight = 1.5f, magazineSize = 25, reloadSeconds = 1.8f, name = "Assault Rifle", ammoName = "RIFLE ROUNDS", slot = WeaponSlot.Heavy,
             damage = 38f, fireInterval = 0.12f, spreadAngle = 1f, range = 35f, falloffStart = 25f,
             automatic = true, recoilAngle = 5f, shake = 1.5f, startAmmo = 45, ammoPerCrate = 25,
             cost = 2600, requiredLevel = 10, soundPitch = 1.1f, soundVolume = 0.75f,
@@ -95,7 +97,7 @@ public static class Arsenal
         },
         new WeaponDefinition
         {
-            id = WeaponId.DMR, magazineSize = 8, reloadSeconds = 1.9f, name = "M14 Marksman Rifle", ammoName = "RIFLE ROUNDS", slot = WeaponSlot.Heavy,
+            id = WeaponId.DMR, weight = 1.65f, magazineSize = 8, reloadSeconds = 1.9f, name = "M14 Marksman Rifle", ammoName = "RIFLE ROUNDS", slot = WeaponSlot.Heavy,
             damage = 125f, fireInterval = 0.65f, headshotMultiplier = 3f, spreadAngle = 0.15f,
             range = 40f, falloffStart = 30f, pierceCount = 1, recoilAngle = 14f, shake = 3f,
             startAmmo = 18, ammoPerCrate = 10, cost = 3200, requiredLevel = 12,
@@ -104,7 +106,7 @@ public static class Arsenal
         },
         new WeaponDefinition
         {
-            id = WeaponId.AutoShotgun, magazineSize = 10, reloadSeconds = 2.1f, name = "Auto Shotgun", ammoName = "SHELLS", slot = WeaponSlot.Heavy,
+            id = WeaponId.AutoShotgun, weight = 1.7f, magazineSize = 10, reloadSeconds = 2.1f, name = "Auto Shotgun", ammoName = "SHELLS", slot = WeaponSlot.Heavy,
             damage = 15f, fireInterval = 0.38f, pellets = 6, spreadAngle = 7.5f,
             range = 10f, falloffStart = 2.5f, automatic = true, recoilAngle = 14f, shake = 4f,
             startAmmo = 28, ammoPerCrate = 14, cost = 3600, requiredLevel = 16,
@@ -113,7 +115,7 @@ public static class Arsenal
         },
         new WeaponDefinition
         {
-            id = WeaponId.Sniper, magazineSize = 5, reloadSeconds = 2.4f, name = "Longshot Sniper", ammoName = "SNIPER ROUNDS", slot = WeaponSlot.Heavy,
+            id = WeaponId.Sniper, weight = 1.9f, magazineSize = 5, reloadSeconds = 2.4f, name = "Longshot Sniper", ammoName = "SNIPER ROUNDS", slot = WeaponSlot.Heavy,
             damage = 260f, fireInterval = 1.3f, headshotMultiplier = 3f, pierceCount = 2,
             range = 50f, falloffStart = 45f, recoilAngle = 22f, shake = 4f,
             startAmmo = 10, ammoPerCrate = 5, cost = 4200, requiredLevel = 18,
