@@ -67,4 +67,5 @@ Never tap your own real ads. Google closes accounts for it. Tester builds always
 
 - Google Play needs a privacy policy page (`docs/privacy-policy.md` is written, and has to be put on a web address), the Data safety form (ads collect device identifiers), the "contains ads" box ticked, and an age rating.
 - New apps must target Android 16 (API 36). The project already does.
+- Store texts, forms, signing and the iPhone side are in [publishing.md](publishing.md).
 - Purchases are checked by the phone's shop, not by a server. A server check is worth adding once there is money to protect.

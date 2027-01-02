@@ -512,10 +512,11 @@ public class MapScreen : MonoBehaviour
     IEnumerator FetchParks(double atLat, double atLon)
     {
         parksRequested = true;
-        string query = "[out:json][timeout:10];(way[\"leisure\"=\"park\"](around:900," +
-            atLat.ToString(CultureInfo.InvariantCulture) + "," + atLon.ToString(CultureInfo.InvariantCulture) +
-            ");relation[\"leisure\"=\"park\"](around:900," + atLat.ToString(CultureInfo.InvariantCulture) + "," +
-            atLon.ToString(CultureInfo.InvariantCulture) + "););out center 8;";
+        // three decimals is a street corner, not a front door, and plenty for finding parks
+        string at = atLat.ToString("0.000", CultureInfo.InvariantCulture) + "," + atLon.ToString("0.000", CultureInfo.InvariantCulture);
+        string query = "[out:json][timeout:10];(way[\"leisure\"=\"park\"](around:900," + at +
+            ");relation[\"leisure\"=\"park\"](around:900," + at +
+            "););out center 8;";
         string url = "https://overpass-api.de/api/interpreter?data=" + UnityWebRequest.EscapeURL(query);
 
         using (UnityWebRequest request = UnityWebRequest.Get(url))

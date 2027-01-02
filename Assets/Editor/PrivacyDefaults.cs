@@ -1,4 +1,6 @@
+using System;
 using System.IO;
+using System.Linq;
 using System.Xml;
 using UnityEditor;
 using UnityEditor.Android;
@@ -12,6 +14,10 @@ public class PrivacyDefaults : IPostGenerateGradleAndroidProject
     const string Android = "http://schemas.android.com/apk/res/android";
     static readonly string[] AndroidOff = { "firebase_analytics_collection_enabled", "firebase_crashlytics_collection_enabled" };
     static readonly string[] AppleOff = { "FIREBASE_ANALYTICS_COLLECTION_ENABLED", "FirebaseCrashlyticsCollectionEnabled" };
+
+    const string TrackingKey = "NSUserTrackingUsageDescription";
+    const string TrackingReason = "Lets the ads you see be chosen for you. The game is the same if you say no.";
+    static bool HasAds => AppDomain.CurrentDomain.GetAssemblies().Any(assembly => assembly.GetType("GoogleMobileAds.Api.MobileAds") != null);
 
     public int callbackOrder => 100;
 
@@ -47,6 +53,9 @@ public class PrivacyDefaults : IPostGenerateGradleAndroidProject
         int end = plist.LastIndexOf("</dict>");
         foreach (string name in AppleOff)
             if (!plist.Contains(name)) plist = plist.Insert(end, "  <key>" + name + "</key>\n  <false/>\n");
+        // iOS closes an app that asks to track without saying why, and Google's ads ask
+        if (HasAds && !plist.Contains(TrackingKey))
+            plist = plist.Insert(plist.LastIndexOf("</dict>"), "  <key>" + TrackingKey + "</key>\n  <string>" + TrackingReason + "</string>\n");
         File.WriteAllText(file, plist);
     }
 }

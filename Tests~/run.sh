@@ -18,5 +18,7 @@ if [ -f "$root/Assets/Scripts/ShareChallenge.cs" ]; then
   sources+=("$tests/ShareChallengeTests.cs" "$root/Assets/Scripts/ShareChallenge.cs")
 fi
 
+sources+=("$tests/ReleaseSigningTests.cs" "$root/Assets/Editor/ReleaseSigning.cs")
+
 mcs -nologo -warnaserror- -out:"$out/tests.exe" "${sources[@]}"
 mono "$out/tests.exe"

@@ -1,3 +1,4 @@
+using System;
 using System.Linq;
 using UnityEditor;
 using UnityEditor.Build.Reporting;
@@ -14,14 +15,14 @@ public static class BuildAndroid
     [MenuItem("Build/Android APK")]
     public static void Build()
     {
-        Run(OutputPath, false);
+        Finish(Run(OutputPath, false));
     }
 
     // for testers: pretend ads and a pretend shop, so every offer can be tried. No money moves.
     [MenuItem("Build/Android APK, test ads and shop")]
     public static void BuildForTesters()
     {
-        Run(TestersPath, false, "OUTBREAK_TEST_MONEY");
+        Finish(Run(TestersPath, false, "OUTBREAK_TEST_MONEY"));
     }
 
     // the Play Store takes an Android App Bundle, not an APK
@@ -29,10 +30,62 @@ public static class BuildAndroid
     [MenuItem("Build/Android App Bundle (Play Store)")]
     public static void BuildBundle()
     {
-        Run(BundlePath, true);
+        Finish(RunSigned());
     }
 
-    static void Run(string outputPath, bool appBundle, params string[] defines)
+    static bool RunSigned()
+    {
+        SigningBefore before = new SigningBefore();
+        try
+        {
+            SignFromEnvironment();
+            string problem = ReleaseSigning.Problem(PlayerSettings.Android.useCustomKeystore, PlayerSettings.Android.keystoreName,
+                PlayerSettings.Android.keystorePass, PlayerSettings.Android.keyaliasName, PlayerSettings.Android.keyaliasPass);
+            if (problem != null)
+            {
+                Debug.LogError("BuildAndroid: no bundle made. " + problem);
+                if (!Application.isBatchMode) EditorUtility.DisplayDialog("The Play Store needs a signed bundle", problem, "OK");
+                return false;
+            }
+            return Run(BundlePath, true);
+        }
+        finally
+        {
+            before.PutBack();
+        }
+    }
+
+    // a build machine has nobody to type passwords: it passes them in OUTBREAK_KEYSTORE, OUTBREAK_KEYSTORE_PASS,
+    // OUTBREAK_KEY_ALIAS and OUTBREAK_KEY_PASS. Without the first one, what is set in the editor is used.
+    static void SignFromEnvironment()
+    {
+        string keystore = Environment.GetEnvironmentVariable("OUTBREAK_KEYSTORE");
+        if (string.IsNullOrEmpty(keystore)) return;
+        PlayerSettings.Android.useCustomKeystore = true;
+        PlayerSettings.Android.keystoreName = keystore;
+        PlayerSettings.Android.keystorePass = Environment.GetEnvironmentVariable("OUTBREAK_KEYSTORE_PASS");
+        PlayerSettings.Android.keyaliasName = Environment.GetEnvironmentVariable("OUTBREAK_KEY_ALIAS");
+        PlayerSettings.Android.keyaliasPass = Environment.GetEnvironmentVariable("OUTBREAK_KEY_PASS");
+    }
+
+    // so a build machine's keystore path is never left behind in the project's settings
+    class SigningBefore
+    {
+        readonly bool own = PlayerSettings.Android.useCustomKeystore;
+        readonly string keystore = PlayerSettings.Android.keystoreName, alias = PlayerSettings.Android.keyaliasName;
+        readonly string keystorePass = PlayerSettings.Android.keystorePass, aliasPass = PlayerSettings.Android.keyaliasPass;
+
+        public void PutBack()
+        {
+            PlayerSettings.Android.useCustomKeystore = own;
+            PlayerSettings.Android.keystoreName = keystore;
+            PlayerSettings.Android.keystorePass = keystorePass;
+            PlayerSettings.Android.keyaliasName = alias;
+            PlayerSettings.Android.keyaliasPass = aliasPass;
+        }
+    }
+
+    static bool Run(string outputPath, bool appBundle, params string[] defines)
     {
         EditorUserBuildSettings.buildAppBundle = appBundle;
 
@@ -63,10 +116,12 @@ public static class BuildAndroid
         BuildSummary summary = report.summary;
         Debug.Log("Android build " + summary.result + ": " + summary.outputPath +
                   " (" + summary.totalErrors + " errors, " + summary.totalSize / (1024 * 1024) + " MB)");
+        return summary.result == BuildResult.Succeeded;
+    }
 
-        if (Application.isBatchMode)
-        {
-            EditorApplication.Exit(summary.result == BuildResult.Succeeded ? 0 : 1);
-        }
+    // last of all, because this closes Unity on a build machine
+    static void Finish(bool succeeded)
+    {
+        if (Application.isBatchMode) EditorApplication.Exit(succeeded ? 0 : 1);
     }
 }

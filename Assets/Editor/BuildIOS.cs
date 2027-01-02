@@ -15,12 +15,15 @@ public static class BuildIOS
     {
         // same asset preparation as the Android build, so both platforms ship identical zombies
         ZombieMaterialUpgrade.Upgrade();
+        PistolMaterialUpgrade.Upgrade();
         ZombieAnimatorBuilder.Build();
         MixamoCharacterSetup.Run();
 
         // ARKit needs a real device and a camera; the simulator has neither
         PlayerSettings.iOS.sdkVersion = iOSSdkVersion.DeviceSDK;
         PlayerSettings.iOS.requiresPersistentWiFi = false;
+        // one build number for both stores, raised in Outbreak > Store setup
+        PlayerSettings.iOS.buildNumber = PlayerSettings.Android.bundleVersionCode.ToString();
 
         string[] scenes = EditorBuildSettings.scenes
             .Where(scene => scene.enabled)
