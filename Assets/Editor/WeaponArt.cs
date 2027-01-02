@@ -12,7 +12,6 @@ public static class WeaponArt
     const string ModelFolder = "Assets/Resources/Weapons";
     const string MaterialFolder = "Assets/Weapons/Materials";
     const string IconFolder = "Assets/Resources/WeaponIcons";
-    const string PistolPrefab = "Assets/NZ PT-9M Pistol/Prefabs/PT-9M Pistol_skin01.prefab";
 
     // the pack's flat colours by material name, swapped for metal, polymer and wood
     struct Finish
@@ -94,15 +93,11 @@ public static class WeaponArt
         Directory.CreateDirectory(IconFolder);
         foreach (WeaponId id in System.Enum.GetValues(typeof(WeaponId)))
         {
-            // Blender draws these itself (Tools~/Blender/guns.py)
+            // Blender draws these itself (Tools~/Blender)
             if (WeaponModels.FromBlender(id)) continue;
             GameObject variant = null;
             GameObject model;
-            if (id == WeaponId.Pistol)
-            {
-                model = AssetDatabase.LoadAssetAtPath<GameObject>(PistolPrefab);
-            }
-            else if (id == WeaponId.DMR || id == WeaponId.AutoShotgun)
+            if (id == WeaponId.DMR || id == WeaponId.AutoShotgun)
             {
                 variant = new GameObject(id + " Icon Model");
                 WeaponModels.Create(id, variant.transform, out _);
@@ -118,9 +113,8 @@ public static class WeaponArt
                 if (variant != null) Object.DestroyImmediate(variant);
                 continue;
             }
-            Quaternion turn = id == WeaponId.Pistol ? PistolIconTurn : Quaternion.identity;
             string path = IconFolder + "/" + id + ".png";
-            RenderSide(model, path, 512, 256, turn);
+            RenderSide(model, path, 512, 256, Quaternion.identity);
             if (variant != null) Object.DestroyImmediate(variant);
             AssetDatabase.ImportAsset(path);
             TextureImporter importer = (TextureImporter)AssetImporter.GetAtPath(path);
@@ -131,9 +125,6 @@ public static class WeaponArt
         }
         Debug.Log("WeaponArt: icons rendered to " + IconFolder);
     }
-
-    // turns the PT-9M so it lies like the pack's guns (muzzle along -X, up +Z)
-    static readonly Quaternion PistolIconTurn = Quaternion.identity;
 
     // each gun as it's held, seen through a phone-shaped camera, for checking poses without a device
     [MenuItem("Tools/Outbreak/Render First-Person Previews")]
@@ -156,20 +147,13 @@ public static class WeaponArt
             camera.nearClipPlane = 0.01f;
             camera.GetUniversalAdditionalCameraData().renderPostProcessing = false;
 
-            // the scene's gun: the PT-9M at the pose it has in Level1
-            GameObject gun = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(PistolPrefab));
+            // the hand every gun is held in, where Level1 has it
+            GameObject gun = new GameObject("Gun");
             gun.transform.SetParent(cameraObject.transform, false);
             gun.transform.localPosition = new Vector3(0.08f, -0.1f, 0.48f);
             gun.transform.localRotation = new Quaternion(0f, -0.036294863f, 0f, 0.99934113f);
 
-            GameObject held = WeaponModels.Create(id, gun.transform, out Vector3 muzzle);
-            if (held != null)
-            {
-                foreach (Renderer r in gun.GetComponentsInChildren<Renderer>(true))
-                {
-                    if (!r.transform.IsChildOf(held.transform)) r.enabled = false;
-                }
-            }
+            WeaponModels.Create(id, gun.transform, out Vector3 muzzle);
             SetLayer(cameraObject, Layer);
 
             // a red dot where the muzzle flash will appear

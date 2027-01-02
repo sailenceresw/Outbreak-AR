@@ -1,7 +1,8 @@
 using UnityEngine;
 
-// The 3D model held for each gun. The pistol is the scene's own PT-9M; the others are low-poly CC0 models
-// (Quaternius Ultimate Gun Pack) in Resources/Weapons, re-materialled as metal, polymer and wood.
+// The 3D model held for each gun. The pistol, sniper and crossbow are made for this game in
+// Blender (Tools~/Blender); the others are low-poly CC0 models (Quaternius Ultimate Gun Pack), re-materialled as
+// metal, polymer and wood. All are in Resources/Weapons.
 // Shared by the game and the editor's first-person preview, so the preview shows exactly what plays.
 public static class WeaponModels
 {
@@ -18,7 +19,7 @@ public static class WeaponModels
         public float grip;
         // nudged from the pistol's spot so long guns sit lower and further right
         public Vector3 offset;
-        // made in Blender (Tools~/Blender/guns.py): already muzzle +Z, up +Y, so keep its own rotation
+        // made in Blender (Tools~/Blender): already muzzle +Z, up +Y, so keep its own rotation
         public bool blender;
     }
 
@@ -26,6 +27,8 @@ public static class WeaponModels
     {
         switch (id)
         {
+            case WeaponId.Pistol:
+                return new HeldPose { resource = "Weapons/Pistol", length = 0.207f, grip = 0.36f, offset = new Vector3(0f, -0.015f, 0f), blender = true };
             case WeaponId.Revolver:
                 return new HeldPose { resource = "Weapons/Revolver", length = 0.28f, grip = 0.22f, offset = new Vector3(0f, -0.005f, 0f) };
             case WeaponId.Shotgun:

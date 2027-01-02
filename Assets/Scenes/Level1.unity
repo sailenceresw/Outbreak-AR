@@ -5862,7 +5862,7 @@ AudioSource:
   m_Enabled: 1
   serializedVersion: 4
   OutputAudioMixerGroup: {fileID: 0}
-  m_audioClip: {fileID: 8300000, guid: 9860ac4f217f70641ae78226154a9f68, type: 3}
+  m_audioClip: {fileID: 8300000, guid: 44f8717f214847c68a3ae7f70f606caa, type: 3}
   m_PlayOnAwake: 1
   m_Volume: 0.704
   m_Pitch: 1
@@ -6207,10 +6207,6 @@ MonoBehaviour:
   ammoPickupPrefab: {fileID: 7657548977611231357, guid: 3cbfcd4079a5031478389d5ab3c8c311,
     type: 3}
   healthPickupPrefab: {fileID: 3745605318107395163, guid: daca7e1cd0a975941a64a8a9cbd8e5e5,
-    type: 3}
-  runnerModel: {fileID: 1998371697940912222, guid: d58be77cba3adf54cb14b15052b86514,
-    type: 3}
-  bruteModel: {fileID: 4803014352389650695, guid: 06cb2b131fe009c47a523671a8fa9ed8,
     type: 3}
   musicSource: {fileID: 1302781276}
   firstLevel: 0
@@ -7467,12 +7463,23 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1520419809}
   m_CullTransparentMesh: 1
---- !u!1 &1533512383 stripped
+--- !u!1 &1533512383
 GameObject:
-  m_CorrespondingSourceObject: {fileID: 8701951577818738156, guid: bdc71fe84784acd43b8e3816e10eb765,
-    type: 3}
-  m_PrefabInstance: {fileID: 1601258383}
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1601258384}
+  - component: {fileID: 1601258385}
+  m_Layer: 0
+  m_Name: Gun
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
 --- !u!1 &1542672740
 GameObject:
   m_ObjectHideFlags: 0
@@ -7584,84 +7591,21 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1545687380}
   m_CullTransparentMesh: 1
---- !u!1001 &1601258383
-PrefabInstance:
-  m_ObjectHideFlags: 0
-  serializedVersion: 2
-  m_Modification:
-    serializedVersion: 3
-    m_TransformParent: {fileID: 331264287}
-    m_Modifications:
-    - target: {fileID: 655818754810414203, guid: bdc71fe84784acd43b8e3816e10eb765,
-        type: 3}
-      propertyPath: m_LocalPosition.x
-      value: 0.08
-      objectReference: {fileID: 0}
-    - target: {fileID: 655818754810414203, guid: bdc71fe84784acd43b8e3816e10eb765,
-        type: 3}
-      propertyPath: m_LocalPosition.y
-      value: -0.1
-      objectReference: {fileID: 0}
-    - target: {fileID: 655818754810414203, guid: bdc71fe84784acd43b8e3816e10eb765,
-        type: 3}
-      propertyPath: m_LocalPosition.z
-      value: 0.48
-      objectReference: {fileID: 0}
-    - target: {fileID: 655818754810414203, guid: bdc71fe84784acd43b8e3816e10eb765,
-        type: 3}
-      propertyPath: m_LocalRotation.w
-      value: 0.99934113
-      objectReference: {fileID: 0}
-    - target: {fileID: 655818754810414203, guid: bdc71fe84784acd43b8e3816e10eb765,
-        type: 3}
-      propertyPath: m_LocalRotation.x
-      value: -0
-      objectReference: {fileID: 0}
-    - target: {fileID: 655818754810414203, guid: bdc71fe84784acd43b8e3816e10eb765,
-        type: 3}
-      propertyPath: m_LocalRotation.y
-      value: -0.036294863
-      objectReference: {fileID: 0}
-    - target: {fileID: 655818754810414203, guid: bdc71fe84784acd43b8e3816e10eb765,
-        type: 3}
-      propertyPath: m_LocalRotation.z
-      value: -0
-      objectReference: {fileID: 0}
-    - target: {fileID: 655818754810414203, guid: bdc71fe84784acd43b8e3816e10eb765,
-        type: 3}
-      propertyPath: m_LocalEulerAnglesHint.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 655818754810414203, guid: bdc71fe84784acd43b8e3816e10eb765,
-        type: 3}
-      propertyPath: m_LocalEulerAnglesHint.y
-      value: -4.16
-      objectReference: {fileID: 0}
-    - target: {fileID: 655818754810414203, guid: bdc71fe84784acd43b8e3816e10eb765,
-        type: 3}
-      propertyPath: m_LocalEulerAnglesHint.z
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 8701951577818738156, guid: bdc71fe84784acd43b8e3816e10eb765,
-        type: 3}
-      propertyPath: m_Name
-      value: PT-9M Pistol_skin01
-      objectReference: {fileID: 0}
-    m_RemovedComponents: []
-    m_RemovedGameObjects: []
-    m_AddedGameObjects: []
-    m_AddedComponents:
-    - targetCorrespondingSourceObject: {fileID: 8701951577818738156, guid: bdc71fe84784acd43b8e3816e10eb765,
-        type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 1601258385}
-  m_SourcePrefab: {fileID: 100100000, guid: bdc71fe84784acd43b8e3816e10eb765, type: 3}
---- !u!4 &1601258384 stripped
+--- !u!4 &1601258384
 Transform:
-  m_CorrespondingSourceObject: {fileID: 655818754810414203, guid: bdc71fe84784acd43b8e3816e10eb765,
-    type: 3}
-  m_PrefabInstance: {fileID: 1601258383}
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1533512383}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: -0.036294863, z: 0, w: 0.99934113}
+  m_LocalPosition: {x: 0.08, y: -0.1, z: 0.48}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 331264287}
+  m_LocalEulerAnglesHint: {x: 0, y: -4.16, z: 0}
 --- !u!82 &1601258385
 AudioSource:
   m_ObjectHideFlags: 0
@@ -7672,7 +7616,7 @@ AudioSource:
   m_Enabled: 1
   serializedVersion: 4
   OutputAudioMixerGroup: {fileID: 0}
-  m_audioClip: {fileID: 8300000, guid: 90b1e789e1fe8774cb3f7f61288879f4, type: 3}
+  m_audioClip: {fileID: 8300000, guid: e2f72d0720544cb8901191d2fcd55fd0, type: 3}
   m_PlayOnAwake: 0
   m_Volume: 1
   m_Pitch: 1

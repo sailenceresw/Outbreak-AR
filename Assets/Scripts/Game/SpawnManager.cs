@@ -289,13 +289,7 @@ public class SpawnManager : GameSystem
         if (zombie == null) return null;
         if (dormant) zombie.MakeDormant();
 
-        // the realistic Mixamo characters when present, otherwise the original pack's variants
         GameObject model = ZombieController.RealisticModelFor(type);
-        if (model == null)
-        {
-            if (type == ZombieType.Runner) model = Game.runnerModel;
-            else if (type == ZombieType.Brute || type == ZombieType.Boss) model = Game.bruteModel;
-        }
         SiteEncounter encounter = Flow.Encounter;
         bool finalBoss = type == ZombieType.Boss && encounter == null && LevelCatalog.IsFinalBoss(Flow.CurrentLevelIndex);
         if (finalBoss && ZombieController.FinalBossModel != null) model = ZombieController.FinalBossModel;

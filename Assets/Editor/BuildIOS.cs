@@ -14,8 +14,6 @@ public static class BuildIOS
     public static void Build()
     {
         // same asset preparation as the Android build, so both platforms ship identical zombies
-        ZombieMaterialUpgrade.Upgrade();
-        PistolMaterialUpgrade.Upgrade();
         ZombieAnimatorBuilder.Build();
         MixamoCharacterSetup.Run();
 
