@@ -37,6 +37,9 @@
 # baked lighting is binary despite the .asset extension
 LightingData.asset filter=lfs diff=lfs merge=lfs -text
 
+# a 3 kB picture, small enough for plain git
+Assets/ARBasicAssets/HealthCross.png -filter -diff -merge binary
+
 # README images stay in plain git: GitHub can't show LFS images in a private repo's README
 docs/** -filter -diff -merge binary
 

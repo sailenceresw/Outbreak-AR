@@ -51,7 +51,7 @@ public class StoreSetup : EditorWindow
 
         Title("Shop");
         Step("In-App Purchasing installed", manifest.Contains(Purchasing), "Install", () => Client.Add(Purchasing));
-        Note("Then create these in Play Console, spelled exactly like this:");
+        Note("Then create these in Play Console and App Store Connect, spelled exactly like this:");
         foreach (ProductInfo product in Products.All)
             EditorGUILayout.SelectableLabel(product.id + "    " + (product.kept ? "one-time, kept" : "one-time, consumable"), GUILayout.Height(17f));
 
@@ -59,13 +59,16 @@ public class StoreSetup : EditorWindow
         bool registry = manifest.Contains("package.openupm.com"), ads = manifest.Contains(Ads);
         Step("Google's packages can be found", registry, "Add OpenUPM", AddRegistry);
         Step("Google Mobile Ads installed", ads, registry ? "Install" : null, () => Client.Add(Ads));
-        Step("AdMob app ID filled in (the build stops without it)", HasAdMobId(), ads ? "Open" : null, () => EditorApplication.ExecuteMenuItem("Assets/Google Mobile Ads/Settings..."));
+        Step("AdMob app ID for Android filled in (the build stops without it)", HasAdMobId("Android"), ads ? "Open" : null, () => EditorApplication.ExecuteMenuItem("Assets/Google Mobile Ads/Settings..."));
+        Step("AdMob app ID for iPhone filled in", HasAdMobId("IOS"), ads ? "Open" : null, () => EditorApplication.ExecuteMenuItem("Assets/Google Mobile Ads/Settings..."));
         Step("Your own ad units in AdUnits.cs (test ads until then)", AdUnits.Rewarded.Length > 0 && AdUnits.FullScreen.Length > 0, "Open", () => OpenScript("AdUnits"));
 
         Title("Crash reports and play data");
         bool firebase = HasType("Firebase.Crashlytics.Crashlytics") && HasType("Firebase.Analytics.FirebaseAnalytics");
         Step("Firebase Analytics and Crashlytics imported", firebase, "Download", () => Application.OpenURL("https://firebase.google.com/docs/unity/setup"));
         Step("google-services.json in Assets", AssetDatabase.FindAssets("google-services").Any(guid => AssetDatabase.GUIDToAssetPath(guid).EndsWith("google-services.json")), "Get it", () => Application.OpenURL("https://console.firebase.google.com"));
+
+        Step("GoogleService-Info.plist in Assets, for iPhone", AssetDatabase.FindAssets("GoogleService-Info").Any(guid => AssetDatabase.GUIDToAssetPath(guid).EndsWith(".plist")), "Get it", () => Application.OpenURL("https://console.firebase.google.com"));
 
         Title("Reminder");
         Step("Mobile Notifications installed", manifest.Contains(Notifications), "Install", () => Client.Add(Notifications));
@@ -77,8 +80,16 @@ public class StoreSetup : EditorWindow
         if (GUILayout.Button("Raise the build number", GUILayout.Width(180f))) PlayerSettings.Android.bundleVersionCode++;
         Note("Needs a web address for docs/privacy-policy.md, and a closed test with 12 people for 14 days if the developer account is personal and newer than 13 November 2023.");
 
+        Title("App Store");
+        Step("iOS Build Support installed in Unity Hub", BuildPipeline.IsBuildTargetSupported(BuildTargetGroup.iOS, BuildTarget.iOS), null, null);
+        Step("Apple team ID filled in", PlayerSettings.iOS.appleDeveloperTeamID.Length > 0, "Open", () => SettingsService.OpenProjectSettings("Project/Player"));
+        Note("Build > iOS Xcode Project uses the build number above. Open the result in Xcode 26 or newer on a Mac to sign and upload it.");
+
+        Title("Store pages");
+        Note("docs/publishing.md has the texts for both pages, what each form asks, and whose permission is still needed for pictures, sounds and maps.");
+
         EditorGUILayout.Space(12f);
-        EditorGUILayout.HelpBox(left == 0 ? "Everything here is done. Build > Android App Bundle (Play Store) makes the file to upload."
+        EditorGUILayout.HelpBox(left == 0 ? "Everything here is done. Build > Android App Bundle (Play Store) and Build > iOS Xcode Project make what gets uploaded."
             : left + " left. The game runs without any of them; whatever is missing stays hidden.", left == 0 ? MessageType.Info : MessageType.Warning);
         EditorGUILayout.EndScrollView();
     }
@@ -113,10 +124,10 @@ public class StoreSetup : EditorWindow
         Client.Resolve();
     }
 
-    static bool HasAdMobId()
+    static bool HasAdMobId(string phone)
     {
         const string settings = "Assets/GoogleMobileAds/Resources/GoogleMobileAdsSettings.asset";
-        return File.Exists(settings) && Regex.IsMatch(File.ReadAllText(settings), "adMobAndroidAppId: ca-app-pub-");
+        return File.Exists(settings) && Regex.IsMatch(File.ReadAllText(settings), "adMob" + phone + "AppId: ca-app-pub-");
     }
 
     static void OpenScript(string name)

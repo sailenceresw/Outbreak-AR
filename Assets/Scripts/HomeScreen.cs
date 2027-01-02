@@ -370,7 +370,9 @@ public class HomeScreen : MonoBehaviour
         if (settingsPanel != null) Destroy(settingsPanel);
         RectTransform panel = UIKit.Screen(GetComponentInParent<Canvas>().rootCanvas, "Settings");
         settingsPanel = panel.gameObject;
-        RectTransform cardRect = UIKit.Header(panel, template, "SETTINGS", () => Destroy(settingsPanel), out _);
+        RectTransform cardRect = UIKit.Header(panel, template, "SETTINGS", () => Destroy(settingsPanel), out TMP_Text status);
+        Button privacy = NewButton((RectTransform)status.transform.parent, "PRIVACY", UIStyle.Steel, () => Application.OpenURL(StoreInfo.PrivacyPolicy), null);
+        UIKit.Stretch((RectTransform)privacy.transform, new Vector2(0.82f, 0.16f), new Vector2(1f, 0.84f));
 
         // up to eleven of them, depending on which kits are installed
         bool ads = MoneyServices.Ads != null && MoneyServices.Ads.HasPrivacyChoices;

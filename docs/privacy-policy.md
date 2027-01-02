@@ -1,6 +1,6 @@
 # Privacy policy for Outbreak AR
 
-Last changed: 23 December 2026
+Last changed: 2 January 2027
 
 Outbreak AR is made by Manish Bishwokarma. This page says what the game uses, what leaves your phone and how to stop it. Questions can be sent to the developer contact address on the game's store page.
 
@@ -10,7 +10,7 @@ The game shows your camera picture and works out where your floor, walls and fur
 
 ## Your location
 
-Only the world map uses your location, and only if you allow it. The game uses it to show the streets around you and to count the distance you walk. The map pictures come from Esri (ArcGIS) and OpenStreetMap, so those services see which map squares are asked for and your internet address. Everything else in the game works without your location.
+Only the world map uses your location, and only if you allow it. The game uses it to show the streets around you and to count the distance you walk. The map pictures come from Esri (ArcGIS) and OpenStreetMap, so those services see which map squares are asked for and your internet address. To find parks near you, the game sends your position, rounded to about 100 metres, to the OpenStreetMap search service at overpass-api.de. Everything else in the game works without your location.
 
 ## Saved games
 
